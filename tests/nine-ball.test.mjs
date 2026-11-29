@@ -138,7 +138,7 @@ test('nine-ball pages are remembered, without challenges or online play', () => 
 
 test('every portrait is a distinct, well-formed drawing with parts to animate', () => {
   const ids = [...avatarLooks.map((_, index) => 'illustrated-' + (index + 1)), robotAvatar];
-  assert.equal(avatarLooks.length, 16, 'saved avatar choices keep pointing at a portrait');
+  assert.equal(avatarLooks.length, 44, 'saved avatar choices keep pointing at a portrait');
   const drawings = ids.map(avatarArt);
   assert.equal(new Set(drawings).size, ids.length);
   for (const svg of drawings) {

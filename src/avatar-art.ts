@@ -2,7 +2,7 @@
 // react (see the avatar rules in glass.css). Everything sits on a 100 × 100 grid.
 
 type Hair = 'crop' | 'side' | 'long' | 'bun' | 'curly' | 'bald' | 'pony' | 'spiky' | 'bob' | 'cap' | 'scarf' | 'afro' | 'braids' | 'band';
-type Extra = 'glasses' | 'shades' | 'beard' | 'moustache' | 'earrings' | 'bowtie' | 'freckles' | 'collar' | 'stripe';
+type Extra = 'glasses' | 'shades' | 'beard' | 'longbeard' | 'stubble' | 'goatee' | 'moustache' | 'earrings' | 'bowtie' | 'freckles' | 'collar' | 'stripe';
 type Mouth = 'smile' | 'grin' | 'smirk';
 
 interface Look {
@@ -45,6 +45,34 @@ export const avatarLooks: Look[] = [
   { bg: ['#e6ae25', '#ffe69a'], skin: skins.dark, hair: '#1b1719', style: 'braids', shirt: '#2f93f0', trim: '#ffd166', mouth: 'grin' },
   { bg: ['#63b43a', '#c3ee9f'], skin: skins.light, hair: '#6b4a2e', style: 'band', shirt: '#ff5d5d', trim: '#ffffff', mouth: 'grin', extras: ['stripe'] },
   { bg: ['#3f5273', '#9db3d9'], skin: skins.tan, hair: '#dcd5c8', style: 'long', shirt: '#b3475a', trim: '#f6d7dd', mouth: 'smile', extras: ['glasses', 'collar'] },
+  { bg: ['#2f8f83', '#a2eadf'], skin: skins.brown, hair: '#1a1416', style: 'crop', shirt: '#e86a4a', trim: '#ffe3d9', mouth: 'grin', extras: ['beard'] },
+  { bg: ['#c8527a', '#f7b8cf'], skin: skins.pale, hair: '#2b1d1a', style: 'bob', shirt: '#2e4f8f', trim: '#d6e4ff', mouth: 'smile', extras: ['glasses'] },
+  { bg: ['#5a7fd6', '#b7cbff'], skin: skins.olive, hair: '#e8e0d0', style: 'side', shirt: '#2d6a4f', trim: '#c7ecd8', mouth: 'smile', extras: ['moustache', 'collar'] },
+  { bg: ['#d98b2b', '#ffd9a0'], skin: skins.dark, hair: '#151215', style: 'bun', shirt: '#7a3fb5', trim: '#e6d0ff', mouth: 'grin', extras: ['earrings'] },
+  { bg: ['#3a9e6b', '#b0ecc9'], skin: skins.light, hair: '#8a3b1f', style: 'curly', shirt: '#f4f1ea', trim: '#3a9e6b', mouth: 'smile', extras: ['freckles'] },
+  { bg: ['#8a5fd9', '#d3c0ff'], skin: skins.tan, hair: '#1c1620', style: 'pony', shirt: '#ffd166', trim: '#8a5fd9', mouth: 'smirk', extras: ['stripe'] },
+  { bg: ['#e0603f', '#ffc3ac'], skin: skins.brown, hair: '#120f12', style: 'afro', shirt: '#22304a', trim: '#ffd166', mouth: 'smile', extras: ['glasses', 'collar'] },
+  { bg: ['#2b9cc4', '#a4e3f5'], skin: skins.pale, hair: '#d9a441', style: 'crop', shirt: '#c2395a', trim: '#ffd0dc', mouth: 'smirk', extras: ['freckles', 'collar'] },
+  { bg: ['#6f8f2f', '#cfe89a'], skin: skins.olive, hair: '#2a1f1a', style: 'cap', shirt: '#2f3e66', trim: '#f2c14e', mouth: 'grin', extras: ['beard', 'stripe'] },
+  { bg: ['#b5498f', '#efb3d9'], skin: skins.light, hair: '#241a28', style: 'long', shirt: '#27a58f', trim: '#c9f5ea', mouth: 'smile', extras: ['earrings', 'collar'] },
+  { bg: ['#4a63c9', '#aebdf5'], skin: skins.dark, hair: '#0f0d10', style: 'spiky', shirt: '#f2f2f2', trim: '#4a63c9', mouth: 'grin', extras: ['stripe'] },
+  { bg: ['#e2a02e', '#ffe3a0'], skin: skins.tan, hair: '#3d2a1e', style: 'band', shirt: '#2a7fb8', trim: '#ffffff', mouth: 'smile', extras: ['stripe'] },
+  { bg: ['#38957c', '#9fe0cc'], skin: skins.pale, hair: '#b0b6bd', style: 'bun', shirt: '#8a4a6b', trim: '#f2d3e3', mouth: 'smile', extras: ['glasses', 'earrings'] },
+  { bg: ['#d1583f', '#ffb9a6'], skin: skins.olive, hair: '#1b1618', style: 'braids', shirt: '#f5c451', trim: '#d1583f', mouth: 'smirk' },
+  { bg: ['#5c4fc7', '#bdb6f5'], skin: skins.brown, hair: '#18131a', style: 'side', shirt: '#e85d75', trim: '#ffe0e6', mouth: 'smile', extras: ['shades', 'collar'] },
+  { bg: ['#2da38f', '#98e8d8'], skin: skins.dark, hair: '#100e11', style: 'scarf', shirt: '#f4a62a', trim: '#e0522d', mouth: 'grin', extras: ['earrings'] },
+  { bg: ['#cf7a2e', '#ffd1a1'], skin: skins.light, hair: '#5a3a24', style: 'bob', shirt: '#3f5273', trim: '#dbe6fb', mouth: 'grin', extras: ['bowtie'] },
+  { bg: ['#4b8fd6', '#b3d6fb'], skin: skins.tan, hair: '#201a1c', style: 'curly', shirt: '#d94f4f', trim: '#ffe0e0', mouth: 'smirk', extras: ['moustache'] },
+  { bg: ['#9b4fb8', '#e2baf2'], skin: skins.pale, hair: '#3a2a22', style: 'spiky', shirt: '#1f8a6f', trim: '#c9f2e3', mouth: 'grin', extras: ['collar'] },
+  { bg: ['#3f8a4f', '#b4e8be'], skin: skins.brown, hair: '#e6e0d6', style: 'long', shirt: '#6a3fc4', trim: '#d9c9ff', mouth: 'smile', extras: ['earrings', 'glasses'] },
+  { bg: ['#2f6f8f', '#9fd4ea'], skin: skins.light, hair: '#7a3a1c', style: 'side', shirt: '#e8a83a', trim: '#fff2d0', mouth: 'smile', extras: ['longbeard', 'collar'] },
+  { bg: ['#8a4fc4', '#d4b8f5'], skin: skins.brown, hair: '#14100f', style: 'crop', shirt: '#2a3a5e', trim: '#f2c14e', mouth: 'smile', extras: ['longbeard', 'glasses'] },
+  { bg: ['#d9703a', '#ffc9a3'], skin: skins.tan, hair: '#2a1d17', style: 'cap', shirt: '#f4f1ea', trim: '#2f5f9e', mouth: 'smirk', extras: ['goatee', 'stripe'] },
+  { bg: ['#3a9a78', '#a8ecd2'], skin: skins.olive, hair: '#1e1715', style: 'spiky', shirt: '#c43d4f', trim: '#ffd9de', mouth: 'grin', extras: ['stubble', 'collar'] },
+  { bg: ['#4d6bd6', '#b5c4fa'], skin: skins.dark, hair: '#0f0d10', style: 'bald', shirt: '#e8c04a', trim: '#3a2a10', mouth: 'smile', extras: ['longbeard', 'earrings'] },
+  { bg: ['#c9a22e', '#ffeaa5'], skin: skins.pale, hair: '#b8541f', style: 'curly', shirt: '#2d6a4f', trim: '#c7ecd8', mouth: 'grin', extras: ['beard', 'freckles'] },
+  { bg: ['#6a7fa8', '#c3d0ea'], skin: skins.light, hair: '#c9c9cc', style: 'side', shirt: '#7a2f4a', trim: '#f2d3df', mouth: 'smile', extras: ['longbeard', 'moustache', 'glasses'] },
+  { bg: ['#e0555f', '#ffbcc0'], skin: skins.brown, hair: '#18121a', style: 'afro', shirt: '#f2f2f2', trim: '#e0555f', mouth: 'grin', extras: ['goatee', 'shades'] },
 ];
 
 const face = 'M29 43C29 27 38.5 19 50 19s21 8 21 24c0 15-9.5 25-21 25S29 58 29 43Z';
@@ -118,6 +146,17 @@ function person(look: Look) {
     head += `<path d="M30.5 47C30 62 39.5 71.5 50 71.5S70 62 69.5 47C67.5 55 62 58.5 57 57.5 53 56 47 56 43 57.5 38 58.5 32.5 55 30.5 47Z" fill="${look.hair}"/>`
       + `<ellipse cx="50" cy="59.8" rx="6.6" ry="3.8" fill="${skin}"/>`;
   }
+  if (has('longbeard')) {
+    head += `<path d="M29.5 46C28 64 36 80 50 84S72 64 70.5 46C68.5 56 62 59 57 58 53 56.5 47 56.5 43 58 38 59 31.5 56 29.5 46Z" fill="${look.hair}"/>`
+      + `<ellipse cx="50" cy="60" rx="6.6" ry="3.8" fill="${skin}"/>`
+      + '<path d="M40 70C44 76 56 76 60 70M45 78C48 80.5 52 80.5 55 78" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.6" stroke-linecap="round"/>';
+  }
+  if (has('stubble')) {
+    head += `<path d="M30.5 48C30.5 62 39.5 69.5 50 69.5S69.5 62 69.5 48C67.5 56 61 60 50 60S32.5 56 30.5 48Z" fill="${look.hair}" opacity=".3"/>`;
+  }
+  if (has('goatee')) {
+    head += `<path d="M44 62.5C45 60.5 55 60.5 56 62.5 56.5 68 53.5 71.5 50 71.5S43.5 68 44 62.5Z" fill="${look.hair}"/>`;
+  }
   head += hairInFront(look);
   head += '<circle cx="36" cy="53" r="3.6" fill="#ff7d7d" opacity=".24"/><circle cx="64" cy="53" r="3.6" fill="#ff7d7d" opacity=".24"/>';
   if (has('freckles')) {
@@ -130,7 +169,7 @@ function person(look: Look) {
   }
   head += `<path d="M50 47.5q-2.4 4.6 0 6" fill="none" stroke="${shade}" stroke-width="1.5" stroke-linecap="round"/>`;
   if (has('moustache')) head += `<path d="M40.5 56.5C43.5 52 48 52.6 50 54.6 52 52.6 56.5 52 59.5 56.5 56 57.4 52.5 57 50 56.2 47.5 57 44 57.4 40.5 56.5Z" fill="${look.hair}"/>`;
-  head += mouth(look.mouth, has('moustache') || has('beard'));
+  head += mouth(look.mouth, has('moustache') || has('beard') || has('longbeard') || has('goatee'));
   if (has('glasses')) {
     head += '<g fill="#fff" fill-opacity=".16" stroke="#1d2433" stroke-width="1.8"><circle cx="41" cy="45" r="6.2"/><circle cx="59" cy="45" r="6.2"/></g>'
       + '<path d="M47.2 45h5.6M34.8 44l-5-2M65.2 44l5-2" fill="none" stroke="#1d2433" stroke-width="1.8" stroke-linecap="round"/>';
@@ -165,7 +204,7 @@ function robot() {
 
 export const robotAvatar = 'robot';
 
-/** Inline SVG for an avatar id: "illustrated-1" to "illustrated-16", or the robot. */
+/** Inline SVG for an avatar id: "illustrated-1" to "illustrated-44", or the robot. */
 export function avatarArt(id: string) {
   const number = Number(/^illustrated-(\d+)$/.exec(id)?.[1]);
   const index = Number.isInteger(number) && number >= 1 && number <= avatarLooks.length ? number - 1 : 0;
