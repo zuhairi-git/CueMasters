@@ -351,6 +351,12 @@ button.mode-card { width: 100%; min-height: 0; margin: 0; font: inherit; text-al
 .ui-dialog legend, .eyebrow, .barcode-heading { color: var(--ink-gold); }
 .ui-dialog fieldset { border-color: var(--edge-soft); border-radius: 18px; background: var(--pane-inset); }
 .ui-dialog-actions { background: transparent; border-top-color: var(--edge-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.modal-header { border-bottom-color: var(--edge-soft); }
+.modal-header-avatar { border-color: var(--edge-soft); background: var(--pane-inset); }
+.modal-close, .toast-dismiss { background: var(--pane-control); border-color: var(--edge-soft); color: var(--ink); }
+.ball-on-detail-card { border-color: var(--edge-soft); background: var(--pane-inset); }
+.ball-on-detail-card strong { color: var(--ink); }
+.ball-on-detail-card small { color: var(--ink-soft); }
 .ui-select { background-color: var(--control); }
 #invite { background: var(--pane-inset); border-color: var(--edge-soft); }
 #inviteLink, #spinValue { color: var(--ink-link); }

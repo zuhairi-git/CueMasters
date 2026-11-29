@@ -43,7 +43,16 @@
   <dialog class="ui-dialog" id="appSettings" aria-labelledby="appSettingsTitle">
     <form method="dialog">
       <div class="dialog-body">
-        <h2 id="appSettingsTitle">App settings</h2>
+        <div class="modal-header">
+          <div class="modal-header-main">
+            <span class="modal-header-avatar" id="appSettingsAvatar"></span>
+            <div class="settings-heading">
+              <span class="eyebrow">PREFERENCES</span>
+              <h2 id="appSettingsTitle">App settings</h2>
+            </div>
+          </div>
+          <button class="ui-button modal-close" type="submit" value="close" aria-label="Close">×</button>
+        </div>
         <fieldset>
           <legend>Language</legend>
           <div id="languagePicker" class="settings-languages" role="group" aria-label="Language"></div>
@@ -79,7 +88,15 @@
   <dialog class="ui-dialog modal-child" id="homeBackgroundSettings" aria-labelledby="homeBackgroundTitle">
     <form method="dialog">
       <div class="dialog-body">
-        <h2 id="homeBackgroundTitle">Home screen background</h2>
+        <div class="modal-header">
+          <div class="modal-header-main">
+            <div class="settings-heading">
+              <span class="eyebrow">DISPLAY</span>
+              <h2 id="homeBackgroundTitle">Home screen background</h2>
+            </div>
+          </div>
+          <button class="ui-button modal-close" type="submit" value="close" aria-label="Close">×</button>
+        </div>
         <div class="background-options" role="group" aria-label="Home screen background">
           <button class="ui-button background-option" type="button" data-background-choice="sapphire" aria-pressed="true">
             <span class="background-art" data-background="sapphire" aria-hidden="true"></span>
@@ -204,13 +221,14 @@
     </nav>
   </header>
   <p id="fullscreenNotice" class="fullscreen-notice" role="status" hidden></p>
-  <div id="statusText" class="game-status-toast" role="status"></div>
+  <div id="statusText" class="game-status-toast" role="status" hidden><span class="toast-message"></span><button class="ui-button toast-dismiss" id="dismissStatusToast" type="button" aria-label="Dismiss notification">×</button></div>
   <aside id="shotHighlight" class="shot-highlight" hidden>
     <div class="shot-highlight-copy" role="status" aria-atomic="true">
       <strong id="shotHighlightTitle"></strong>
       <small id="shotHighlightDetail"></small>
     </div>
     <button class="ui-button" id="skipShotReplay" type="button" hidden>Skip replay</button>
+    <button class="ui-button toast-dismiss" id="dismissShotHighlight" type="button" aria-label="Dismiss notification">×</button>
   </aside>
   <div id="shotCallout" class="shot-callout" role="status" hidden></div>
   <button id="matchIntro" class="match-intro" type="button" aria-label="Start match" hidden>
@@ -224,9 +242,12 @@
   </button>
   <dialog id="mobileGameMenu" class="ui-dialog game-menu" aria-labelledby="gameMenuTitle">
     <div class="dialog-body">
-    <div class="game-menu-heading">
-      <div class="settings-heading"><button class="brand-home" type="button" data-game-home aria-label="Cue Master home" title="Return to game modes"><img class="brand-logo menu-brand" src="/billiard-logo.svg" width="300" height="72" alt=""></button><h2 id="gameMenuTitle">Game menu</h2></div>
-      <button class="ui-button game-menu-close" id="closeGameMenu" type="button" aria-label="Close game menu" autofocus><span aria-hidden="true">×</span></button>
+    <div class="modal-header game-menu-heading">
+      <div class="modal-header-main">
+        <button class="modal-header-avatar modal-avatar-trigger" id="gameMenuAvatar" type="button" aria-label="Your profile" title="Change profile picture"></button>
+        <div class="settings-heading"><span class="eyebrow" id="gameMenuContext">CUE MASTER</span><h2 id="gameMenuTitle">Game menu</h2></div>
+      </div>
+      <button class="ui-button modal-close game-menu-close" id="closeGameMenu" type="button" aria-label="Close game menu" autofocus><span aria-hidden="true">×</span></button>
     </div>
     <div id="gameMenuActions"></div>
     </div>
@@ -238,7 +259,7 @@
   </div>
   <dialog class="ui-dialog tv-detection" id="tvDetection" aria-labelledby="tvDetectionTitle" aria-describedby="tvDetectionDescription">
     <div class="dialog-body">
-    <div class="settings-heading"><span class="eyebrow">WELCOME TO THE TABLE</span><h2 id="tvDetectionTitle">Playing on a TV?</h2></div>
+    <div class="modal-header"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">WELCOME TO THE TABLE</span><h2 id="tvDetectionTitle">Playing on a TV?</h2></div></div></div>
     <p id="tvDetectionDescription">This looks like a TV browser. TV mode uses a lightweight table and simple arrow, OK and Back controls. You can change this in Settings on the home screen.</p>
     </div>
     <div class="ui-dialog-actions"><button class="ui-button ui-button--primary" type="button" autofocus>Yes, use TV mode</button><button class="ui-button" type="button">Use regular 3D</button></div>
@@ -295,12 +316,39 @@
     </div>
   </footer>
   <dialog class="ui-dialog" id="playerDetails" aria-labelledby="playerDetailsTitle">
-    <div class="dialog-body"><div class="spin-heading"><div class="settings-heading"><span class="eyebrow">PLAYER DETAILS</span><h2 id="playerDetailsTitle"></h2></div><button class="ui-button" id="closePlayerDetails" type="button" aria-label="Close player details" autofocus>×</button></div><label id="offlinePlayerNameRow" class="offline-player-name" hidden><span>Player name</span><input class="ui-select" id="offlinePlayerName" maxlength="24" autocomplete="off"></label><p id="playerDetailsSummary"></p><div id="playerDetailsBalls"></div></div>
+    <div class="dialog-body">
+      <div class="modal-header">
+        <div class="modal-header-main">
+          <span class="modal-header-avatar" id="playerDetailsAvatar"></span>
+          <div class="settings-heading"><span class="eyebrow">PLAYER DETAILS</span><h2 id="playerDetailsTitle"></h2></div>
+        </div>
+        <button class="ui-button modal-close" id="closePlayerDetails" type="button" aria-label="Close player details" autofocus>×</button>
+      </div>
+      <label id="offlinePlayerNameRow" class="offline-player-name" hidden><span>Player name</span><input class="ui-select" id="offlinePlayerName" maxlength="24" autocomplete="off"></label>
+      <fieldset id="playerDetailsAvatarPicker" class="modal-avatar-fieldset" hidden>
+        <legend>Profile picture</legend>
+        <div id="playerDetailsAvatars" class="avatar-choice-buttons"></div>
+      </fieldset>
+      <p id="playerDetailsSummary"></p>
+      <div id="playerDetailsBalls"></div>
+    </div>
     <div class="ui-dialog-actions"><button class="ui-button" id="openProfileFromDetails" type="button">Profile &amp; Barcode</button><form method="dialog"><button class="ui-button ui-button--primary">Back to game</button></form></div>
+  </dialog>
+  <dialog class="ui-dialog" id="ballOnDialog" aria-labelledby="ballOnDialogTitle">
+    <div class="dialog-body">
+      <div class="modal-header">
+        <div class="modal-header-main">
+          <div class="settings-heading"><span class="eyebrow" id="ballOnDialogEyebrow">BALL ON</span><h2 id="ballOnDialogTitle">Current &amp; next ball</h2></div>
+        </div>
+        <button class="ui-button modal-close" id="closeBallOnDialog" type="button" aria-label="Close ball details" autofocus>×</button>
+      </div>
+      <div id="ballOnDialogContent" class="ball-on-dialog-content"></div>
+    </div>
+    <div class="ui-dialog-actions"><form method="dialog"><button class="ui-button ui-button--primary" value="close">Back to game</button></form></div>
   </dialog>
   <dialog class="ui-dialog spin-dialog" id="spinDialog" aria-labelledby="spinTitle" aria-describedby="spinHelp">
     <div class="dialog-body">
-      <div class="spin-heading"><div class="settings-heading"><span class="eyebrow">CUE BALL CONTROL</span><h2 id="spinTitle">Set your spin</h2></div><button class="ui-button" id="closeSpin" type="button" aria-label="Close spin adjustment">×</button></div>
+      <div class="modal-header spin-heading"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">CUE BALL CONTROL</span><h2 id="spinTitle">Set your spin</h2></div></div><button class="ui-button modal-close" id="closeSpin" type="button" aria-label="Close spin adjustment">×</button></div>
       <p id="spinHelp">Tap or drag on the ball to choose your contact point.</p>
       <div class="spin-surface"><span class="spin-direction spin-top">FOLLOW</span><span class="spin-direction spin-bottom">DRAW</span><span class="spin-direction spin-left">LEFT</span><span class="spin-direction spin-right">RIGHT</span><button id="spinBall" type="button" aria-label="Spin contact point. Arrow keys adjust; Home resets to center." autofocus><span class="spin-crosshair" aria-hidden="true"></span><span id="spinMark"></span></button></div>
       <output id="spinValue" aria-live="polite">Center ball · No spin</output>
@@ -311,7 +359,7 @@
   <dialog class="ui-dialog" id="settings" aria-labelledby="settingsTitle">
   <form method="dialog">
     <div class="dialog-body">
-    <div class="settings-heading"><h2 id="settingsTitle">Game settings</h2></div>
+    <div class="modal-header"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">MATCH SETUP</span><h2 id="settingsTitle">Game settings</h2></div></div><button class="ui-button modal-close" type="submit" value="close" aria-label="Close">×</button></div>
     <fieldset><legend>Play</legend>
     <label class="ui-field"><span>Game</span><span class="ui-select-wrap"><select class="ui-select" id="game"><option value="pool">Pool · Eight-ball</option><option value="nineball">Pool · Nine-ball</option><option value="snooker">Snooker</option></select></span></label>
     <label class="ui-field"><span>Play</span><span class="ui-select-wrap"><select class="ui-select" id="opponent"><option value="solo">Practice · Control both players</option><option value="computer">Against computer</option></select></span></label>
@@ -337,7 +385,7 @@
 <dialog class="ui-dialog" id="rerackConfirm" aria-labelledby="rerackTitle" aria-describedby="rerackDescription">
   <form method="dialog">
     <div class="dialog-body">
-    <div class="settings-heading"><span class="eyebrow">GAME IN PROGRESS</span><h2 id="rerackTitle">Re-rack this game?</h2></div>
+    <div class="modal-header"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">GAME IN PROGRESS</span><h2 id="rerackTitle">Re-rack this game?</h2></div></div><button class="ui-button modal-close" type="submit" value="cancel" aria-label="Close">×</button></div>
     <p id="rerackDescription">Your current progress will be lost. Re-racking starts a fresh game with both players back at the beginning.</p>
     </div>
     <div class="ui-dialog-actions"><button class="ui-button" value="cancel" autofocus>Keep playing</button><button class="ui-button ui-button--primary" value="rerack">Re-rack</button></div>
@@ -345,7 +393,7 @@
 </dialog>
 <dialog class="ui-dialog" id="endGameConfirm" aria-labelledby="endGameTitle" aria-describedby="endGameDescription">
   <div class="dialog-body">
-    <div class="settings-heading"><span class="eyebrow">CITY CIRCUIT</span><h2 id="endGameTitle">End this game?</h2></div>
+    <div class="modal-header"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">CITY CIRCUIT</span><h2 id="endGameTitle">End this game?</h2></div></div></div>
     <p id="endGameDescription"></p>
     <p id="endGameStatus" role="status" hidden></p>
   </div>
@@ -357,7 +405,7 @@
 </dialog>
 <dialog class="ui-dialog" id="snookerConcessionDialog" aria-labelledby="snookerConcessionTitle" aria-describedby="snookerConcessionDescription">
   <div class="dialog-body">
-    <div class="settings-heading"><span class="eyebrow">SNOOKER FRAME</span><h2 id="snookerConcessionTitle">Announce winner?</h2></div>
+    <div class="modal-header"><div class="modal-header-main"><div class="settings-heading"><span class="eyebrow">SNOOKER FRAME</span><h2 id="snookerConcessionTitle">Announce winner?</h2></div></div></div>
     <p id="snookerConcessionDescription"></p>
   </div>
   <div class="ui-dialog-actions">
@@ -367,13 +415,23 @@
 </dialog>
 <dialog class="ui-dialog" id="online" aria-labelledby="onlineTitle">
   <div class="dialog-body">
-  <div class="settings-heading"><span class="eyebrow">YOUR PROFILE · PLAY TOGETHER</span><h2 id="onlineTitle">Your player profile</h2></div>
+  <div class="modal-header">
+    <div class="modal-header-main">
+      <span class="modal-header-avatar" id="onlineHeaderAvatar"></span>
+      <div class="settings-heading"><span class="eyebrow">YOUR PROFILE · PLAY TOGETHER</span><h2 id="onlineTitle">Your player profile</h2></div>
+    </div>
+    <form method="dialog"><button class="ui-button modal-close" value="close" aria-label="Close">×</button></form>
+  </div>
   <p class="settings-note" id="careerProfile"></p>
   <section id="onlineMedalSection" aria-labelledby="onlineMedalTitle" hidden>
     <h3 id="onlineMedalTitle">Online city medals</h3>
     <ul id="onlineMedals" class="online-medals"></ul>
   </section>
   <label class="profile-name" for="profileName">Your name<input class="ui-select" id="profileName" maxlength="24" autocomplete="nickname"></label>
+  <fieldset class="modal-avatar-fieldset">
+    <legend>Profile picture</legend>
+    <div id="onlineAvatarChoices" class="avatar-choice-buttons"></div>
+  </fieldset>
   <p>Your player ID: <strong id="playerId">Connecting…</strong></p>
   <p id="onlineStatus" role="status"></p>
   <div id="casualInviteControls">

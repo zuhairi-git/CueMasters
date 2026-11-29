@@ -166,7 +166,8 @@ export function labelGame(mode: Mode) {
   const name = mode.kind === 'computer' ? city + ' · ' + t(careerStage(mode.city, mode.stage, mode.game).title)
     : mode.kind === 'challenge' ? t(getChallenge(mode.game, mode.challenge)!.title) : city;
   document.querySelector<HTMLElement>('#gameCity')!.textContent = name;
-  document.querySelector<HTMLElement>('#gameMenuTitle')!.textContent = name + ' · ' + t('Game menu');
+  document.querySelector<HTMLElement>('#gameMenuContext')!.textContent = name;
+  document.querySelector<HTMLElement>('#gameMenuTitle')!.textContent = t('Game menu');
   document.title = name + ' · Cue Master';
 }
 

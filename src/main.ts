@@ -1,6 +1,6 @@
 import { showCueLoader, hideCueLoader } from './bootstrap';
 import { t } from './i18n';
-import { avatarMarkup, playerAvatar, rivalAvatar, robotAvatar } from './player-avatars';
+import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalAvatar, robotAvatar } from './player-avatars';
 import { celebrate, stopCelebration } from './celebration';
 import { cueArtwork } from './svg-cue';
 import { ballBadge } from './svg-ball';
@@ -48,14 +48,18 @@ let viewMode = false;
 let svgRenderer: SvgTable | undefined;
 let canvasRenderer: TvTable | undefined;
 const statusText = document.querySelector<HTMLElement>('#statusText')!;
+const statusMessage = statusText.querySelector<HTMLElement>('.toast-message')!;
 const tableHelp = document.querySelector<HTMLDetailsElement>('#tableHelp')!;
 function setStatus(message = '') {
-  if (statusText.textContent !== message) statusText.textContent = message;
+  if (statusMessage.textContent !== message) statusMessage.textContent = message;
+  statusText.hidden = !message;
 }
+document.getElementById('dismissStatusToast')!.onclick = () => setStatus();
 const shotHighlightBanner = document.querySelector<HTMLElement>('#shotHighlight')!;
 const shotHighlightTitle = document.querySelector<HTMLElement>('#shotHighlightTitle')!;
 const shotHighlightDetail = document.querySelector<HTMLElement>('#shotHighlightDetail')!;
 const skipShotReplay = document.querySelector<HTMLButtonElement>('#skipShotReplay')!;
+document.getElementById('dismissShotHighlight')!.onclick = () => clearShotHighlight();
 const quality = document.querySelector<HTMLSelectElement>('#quality')!;
 const mobileMenu = document.querySelector<HTMLButtonElement>('#mobileMenu')!;
 const tableActions = document.querySelector<HTMLElement>('#tableActions')!;
@@ -810,14 +814,43 @@ function needsCalledPocket() {
 }
 
 const playerDetails = document.querySelector<HTMLDialogElement>('#playerDetails')!;
+const ballOnDialog = document.querySelector<HTMLDialogElement>('#ballOnDialog')!;
 let detailsSeat = 0;
 document.getElementById('closePlayerDetails')!.onclick = () => playerDetails.close();
+document.getElementById('closeBallOnDialog')!.onclick = () => ballOnDialog.close();
 document.getElementById('openProfileFromDetails')?.addEventListener('click', () => {
   playerDetails.close();
   online.open();
 });
+const playerDetailsPicker = renderAvatarChoices(document.getElementById('playerDetailsAvatars')!, () => detailsSeat);
+renderAvatarChoices(document.getElementById('onlineAvatarChoices')!, () => 0);
+const gameMenuAvatar = document.getElementById('gameMenuAvatar');
+const onlineHeaderAvatar = document.getElementById('onlineHeaderAvatar');
+function syncModalAvatars() {
+  const primary = avatarMarkup(playerAvatar(0));
+  if (gameMenuAvatar) gameMenuAvatar.innerHTML = primary;
+  if (onlineHeaderAvatar) onlineHeaderAvatar.innerHTML = primary;
+  if (playerDetails.open) document.getElementById('playerDetailsAvatar')!.innerHTML = avatarMarkup(seatAvatar(detailsSeat));
+}
+if (gameMenuAvatar) {
+  gameMenuAvatar.onclick = () => {
+    setMobileMenu(false);
+    detailsSeat = 0;
+    renderPlayerDetails();
+    playerDetails.showModal();
+  };
+}
+onAvatarChange(() => {
+  syncModalAvatars();
+  showScore();
+});
+syncModalAvatars();
 function renderPlayerDetails() {
   document.getElementById('playerDetailsTitle')!.textContent = playerName(detailsSeat);
+  document.getElementById('playerDetailsAvatar')!.innerHTML = avatarMarkup(seatAvatar(detailsSeat));
+  const canPickAvatar = !onlineMode && !(detailsSeat === 1 && versusComputer);
+  document.getElementById('playerDetailsAvatarPicker')!.hidden = !canPickAvatar;
+  if (canPickAvatar) playerDetailsPicker.syncPressed();
   offlinePlayerNameRow.hidden = onlineMode;
   offlinePlayerNameInput.value = playerName(detailsSeat);
   const current = finished ? winner === detailsSeat ? t('Winner') : t('Game finished') : turn === detailsSeat ? t('At the table now') : t('Waiting for their turn');
@@ -858,9 +891,120 @@ function renderPlayerDetails() {
 }
 // Snooker and nine-ball: always show which ball is on, so the next one is never a guess.
 const ballOn = document.querySelector<HTMLElement>('#ballOn')!;
+const mobileBallOn = document.createElement('button');
+mobileBallOn.type = 'button';
+mobileBallOn.id = 'mobileBallOn';
+mobileBallOn.className = 'mobile-ball-on';
+mobileBallOn.setAttribute('aria-haspopup', 'dialog');
+mobileBallOn.setAttribute('aria-controls', 'ballOnDialog');
+mobileBallOn.onclick = () => { renderBallOnDialog(); ballOnDialog.showModal(); };
+
+function describeBallOnState() {
+  const targets = legalTargets();
+  if (nineBall) {
+    const current = targets[0];
+    const following = current ? balls.findIndex((ball, index) => index > current && index <= 9 && !ball.pocketed) : -1;
+    return {
+      eyebrow: t('9-Ball'),
+      currentLabel: current ? t('Ball {number}', { number: current }) : '',
+      currentDetail: current === 9 ? t('Pot the 9-ball to win the rack') : t('Lowest-numbered ball on the table'),
+      currentIcons: targets.map(index => ballBadge(index)),
+      nextLabel: following > 0 ? t('Ball {number}', { number: following }) : t('Rack complete'),
+      nextDetail: following > 0 ? t('Play next after potting ball {number}', { number: current }) : t('No balls after the 9-ball'),
+      nextIcons: following > 0 ? [ballBadge(following)] : [],
+      rule: t('Always strike the lowest-numbered ball first. Potting the 9-ball legally wins the game.'),
+    };
+  }
+  const reds = targets.some(index => index <= 15);
+  const sequence = !reds && !colourAfterRed;
+  const redsLeft = balls.some((ball, index) => index >= 1 && index <= 15 && !ball.pocketed);
+  const currentLabel = reds ? t('Red') : colourAfterRed ? t('Any colour') : targets.length ? t(colourNames[targets[0] - 16]) : '';
+  const value = reds ? 1 : colourAfterRed ? 0 : targets.length ? targets[0] - 14 : 0;
+  const currentDetail = colourAfterRed ? t('2–7 points') : t(value === 1 ? '{points} point' : '{points} points', { points: value });
+  const currentIcons = (reds ? [1] : colourAfterRed ? targets : targets.slice(0, 1)).map(index => ballBadge(index, true));
+  let nextLabel = '';
+  let nextDetail = '';
+  let nextIcons: HTMLElement[] = [];
+  if (sequence && targets.length) {
+    const following = balls.findIndex((ball, index) => index > targets[0] && !ball.pocketed);
+    if (following > 0) {
+      nextLabel = t(colourNames[following - 16]);
+      nextDetail = t('{points} points', { points: following - 14 });
+      nextIcons = [ballBadge(following, true)];
+    } else {
+      nextLabel = t('Frame ball');
+      nextDetail = t('Final ball on the table');
+    }
+  } else if (reds) {
+    nextLabel = t('Any colour');
+    nextDetail = t('2–7 points');
+    nextIcons = balls.flatMap((ball, index) => index > 15 && !ball.pocketed ? [ballBadge(index, true)] : []);
+  } else if (colourAfterRed) {
+    if (redsLeft) {
+      nextLabel = t('Red');
+      nextDetail = t('1 point');
+      nextIcons = [ballBadge(1, true)];
+    } else {
+      nextLabel = t('Yellow');
+      nextDetail = t('{points} points', { points: 2 });
+      nextIcons = [ballBadge(16, true)];
+    }
+  }
+  return {
+    eyebrow: t('Snooker'),
+    currentLabel,
+    currentDetail,
+    currentIcons,
+    nextLabel,
+    nextDetail,
+    nextIcons,
+    rule: t('Alternate between reds and colours until all reds are potted, then clear the colours from yellow to black.'),
+  };
+}
+
+function renderBallOnDialog() {
+  if (!(snooker || nineBall)) return;
+  const state = describeBallOnState();
+  document.getElementById('ballOnDialogEyebrow')!.textContent = state.eyebrow;
+  document.getElementById('ballOnDialogTitle')!.textContent = t('Ball on');
+  const content = document.getElementById('ballOnDialogContent')!;
+  const makeRow = (heading: string, label: string, detail: string, icons: HTMLElement[]) => {
+    const card = document.createElement('section');
+    card.className = 'ball-on-detail-card';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'eyebrow';
+    eyebrow.textContent = heading;
+    const title = document.createElement('strong');
+    title.textContent = label;
+    const sub = document.createElement('small');
+    sub.textContent = detail;
+    const row = document.createElement('div');
+    row.className = 'ball-on-detail-icons';
+    for (const icon of icons) {
+      icon.classList.add('ball-on-detail-badge');
+      row.append(icon);
+    }
+    card.append(eyebrow, title, sub);
+    if (icons.length) card.append(row);
+    return card;
+  };
+  const note = document.createElement('p');
+  note.className = 'settings-note';
+  note.textContent = state.rule;
+  content.replaceChildren(
+    makeRow(t('Ball on'), state.currentLabel, state.currentDetail, state.currentIcons),
+    makeRow(t('Next'), state.nextLabel, state.nextDetail, state.nextIcons),
+    note,
+  );
+}
+
 function showBallOn() {
   tableHelp.hidden = !(snooker || nineBall) || finished || !ballOnEnabled;
-  if (tableHelp.hidden) return;
+  mobileBallOn.hidden = tableHelp.hidden;
+  if (tableHelp.hidden) {
+    if (ballOnDialog.open) ballOnDialog.close();
+    return;
+  }
   const targets = legalTargets();
   if (nineBall) {
     const title = document.createElement('span');
@@ -883,6 +1027,16 @@ function showBallOn() {
       ballOn.append(next);
     }
     ballOn.setAttribute('aria-label', t('Ball on') + ': ' + label);
+    mobileBallOn.replaceChildren(...targets.map(index => ballBadge(index)));
+    if (following > 0) {
+      const arrow = document.createElement('span');
+      arrow.className = 'mobile-ball-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.textContent = '›';
+      mobileBallOn.append(arrow, ballBadge(following));
+    }
+    mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + label + (following > 0 ? ', ' + t('then') + ' ' + t('Ball {number}', { number: following }) : ''));
+    if (ballOnDialog.open) renderBallOnDialog();
     return;
   }
   const reds = targets.some(index => index <= 15);
@@ -903,8 +1057,10 @@ function showBallOn() {
   points.textContent = colourAfterRed ? t('2–7 points') : t(value === 1 ? '{points} point' : '{points} points', { points: value });
   ballOn.replaceChildren(title, ...icons, name, points);
   // During the final colour sequence, preview the colour that follows.
+  let mobileFollowing = -1;
   if (sequence && targets.length) {
     const following = balls.findIndex((ball, index) => index > targets[0] && !ball.pocketed);
+    mobileFollowing = following;
     if (following > 0) {
       const next = document.createElement('span');
       next.className = 'ball-on-next';
@@ -923,6 +1079,34 @@ function showBallOn() {
     ballOn.append(next);
   }
   ballOn.setAttribute('aria-label', t('Ball on') + ': ' + label);
+  const mobileCurrent = document.createElement('span');
+  mobileCurrent.className = 'mobile-ball-current';
+  if (colourAfterRed) {
+    const pill = document.createElement('span');
+    pill.className = 'mobile-ball-pill';
+    pill.textContent = '2–7';
+    mobileCurrent.append(pill);
+  } else if (targets.length) {
+    mobileCurrent.append(ballBadge(reds ? 1 : targets[0], true));
+  }
+  mobileBallOn.replaceChildren(mobileCurrent);
+  const arrow = document.createElement('span');
+  arrow.className = 'mobile-ball-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '›';
+  if (reds) {
+    const nextPill = document.createElement('span');
+    nextPill.className = 'mobile-ball-pill';
+    nextPill.textContent = '2–7';
+    mobileBallOn.append(arrow, nextPill);
+  } else if (colourAfterRed) {
+    const redsLeft = balls.some((ball, index) => index >= 1 && index <= 15 && !ball.pocketed);
+    mobileBallOn.append(arrow, ballBadge(redsLeft ? 1 : 16, true));
+  } else if (mobileFollowing > 0) {
+    mobileBallOn.append(arrow, ballBadge(mobileFollowing, true));
+  }
+  mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + label);
+  if (ballOnDialog.open) renderBallOnDialog();
 }
 function showScore() {
   showBallOn();
@@ -948,8 +1132,10 @@ function showScore() {
     const avatar = document.createElement('span');
     avatar.className = 'player-avatar';
     avatar.innerHTML = avatarMarkup(seatAvatar(seat));
-    name.append(avatar);
-    name.append(document.createTextNode(playerName(seat)));
+    const nameLabel = document.createElement('span');
+    nameLabel.className = 'player-name-text';
+    nameLabel.textContent = playerName(seat);
+    name.append(avatar, nameLabel);
     const detail = document.createElement('span');
     detail.className = 'player-group';
     const group = groups[seat];
@@ -984,7 +1170,11 @@ function showScore() {
     return item;
   });
   if (mobileLayout.matches) {
-    score.replaceChildren(...seats);
+    if (mode.kind === 'challenge') {
+      score.replaceChildren(seats[0], mobileBallOn);
+    } else {
+      score.replaceChildren(seats[0], mobileBallOn, seats[1]);
+    }
   } else {
     score.replaceChildren(seats[0], tableHelp, seats[1]);
   }
@@ -1063,6 +1253,7 @@ function failTimedChallenge() {
 // Short on-table callouts keep a run of good shots feeling like a run.
 const calloutElement = document.querySelector<HTMLElement>('#shotCallout')!;
 let calloutTimer: number | undefined;
+calloutElement.onclick = () => { window.clearTimeout(calloutTimer); calloutElement.hidden = true; };
 let potStreak = 0;
 function showCallout(text: string, tone: 'good' | 'great' | 'warn' = 'good') {
   window.clearTimeout(calloutTimer);

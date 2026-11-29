@@ -359,7 +359,7 @@ button.selection-card:active { transform: scale(.985); }
   z-index: 4;
   top: calc(var(--notice-top, 76px) + 62px);
   left: 50%;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 32px);
   padding: 8px 22px;
   border: 1px solid var(--gold);
   border-radius: 999px;
@@ -370,7 +370,8 @@ button.selection-card:active { transform: scale(.985); }
   text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   transform: translateX(-50%);
   box-shadow: 0 8px 26px #00000080, 0 0 24px color-mix(in srgb, var(--gold) 30%, transparent);
   animation: callout-pop 1.7s both;
@@ -720,33 +721,189 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
 }
 
 /* ---------- Phone scoreboard ---------- */
-/* The collapsed header keeps the player cards and score visible. */
+/* Single, thin horizontal row: Left (player), Middle (ball on), Right (opponent) + Menu. */
+@media (min-width: 601px) {
+  .mobile-ball-on { display: none; }
+}
 @media (max-width: 600px) {
-  .compact-hud header.game-hud { gap: 4px 8px; }
+  .compact-hud header.game-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 4px 6px;
+  }
+  .compact-hud header.game-hud > .game-heading:not(:has(#shotClock:not([hidden]))) { display: none; }
   .compact-hud header.game-hud #careerObjective { display: none; }
-  .compact-hud .game-hud .player-turn { display: none; }
+  .compact-hud header.game-hud > #score {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+  }
+  .compact-hud header.game-hud #score::after { display: none; }
+  .compact-hud .game-hud :is(.group-marker, .potted-balls, .player-turn, .player-group) { display: none; }
   .compact-hud .game-hud .player-score,
-  .compact-hud .game-hud .player-score.active { grid-template-columns: 14px minmax(0, 1fr); gap: 1px 7px; min-height: 42px; padding: 4px 8px; }
+  .compact-hud .game-hud .player-score.active {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    height: 34px;
+    min-height: 34px;
+    padding: 3px 6px;
+    border-radius: 10px;
+  }
+  .compact-hud .game-hud .player-score > * {
+    align-self: center;
+    grid-column: auto;
+    grid-row: auto;
+    margin: 0;
+  }
+  .compact-hud .game-hud .player-score:last-child { justify-content: flex-end; }
   .compact-hud .game-hud .player-score.active { box-shadow: inset 0 -2px #d6b779; }
-  .compact-hud .game-hud .player-score.active .player-name { grid-column: 2; }
+  .compact-hud .game-hud .player-name,
+  .compact-hud .game-hud .player-score.active .player-name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1;
+    overflow: hidden;
+  }
+  .compact-hud .game-hud .player-score:last-child .player-name {
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .compact-hud .game-hud .player-name-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .compact-hud .game-hud .player-avatar { flex: 0 0 20px; width: 20px; height: 20px; }
 
-  /* Snooker: name over score on each side. */
-  .snooker-game.compact-hud .game-hud .player-score,
-  .snooker-game.compact-hud .game-hud .player-score.active { grid-template-columns: minmax(0, 1fr); }
-  .snooker-game.compact-hud .game-hud .group-marker { display: none; }
-  .snooker-game.compact-hud .game-hud .player-score .player-name,
-  .snooker-game.compact-hud .game-hud .player-score.active .player-name,
-  .snooker-game.compact-hud .game-hud .player-score .player-group { grid-column: 1; }
-  .snooker-game.compact-hud .game-hud .player-name { font-size: .68rem; }
-  .snooker-game.compact-hud .game-hud .player-avatar { flex-basis: 15px; width: 15px; height: 15px; }
-  .snooker-game.compact-hud .game-hud .player-group { font-size: 0; line-height: 1; }
-  .snooker-game.compact-hud .game-hud .player-group::after {
+  .mobile-ball-on {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    height: 34px;
+    min-height: 34px;
+    padding: 2px 7px;
+    border: 1px solid var(--edge-soft);
+    border-radius: 9px;
+    background: var(--pane-strong);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .mobile-ball-on[hidden] { display: none; }
+  .mobile-ball-on .score-ball { width: 16px; height: 16px; margin: 0; flex: none; }
+  .mobile-ball-current { display: inline-flex; align-items: center; }
+  .mobile-ball-arrow { font-size: .72rem; color: var(--ink-soft); line-height: 1; }
+  .mobile-ball-pill {
+    font: 700 .58rem/1 var(--display);
+    color: var(--ink-gold);
+    padding: 2px 4px;
+    border-radius: 5px;
+    background: var(--pane-inset);
+  }
+
+  .compact-hud header.game-hud #mobileMenu {
+    grid-column: 2;
+    grid-row: 1;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  /* Snooker: inline frame score badge on the same single line. */
+  .snooker-game.compact-hud .game-hud .player-score .player-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0;
+    line-height: 1;
+  }
+  .snooker-game.compact-hud .game-hud .player-score .player-group::after {
     content: attr(data-score);
-    color: #f4f7ff;
-    font: 800 1.05rem/1 var(--display);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--edge-soft);
+    border-radius: 6px;
+    background: var(--pane-inset);
+    color: var(--ink);
+    font: 800 .78rem/1 var(--display);
     font-variant-numeric: tabular-nums;
   }
-  .snooker-game.compact-hud .game-hud .player-score:last-child,
-  .snooker-game.compact-hud .game-hud .player-score:last-child :is(.player-name, .player-group) { text-align: right; }
-  .snooker-game.compact-hud .game-hud .player-score:last-child .player-name { flex-direction: row-reverse; }
+  .snooker-game.compact-hud .game-hud .player-score.active .player-group::after {
+    border-color: color-mix(in srgb, var(--ink-gold) 55%, transparent);
+    color: var(--ink-gold);
+  }
+  .snooker-game.compact-hud .game-hud .player-score:last-child .player-group { order: -1; }
+
+  /* Compact bottom shot controls on mobile. */
+  footer.game-hud,
+  .compact-hud footer.game-hud {
+    width: min(460px, calc(100% - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    padding: 4px 7px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  footer.game-hud .hud-toggle {
+    flex: 0 0 34px;
+    min-width: 34px;
+    min-height: 34px;
+    height: 34px;
+  }
+  footer.game-hud .contact {
+    flex: 0 0 34px;
+    gap: 2px;
+  }
+  footer.game-hud #tip {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    aspect-ratio: 1;
+  }
+  footer.game-hud .contact .control-label {
+    font-size: .44rem;
+    line-height: 1;
+  }
+  footer.game-hud .power {
+    gap: 5px;
+  }
+  footer.game-hud #stroke,
+  .compact-hud footer.game-hud #stroke {
+    min-height: 36px;
+    height: 36px;
+    padding-block: 3px;
+  }
+  footer.game-hud #powerValue {
+    padding: 3px 0;
+    font-size: .72rem;
+  }
 }

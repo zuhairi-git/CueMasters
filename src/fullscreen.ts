@@ -59,6 +59,11 @@ export function installFullscreenControl(button: HTMLButtonElement, notice: HTML
     catch {
       notice.textContent = t('This browser could not change full screen. Use its full-screen control if available.');
       notice.hidden = false;
+      notice.title = t('Dismiss');
+      notice.onclick = () => {
+        window.clearTimeout(noticeTimeout);
+        notice.hidden = true;
+      };
       noticeTimeout = window.setTimeout(() => { notice.hidden = true; }, 8000);
     } finally { pending = false; sync(); }
   };

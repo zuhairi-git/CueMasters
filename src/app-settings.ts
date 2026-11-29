@@ -84,8 +84,11 @@ export function installAppSettings() {
     renderBackgroundName();
     translateAvatars?.();
   });
+  const appSettingsAvatar = document.querySelector<HTMLElement>('#appSettingsAvatar');
   translateAvatars = installAvatarPicker(() => {
-    open.innerHTML = avatarMarkup(playerAvatar(0));
+    const markup = avatarMarkup(playerAvatar(0));
+    open.innerHTML = markup;
+    if (appSettingsAvatar) appSettingsAvatar.innerHTML = markup;
   });
   translateAvatars();
   open.onclick = () => {
