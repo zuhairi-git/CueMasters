@@ -136,9 +136,9 @@ checking. Visual and touch/camera review is manual.
 
 ## Audio
 
-Pool impacts use clips from SoundBible's public-domain [Playing Pool recording](https://soundbible.com/2035-Playing-Pool.html),
-trimmed into cue, ball, rail and pocket effects. A synthesized fallback is used if the
-recording cannot be loaded. That is the **Classic** ball sound. The default **Studio**
-style is fully synthesized (resin clicks, leather tip, rubber cushions, a pocket drop and
-a small room reverb) and needs no download. Switch between them under Settings → Sound on
-the home screen (with a Play sample button) or in Game settings at the table.
+Ball-to-ball impacts in both styles use clips from SoundBible's public-domain
+[Playing Pool recording](https://soundbible.com/2035-Playing-Pool.html). **Classic** also
+uses the recorded cue strike, and **Studio** models the cue strike with room reverb. Both
+styles model the rail and pocket sounds and fall back to synthesis if the recording is
+unavailable. Switch styles under Settings → Sound on the home screen or in Game settings
+at the table.

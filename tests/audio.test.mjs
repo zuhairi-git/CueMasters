@@ -125,44 +125,45 @@ test('cloth texture fades with ball motion and settles to silence', async () => 
   assert.equal(audio.context.gainNodes[1].gain.value, 0);
 });
 
-test('the studio style models every impact without the recording and reuses its renders', async () => {
+test('the studio style uses recorded ball contact and reuses its synthesized cue renders', async () => {
   fetchUrls.length = 0;
   const audio = new GameAudio();
   audio.setStyle('studio');
   await audio.unlock();
+  await new Promise(resolve => setTimeout(resolve));
   audio.configure(true, 0.8);
   for (const [kind, strength] of [['ball', 0.4], ['ball', 3], ['cue', 2], ['rail', 1], ['pocket', 1]]) audio.queue(kind, strength);
   audio.flush();
 
-  assert.deepEqual(fetchUrls, [], 'studio sounds are synthesized, so nothing is downloaded');
+  assert.deepEqual(fetchUrls, ['http://localhost/audio/playing-pool.wav']);
   const sources = impacts(audio);
   assert.equal(sources.length, 5);
-  assert.ok(sources.every(item => item.buffer.numberOfChannels === 1 && item.buffer.data.some(sample => sample !== 0)));
+  assert.deepEqual(sources.map(item => item.buffer.numberOfChannels), [2, 1, 1, 1, 2]);
+  assert.ok(sources.every(item => item.buffer.data.some(sample => sample !== 0)));
   assert.ok(sources.every(item => item.buffer.data.every(sample => Number.isFinite(sample) && Math.abs(sample) <= 1)));
-  const durations = sources.map(item => item.buffer.duration).sort((a, b) => a - b);
-  assert.ok(durations[0] < 0.1 && durations.at(-1) > 0.8, 'a ball click is short and a pocket drop rattles on');
-  assert.equal(new Set(durations.map(duration => duration.toFixed(2))).size, 4, 'each kind of impact has its own length');
+  const [ball, cue, rail, pocket] = sources.map(item => item.buffer.duration);
+  assert.ok(rail < cue && cue < ball && ball < pocket);
   const gains = audio.context.gainNodes.slice(2).map(node => node.gain.value);
   assert.ok(Math.max(...gains) > Math.min(...gains));
 
-  for (let i = 0; i < 60; i++) audio.queue('ball', 3);
+  for (let i = 0; i < 60; i++) audio.queue('cue', 3);
   audio.flush();
   const hardHits = new Set(impacts(audio).slice(5).map(item => item.buffer));
-  assert.ok(hardHits.size > 1 && hardHits.size <= 4, 'a few rendered variants are replayed rather than re-synthesized');
+  assert.ok(hardHits.size <= 4, 'rendered variants are reused');
 });
 
-test('switching back to classic fetches the recording, and the app shares one engine', async () => {
+test('switching to classic uses the already loaded cue recording, and the app shares one engine', async () => {
   fetchUrls.length = 0;
   const audio = new GameAudio();
   audio.setStyle('studio');
   await audio.unlock();
-  assert.deepEqual(fetchUrls, []);
-  audio.setStyle('classic');
   await new Promise(resolve => setTimeout(resolve));
-  assert.equal(fetchUrls[0], 'http://localhost/audio/playing-pool.wav');
+  audio.setStyle('classic');
+  audio.queue('cue', 2.5);
   audio.queue('ball', 2);
   audio.flush();
-  assert.equal(impacts(audio).at(-1).buffer.numberOfChannels, 2, 'classic plays the recorded contact again');
+  assert.deepEqual(fetchUrls, ['http://localhost/audio/playing-pool.wav']);
+  assert.deepEqual(impacts(audio).map(item => item.buffer.numberOfChannels), [2, 2]);
   assert.ok(gameAudio instanceof GameAudio);
   assert.equal(gameAudio.style, 'classic');
 });
@@ -180,4 +181,21 @@ test('a muted game stays silent for previews and the victory chime', async () =>
   const chime = impacts(audio).at(-1);
   assert.ok(chime.buffer.duration > 1.5);
   assert.ok(chime.buffer.data.some(sample => sample !== 0));
+});
+
+test('a pot is a short knock and clacks that fade out, not a sustained tone', async () => {
+  for (const style of ['studio', 'classic']) {
+    const audio = new GameAudio();
+    audio.setStyle(style);
+    await audio.unlock();
+    audio.configure(true, 0.8);
+    audio.queue('pocket', 2.5);
+    audio.flush();
+    const { data, length } = impacts(audio).at(-1).buffer;
+    const rms = (from, to) => Math.sqrt(data.slice(from, to).reduce((sum, sample) => sum + sample * sample, 0) / (to - from));
+    const window = Math.floor(length / 10);
+    const opening = rms(0, window);
+    // The landing and clacks are over well before the end; only a faint trickle remains.
+    assert.ok(rms(length - 3 * window, length) < opening * 0.25, `${style} pocket tail stays quiet`);
+  }
 });

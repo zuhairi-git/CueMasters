@@ -1,5 +1,5 @@
-export type SoundKind = 'cue' | 'ball' | 'rail' | 'pocket';
-/** Classic: the original recording and synth. Studio: modelled resin, leather and rubber in a small room. */
+﻿export type SoundKind = 'cue' | 'ball' | 'rail' | 'pocket';
+/** Classic uses a recorded cue strike. Studio models the cue strike. Both use recorded ball contact. */
 export type SoundStyle = 'classic' | 'studio';
 export const soundStyles: readonly SoundStyle[] = ['studio', 'classic'];
 type RecordedSoundKind = Extract<SoundKind, 'cue' | 'ball'>;
@@ -30,21 +30,96 @@ function normalize(data: Float32Array, peak: number) {
   for (let i = 0; i < data.length; i++) data[i] *= peak / loudest * Math.min(1, (data.length - 1 - i) / tail);
 }
 
+/** A dull, broadband knock: a ball meeting leather, rubber or the pocket floor. */
+function addThud(data: Float32Array, sampleRate: number, at: number, level: number, cutoff: number, decay: number, pitch: number, random: () => number) {
+  const start = Math.max(0, Math.floor(at * sampleRate));
+  const end = Math.min(data.length, start + Math.ceil(sampleRate * 6 / decay));
+  const coefficient = Math.min(1, cutoff * 2 * Math.PI / sampleRate);
+  let low = 0;
+  let lower = 0;
+  for (let i = start; i < end; i++) {
+    const since = (i - start) / sampleRate;
+    low += ((random() * 2 - 1) - low) * coefficient;
+    lower += (low - lower) * coefficient;
+    // Short, heavily damped body modes give weight without any lingering tone.
+    const body = ring([[310, 160, 0.22], [690, 210, 0.3], [1180, 300, 0.18]], since, pitch);
+    data[i] += level * (1 - Math.exp(-since * 2600)) * Math.exp(-since * decay) * (lower * 2.4 + body);
+  }
+}
+
+/** The bright, very short click of resin on resin. */
+function addClick(data: Float32Array, sampleRate: number, at: number, level: number, pitch: number, random: () => number) {
+  const start = Math.max(0, Math.floor(at * sampleRate));
+  const end = Math.min(data.length, start + Math.ceil(sampleRate * 0.03));
+  let previous = 0;
+  for (let i = start; i < end; i++) {
+    const since = (i - start) / sampleRate;
+    const noise = random() * 2 - 1;
+    const bright = (noise - previous * 0.86) * Math.exp(-since * 2600);
+    previous = noise;
+    const clack = ring([[2650, 380, 0.45], [4300, 470, 0.35], [6050, 620, 0.2]], since, pitch);
+    data[i] += level * (1 - Math.exp(-since * 9000)) * (clack + bright * 0.35);
+  }
+}
+
+/**
+ * A pot: the ball knocks the pocket jaw, drops onto the leather or return
+ * floor, clacks against balls already there, then trickles to rest.
+ * Bounce gaps shrink geometrically, as they do for a real ball losing energy.
+ */
+function renderPocket(tier: number, variant: number, sampleRate: number, random = Math.random) {
+  const intensity = [0.3, 0.62, 1][tier];
+  const pitch = 1 + (variant - (studioVariants - 1) / 2) * 0.04;
+  const data = new Float32Array(Math.ceil(sampleRate * 0.86));
+  addThud(data, sampleRate, 0, 0.35 + 0.35 * intensity, 1600 + 1400 * intensity, 70, pitch, random);
+  const landing = 0.05 + random() * 0.025;
+  addThud(data, sampleRate, landing, 1, 700 + 900 * intensity, 48, pitch * 0.9, random);
+  let at = landing;
+  let gap = 0.075 + random() * 0.035 + intensity * 0.02;
+  let level = 0.5 + 0.2 * intensity;
+  const bounces = 2 + Math.round(intensity * 2 + random());
+  for (let bounce = 0; bounce < bounces; bounce++) {
+    at += gap;
+    if (bounce === 0 || random() < 0.6) addClick(data, sampleRate, at, level, pitch * (0.96 + random() * 0.08), random);
+    else addThud(data, sampleRate, at, level * 1.2, 900, 80, pitch, random);
+    gap *= 0.5 + random() * 0.12;
+    level *= 0.5 + random() * 0.1;
+  }
+  // A faint, irregular trickle down the return gully, never a steady tone.
+  const rollStart = at + 0.02;
+  const rollLength = data.length / sampleRate - rollStart;
+  if (rollLength > 0.1) {
+    let low = 0;
+    let lower = 0;
+    let wobble = 0;
+    let wobbleTarget = 1;
+    for (let i = Math.floor(rollStart * sampleRate); i < data.length; i++) {
+      const progress = (i / sampleRate - rollStart) / rollLength;
+      low += ((random() * 2 - 1) - low) * Math.min(1, 900 * 2 * Math.PI / sampleRate);
+      lower += (low - lower) * Math.min(1, 220 * 2 * Math.PI / sampleRate);
+      if (random() < 40 / sampleRate) wobbleTarget = 0.4 + random() * 0.6;
+      wobble += (wobbleTarget - wobble) * Math.min(1, 60 / sampleRate);
+      data[i] += (low - lower) * 0.12 * intensity * wobble * Math.sin(Math.PI * progress) ** 2 * (1 - progress);
+    }
+  }
+  normalize(data, 0.9);
+  return data;
+}
+
 /**
  * Studio sounds are rendered once per strength tier and variant, then replayed.
  * Each models what is struck: resin on resin, leather on resin, resin on rubber,
  * and a ball dropping through a leather pocket onto the return rail.
  */
 function renderStudio(kind: SoundKind, tier: number, variant: number, sampleRate: number, random = Math.random) {
+  if (kind === 'pocket') return renderPocket(tier, variant, sampleRate, random);
   const intensity = [0.3, 0.62, 1][tier];
   const pitch = 1 + (variant - (studioVariants - 1) / 2) * 0.03;
-  const duration = kind === 'pocket' ? 0.86 : kind === 'cue' ? 0.16 : kind === 'rail' ? 0.2 : 0.09;
+  const duration = kind === 'cue' ? 0.16 : kind === 'rail' ? 0.14 : 0.09;
   const data = new Float32Array(Math.ceil(sampleRate * duration));
   let previousNoise = 0;
   let softNoise = 0;
-  let rumble = 0;
-  // A pocketed ball clips the lip, lands, then rattles to rest on the rail below.
-  const bounces: [number, number][] = [[0.11, 0.5], [0.185, 0.36], [0.245, 0.26], [0.29, 0.18], [0.325, 0.12]];
+  let lowNoise = 0;
   for (let i = 0; i < data.length; i++) {
     const time = i / sampleRate;
     const noise = random() * 2 - 1;
@@ -60,36 +135,17 @@ function renderStudio(kind: SoundKind, tier: number, variant: number, sampleRate
     } else if (kind === 'cue') {
       softNoise += (noise - softNoise) * Math.min(1, 2500 * 2 * Math.PI / sampleRate);
       const chalk = softNoise * 0.3 * Math.exp(-time * 240);
+      // Leather on resin: a quick, woody tock that dies before it can hum.
       const tock = ring([
-        [240, 38, 0.16], [420, 70, 0.35], [860, 95, 0.4], [1650, 150, 0.3], [2900, 260, 0.12 + 0.2 * intensity],
+        [260, 110, 0.12], [470, 140, 0.3], [880, 170, 0.4], [1650, 220, 0.3], [2900, 300, 0.12 + 0.2 * intensity],
       ], time, pitch);
       data[i] = (1 - Math.exp(-time * 2200)) * (tock + chalk);
-    } else if (kind === 'rail') {
-      softNoise += (noise - softNoise) * Math.min(1, 800 * 2 * Math.PI / sampleRate);
-      // The rubber gives, so the thump falls in pitch as it dies away.
-      const phase = 2 * Math.PI * pitch * (95 * time + (75 / 18) * (1 - Math.exp(-time * 18)));
-      const thump = Math.sin(phase) * 0.8 * Math.exp(-time * 42);
-      const knock = ring([[330, 80, 0.25], [610, 130, 0.1 * intensity]], time, pitch);
-      data[i] = (1 - Math.exp(-time * 900)) * (thump + knock + softNoise * 0.35 * Math.exp(-time * 90));
     } else {
-      softNoise += (noise - softNoise) * Math.min(1, 1400 * 2 * Math.PI / sampleRate);
-      rumble += (noise - rumble) * Math.min(1, 320 * 2 * Math.PI / sampleRate);
-      let sample = ring([[2600, 300, 0.2], [4200, 380, 0.12]], time, pitch) * 0.35;
-      const landing = time - 0.03;
-      if (landing > 0) {
-        sample += (1 - Math.exp(-landing * 700)) * (ring([[128, 22, 0.7], [262, 30, 0.35]], landing, pitch)
-          + softNoise * 0.4 * Math.exp(-landing * 55));
-      }
-      for (const [at, level] of bounces) {
-        const since = time - at;
-        if (since > 0) {
-          sample += level * (1 - Math.exp(-since * 2600)) * (ring([[520, 120, 0.6], [1340, 190, 0.35], [2400, 260, 0.2]], since, pitch)
-            + softNoise * 0.25 * Math.exp(-since * 160));
-        }
-      }
-      const rolling = Math.max(0, time - 0.3) / (duration - 0.3);
-      sample += rumble * 1.6 * Math.sin(Math.PI * Math.min(1, rolling)) ** 2 * (0.75 + 0.25 * Math.sin(time * 2 * Math.PI * 23));
-      data[i] = sample;
+      // Resin into rubber: a damped, papery thup with a short knock from the rail wood.
+      softNoise += (noise - softNoise) * Math.min(1, (900 + 900 * intensity) * 2 * Math.PI / sampleRate);
+      lowNoise += (softNoise - lowNoise) * Math.min(1, (900 + 900 * intensity) * 2 * Math.PI / sampleRate);
+      const knock = ring([[240, 150, 0.25], [520, 190, 0.3], [930, 260, 0.15 * intensity]], time, pitch);
+      data[i] = (1 - Math.exp(-time * 1800)) * (lowNoise * 2.2 * Math.exp(-time * 70) + knock);
     }
   }
   normalize(data, 0.9);
@@ -178,7 +234,7 @@ export class GameAudio {
       primer.connect(this.context.destination);
       primer.onended = () => primer.disconnect();
       primer.start(0);
-      if (this.style === 'classic') void this.loadRecordings(this.context);
+      void this.loadRecordings(this.context);
     } catch {
       // Gameplay remains available if the browser cannot start audio.
     }
@@ -193,7 +249,6 @@ export class GameAudio {
 
   setStyle(style: SoundStyle) {
     this.style = style;
-    if (style === 'classic' && this.context) void this.loadRecordings(this.context);
   }
 
   /** Plays one strike, contact and pocket drop so a style can be auditioned from settings. */
@@ -202,7 +257,7 @@ export class GameAudio {
     const context = this.context;
     if (!this.enabled || !context || !this.output) return;
     try { await context.resume(); } catch { /* Playback stays optional. */ }
-    if (this.style === 'classic') await this.loadRecordings(context);
+    await this.loadRecordings(context);
     this.output.gain.setTargetAtTime(this.volume, context.currentTime, 0.02);
     this.play(context, 'cue', 2.4);
     this.play(context, 'ball', 2.1, 0.2);
@@ -270,72 +325,14 @@ export class GameAudio {
   }
 
   private play(context: AudioContext, kind: SoundKind, strength: number, delay = Math.random() * 0.006) {
-    if (this.style === 'studio') {
-      this.playStudio(context, kind, strength, delay);
-      return;
-    }
-    if (kind === 'cue' || kind === 'ball') {
-      const recordedVariants = this.recordings?.[kind];
-      if (recordedVariants?.length) {
-        this.playRecording(context, kind, strength, recordedVariants[Math.floor(Math.random() * recordedVariants.length)], delay);
+    if (kind === 'ball' || (kind === 'cue' && this.style === 'classic')) {
+      const variants = this.recordings?.[kind];
+      if (variants?.length) {
+        this.playRecording(context, kind, strength, variants[Math.floor(Math.random() * variants.length)], delay);
         return;
       }
     }
-
-    const duration = kind === 'pocket' ? 0.36 : kind === 'cue' ? 0.13 : kind === 'rail' ? 0.11 : 0.085;
-    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
-    const data = buffer.getChannelData(0);
-    const variation = 0.92 + Math.random() * 0.16;
-    const intensity = Math.min(1, Math.max(0, strength / (kind === 'cue' ? 4 : kind === 'rail' ? 3 : kind === 'pocket' ? 3 : 2.5)));
-    const pitch = variation * (0.91 + intensity * 0.16);
-    const modes = kind === 'cue'
-      ? [[1150, 38, 0.2], [2380, 62, 0.58], [3970, 88, 0.27], [690, 24, 0.16]]
-      : kind === 'rail'
-        ? [[180, 42, 0.48], [340, 58, 0.32], [680, 86, 0.18]]
-        : kind === 'pocket'
-          ? [[148, 17, 0.58], [286, 24, 0.35], [625, 42, 0.20], [1390, 74, 0.12]]
-          : [[1320, 62, 0.49], [2230, 78, 0.36], [3690, 100, 0.23], [5870, 130, 0.12]];
-    const noiseDecay = kind === 'cue' ? 520 : kind === 'pocket' ? 120 : 420;
-    let previousNoise = 0;
-    let cushionNoise = 0;
-    for (let i = 0; i < data.length; i++) {
-      const time = i / context.sampleRate;
-      const attack = 1 - Math.exp(-time * (kind === 'pocket' ? 950 : kind === 'rail' ? 1500 : 3200));
-      const noise = Math.random() * 2 - 1;
-      const brightTransient = (noise - previousNoise * 0.72) * Math.exp(-time * noiseDecay);
-      previousNoise = noise;
-      let resonance = 0;
-      for (let mode = 0; mode < modes.length; mode++) {
-        const [frequency, decay, amplitude] = modes[mode];
-        resonance += Math.sin(time * Math.PI * 2 * frequency * pitch + mode * 1.37)
-          * amplitude * Math.exp(-time * decay);
-      }
-      if (kind === 'rail') {
-        cushionNoise += (noise - cushionNoise) * Math.min(1, 4400 / context.sampleRate);
-        data[i] = attack * (resonance + cushionNoise * 0.7 * Math.exp(-time * 135));
-      } else if (kind === 'pocket') {
-        cushionNoise += (noise - cushionNoise) * Math.min(1, 1200 / context.sampleRate);
-        const rebound = Math.max(0, time - 0.048);
-        const rattle = (1 - Math.exp(-rebound * 850)) * Math.exp(-rebound * 52) *
-          (Math.sin(rebound * Math.PI * 2 * 212 * pitch) * 0.28 + cushionNoise * 0.4);
-        data[i] = attack * (resonance + cushionNoise * 0.55 * Math.exp(-time * 36)) + rattle;
-      } else {
-        data[i] = attack * (resonance + brightTransient * 0.45);
-      }
-    }
-
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = kind === 'pocket' ? 2400 : kind === 'rail' ? 1450 + intensity * 500 : 7800 + intensity * 5000;
-    gain.gain.value = Math.min(0.55, (kind === 'pocket' ? 0.095 : 0.018) + 0.48 * intensity ** 0.82);
-    source.buffer = buffer;
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.output!);
-    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
-    source.start(context.currentTime + delay);
+    this.playStudio(context, kind, strength, delay);
   }
 
   private playStudio(context: AudioContext, kind: SoundKind, strength: number, delay: number) {
@@ -355,7 +352,7 @@ export class GameAudio {
     const filter = context.createBiquadFilter();
     // Softer contacts are duller as well as quieter.
     filter.type = 'lowpass';
-    filter.frequency.value = kind === 'pocket' ? 5200 : kind === 'rail' ? 1500 + intensity * 1500
+    filter.frequency.value = kind === 'pocket' ? 6500 + intensity * 4000 : kind === 'rail' ? 1500 + intensity * 1500
       : kind === 'cue' ? 3600 + intensity * 5000 : 4800 + intensity * 12000;
     gain.gain.value = Math.min(0.62, (kind === 'pocket' ? 0.16 : 0.02) + 0.52 * intensity ** 0.85);
     source.buffer = buffer;
@@ -376,7 +373,7 @@ export class GameAudio {
     const room = this.roomSend(context);
     if (room) {
       const send = context.createGain();
-      send.gain.value = kind === 'pocket' ? 0.3 : kind === 'rail' ? 0.12 : 0.2;
+      send.gain.value = kind === 'pocket' ? 0.18 : kind === 'rail' ? 0.12 : 0.2;
       last.connect(send);
       send.connect(room);
       nodes.push(send);

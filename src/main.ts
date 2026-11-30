@@ -229,7 +229,7 @@ gameSoundStyle.onchange = () => {
   document.querySelector<HTMLSelectElement>('#soundStyle')!.value = soundPreference.style;
   saveSoundPreference();
   sound.setStyle(soundPreference.style);
-  sound.queue('ball', 2);
+  sound.queue('cue', 2);
 };
 document.addEventListener('pointerdown', () => { void sound.unlock(); });
 document.addEventListener('keydown', () => { void sound.unlock(); });
