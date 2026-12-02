@@ -1,5 +1,12 @@
 node_modules
 dist
+dist-native
+src-tauri/target
+src-tauri/gen/android
+src-tauri/gen/apple
+src-tauri/gen/schemas
+src-tauri/gen/*-links.json
+.env*.local
 
 .billiard-circuit.json
 .billiard-circuit.json.tmp

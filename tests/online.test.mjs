@@ -14,6 +14,51 @@ import { loadSource } from './load-source.mjs';
 
 const { onlineMedals } = await loadSource('circuit');
 
+test('configured native origins can use circuit progress and multiplayer', { timeout: 10000 }, async t => {
+  const origin = 'https://tauri.localhost';
+  const previous = process.env.CUE_ALLOWED_ORIGINS;
+  process.env.CUE_ALLOWED_ORIGINS = origin;
+  const circuit = createCircuit();
+  const server = createServer((request, response) => {
+    if (!circuit.handleRequest(request, response)) response.writeHead(404).end();
+  });
+  const sockets = attachOnline(server, circuit);
+  t.after(() => {
+    if (previous === undefined) delete process.env.CUE_ALLOWED_ORIGINS;
+    else process.env.CUE_ALLOWED_ORIGINS = previous;
+    for (const ws of sockets.clients) ws.terminate();
+    server.close();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = '127.0.0.1:' + server.address().port;
+  const url = 'http://' + address + '/circuit-progress';
+  const preflight = await fetch(url, { method: 'OPTIONS', headers: {
+    Origin: origin, 'Access-Control-Request-Method': 'POST',
+    'Access-Control-Request-Headers': 'X-Player-Secret',
+  } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+  assert.match(preflight.headers.get('access-control-allow-headers'), /x-player-secret/i);
+  const headers = { 'X-Player-Secret': 'a'.repeat(64) };
+  const progress = await fetch(url, { method: 'POST', headers: { ...headers, Origin: origin } });
+  assert.equal(progress.headers.get('access-control-allow-origin'), origin);
+  assert.deepEqual(await progress.json(), {});
+  const blocked = await fetch(url, { method: 'POST', headers: { ...headers, Origin: 'https://other.invalid' } });
+  assert.equal(blocked.status, 403);
+  const sameOrigin = await fetch(url, { method: 'POST', headers: { ...headers, Origin: 'http://' + address } });
+  assert.equal(sameOrigin.status, 200);
+
+  const ws = new WebSocket('ws://' + address + '/play', { origin });
+  const next = inbox(ws);
+  await once(ws, 'open');
+  ws.send(JSON.stringify({ type: 'register', secret: headers['X-Player-Secret'], name: 'Native player' }));
+  assert.match((await next('registered')).playerId, /^[A-F0-9]{12}$/);
+  const rejected = new WebSocket('ws://' + address + '/play', { origin: 'https://other.invalid' });
+  await once(rejected, 'error');
+  assert.notEqual(rejected.readyState, WebSocket.OPEN);
+});
+
 function inbox(socket) {
   const queue = [], waiting = [];
   socket.on('message', raw => {

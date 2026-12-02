@@ -8,6 +8,7 @@ import { t } from './i18n';
 import { installAppSettings, setTvPreference, tvPreference } from './app-settings';
 import { setupPwa } from './pwa';
 import { installGlassFx } from './glass-fx';
+import { isNative } from './platform';
 
 // Reusable for future async screens: showCueLoader('Loading match…'); hideCueLoader().
 const loader = document.querySelector<HTMLElement>('#cueLoader');
@@ -37,6 +38,10 @@ async function start() {
   installAppSettings();
   installGlassFx();
   setupPwa();
+  if (isNative) {
+    try { await (await import('./native-invites')).setupNativeInvites(); }
+    catch (error) { console.warn('CueMasters could not enable native invitations.', error); }
+  }
   // The home screen waits for a player choice. Never keep its loader up
   // while awaiting that interaction.
   window.setTimeout(() => hideCueLoader(), Math.max(0, 3000 - (performance.now() - launchStarted)));

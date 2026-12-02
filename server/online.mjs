@@ -1,4 +1,5 @@
 import { createCircuit, playerIdFor } from './circuit.mjs';
+import { allowsOrigin } from './origins.mjs';
 import { WebSocketServer, WebSocket } from 'ws';
 import { expireShotClock, pauseShotClock, resumeShotClock, shotTimeMs, updateShotClock } from './shot-clock.mjs';
 
@@ -89,11 +90,7 @@ export function attachOnline(server, circuit = createCircuit()) {
   };
   server.on('upgrade', (request, socket, head) => {
     if (request.url?.split('?')[0] !== '/play') return;
-    if (request.headers.origin) {
-      try {
-        if (new URL(request.headers.origin).host !== request.headers.host) { socket.destroy(); return; }
-      } catch { socket.destroy(); return; }
-    }
+    if (!allowsOrigin(request)) { socket.destroy(); return; }
     sockets.handleUpgrade(request, socket, head, ws => sockets.emit('connection', ws));
   });
   sockets.on('connection', ws => {

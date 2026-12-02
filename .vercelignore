@@ -1,0 +1,4 @@
+# Native release output
+/dist-native/
+/src-tauri/target/
+/src-tauri/gen/

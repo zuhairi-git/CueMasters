@@ -1,4 +1,5 @@
 import { fullscreenActive, fullscreenSupported, toggleFullscreen } from './fullscreen';
+import { isNative } from './platform';
 
 interface InstallPrompt extends Event {
   prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -15,6 +16,10 @@ function installHelpId() {
 
 export function setupPwa() {
   const manifest = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+  if (isNative) {
+    manifest.remove();
+    return;
+  }
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     const worker = new URL('cue-master-sw.js', manifest.href);
     void navigator.serviceWorker.register(worker).catch(error => {

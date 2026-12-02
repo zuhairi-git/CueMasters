@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { allowsOrigin } from './origins.mjs';
 
 const cities = JSON.parse(readFileSync(new URL('../src/cities.json', import.meta.url), 'utf8'));
 
@@ -41,7 +42,17 @@ export function createCircuit(file) {
   }
 
   function handleRequest(request, response) {
-    if (request.method !== 'POST' || request.url?.split('?')[0] !== '/circuit-progress') return false;
+    if (request.url?.split('?')[0] !== '/circuit-progress' || !['POST', 'OPTIONS'].includes(request.method)) return false;
+    if (!allowsOrigin(request)) { response.writeHead(403).end(); return true; }
+    response.setHeader('Vary', 'Origin');
+    if (request.headers.origin) response.setHeader('Access-Control-Allow-Origin', request.headers.origin);
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204, {
+        'Access-Control-Allow-Methods': 'POST',
+        'Access-Control-Allow-Headers': 'X-Player-Secret',
+      }).end();
+      return true;
+    }
     const id = playerIdFor(request.headers['x-player-secret']);
     if (!id) response.writeHead(400).end();
     else response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(progress(id)));

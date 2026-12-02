@@ -472,6 +472,7 @@
   "This browser does not support full screen": "Selain ei tue koko näytön tilaa",
   "Show the browser navigation again": "Näytä selaimen ohjaimet uudelleen",
   "Full screen is unavailable in this browser": "Koko näytön tila ei ole käytettävissä tässä selaimessa",
+  "Could not change full screen.": "Koko näytön tilaa ei voitu vaihtaa.",
   "This browser could not change full screen. Use its full-screen control if available.": "Selain ei voinut vaihtaa koko näytön tilaa. Käytä selaimen omaa koko näytön toimintoa, jos se on käytettävissä.",
   "Generating ID…": "Luodaan tunnusta…",
   "No readable QR code found. Try a clearer photo.": "Luettavaa QR-koodia ei löytynyt. Kokeile tarkempaa kuvaa.",

@@ -1,0 +1,6 @@
+{
+  "identifier": "windows-fullscreen",
+  "windows": ["main"],
+  "platforms": ["windows"],
+  "permissions": ["core:window:allow-set-fullscreen"]
+}

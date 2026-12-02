@@ -1,6 +1,7 @@
 import cityData from './cities.json';
 import { difficulties, type Difficulty } from './difficulty';
 import { t } from './i18n';
+import { onlineUrl } from './platform';
 
 export const cities = cityData;
 export type City = typeof cities[number];
@@ -49,7 +50,7 @@ export function onlineMedalName(city: City) {
 }
 
 export async function fetchOnlineProgress(secret: string, signal?: AbortSignal): Promise<Progress> {
-  const response = await fetch('/circuit-progress', {
+  const response = await fetch(onlineUrl('/circuit-progress'), {
     method: 'POST', headers: { 'X-Player-Secret': secret }, signal,
   });
   if (!response.ok) throw new Error('Progress unavailable');

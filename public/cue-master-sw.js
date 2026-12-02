@@ -1,16 +1,34 @@
+// Vite prepends the version and complete asset list to the production worker.
+const scope = new URL(self.registration.scope);
+const prefix = 'cue-master:' + scope.pathname + ':';
+const cacheName = prefix + CACHE_VERSION;
+const index = new URL('index.html', scope).href;
+const assets = new Set(OFFLINE_ASSETS.map(path => new URL(path, scope).href));
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...assets].map(
+    url => new Request(url, { cache: 'reload' }),
+  ))));
+});
+
 self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(prefix) && name !== cacheName) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.mode !== 'navigate' || request.method !== 'GET') return;
+  if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  const scope = new URL(self.registration.scope);
-  if (url.origin !== scope.origin || (url.pathname !== scope.pathname && url.pathname !== scope.pathname + 'index.html')) return;
-
-  event.respondWith(fetch(request).catch(() => new Response(
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue Master</title><body style="margin:2rem;background:#101e2c;color:#fff2db;font:1rem system-ui"><h1>Cue Master</h1><p>Reconnect to the internet to launch the game.</p><a style="color:#ebcb91" href="">Try again</a></body></html>',
-    { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-  )));
+  if (url.origin !== scope.origin) return;
+  if (request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === new URL(index).pathname)) {
+    // Keep HTML with the asset version that installed it, including during updates.
+    event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(index)) ?? fetch(request)));
+  } else if (assets.has(url.href)) {
+    event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(request)) ?? fetch(request)));
+  }
 });

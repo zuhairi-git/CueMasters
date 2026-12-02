@@ -5,6 +5,9 @@ Run `npm install` and `npm run dev` for development. For a production server, ru
 The Node server serves the built game and its WebSocket multiplayer endpoint.
 A static file host alone does not support online games.
 
+See the [hybrid app plan](HYBRID-APP-PLAN.md) for native builds, offline support,
+and release configuration.
+
 ## Play
 
 - Choose **8-Ball**, **9-Ball** or **Snooker** on the homepage. Each game

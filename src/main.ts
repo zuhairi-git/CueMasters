@@ -11,6 +11,7 @@ import { SvgTable } from './svg-table';
 import { TvTable, calledPocketBorderWidth, calledPocketColor } from './tv-table';
 import { navigateTvControls, navigateTvDialog } from './tv-dialogs';
 import { installFullscreenControl } from './fullscreen';
+import { isNative } from './platform';
 import { cueLength, cuePose } from './cue-geometry';
 import { directionToBall, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
@@ -2627,6 +2628,19 @@ savePage({ game: currentGame(), view: 'match' });
 if (restoreSettings) document.getElementById('openSettings')?.click();
 window.addEventListener('pagehide', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+if (isNative && /Android/i.test(navigator.userAgent)) {
+  void import('@tauri-apps/api/app').then(({ onBackButtonPress }) => onBackButtonPress(() => {
+    const dialogs = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')];
+    const dialog = endGameDialog.open ? endGameDialog : dialogs.find(item => item.classList.contains('modal-child')) ?? dialogs.at(-1);
+    if (dialog) {
+      if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+    } else if (shotReplay) {
+      stopShotReplay();
+    } else {
+      openEndGame();
+    }
+  })).catch(error => console.warn('CueMasters could not enable Android Back handling.', error));
+}
 showScore();
 showReadyStatus();
 

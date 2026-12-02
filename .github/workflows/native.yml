@@ -1,0 +1,159 @@
+name: Package CueMasters native apps
+on:
+  workflow_dispatch:
+    inputs:
+      signed_release:
+        description: Use store and installer signing credentials
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VITE_CUE_SERVER_URL: ${{ vars.VITE_CUE_SERVER_URL }}
+  VITE_CUE_INVITE_URL: ${{ vars.VITE_CUE_INVITE_URL }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:native
+
+  windows:
+    needs: checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: Import the Windows signing certificate
+        if: inputs.signed_release
+        env:
+          WINDOWS_PFX: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pfx = Join-Path $env:RUNNER_TEMP 'cue-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_PFX))
+          $password = ConvertTo-SecureString $env:WINDOWS_PFX_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password |
+            Where-Object HasPrivateKey | Select-Object -First 1
+          if (!$cert) { throw 'Signing certificate with private key is required' }
+          $config = @{bundle=@{windows=@{certificateThumbprint=$cert.Thumbprint; digestAlgorithm='sha256'; timestampUrl='http://timestamp.digicert.com'; tsp=$true}}}
+          $config | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP/cue-signing.json"
+      - run: npm.cmd run tauri -- build --ci
+        if: '!inputs.signed_release'
+      - run: npm.cmd run tauri -- build --ci --config "$env:RUNNER_TEMP/cue-signing.json"
+        if: inputs.signed_release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuemasters-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  android:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Set up Android NDK
+        run: |
+          sdkmanager 'ndk;27.2.12479018'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run tauri android init -- --ci --skip-targets-install
+      - run: node scripts/prepare-native.mjs android
+      - run: npm run tauri icon -- public/cue-master-512.png
+      - run: npm run tauri android build -- --ci --debug --apk --target aarch64 x86_64 --config src-tauri/gen/android-links.json
+        if: '!inputs.signed_release'
+      - run: npm run tauri android build -- --ci --aab --target aarch64 x86_64 --config src-tauri/gen/android-links.json
+        if: inputs.signed_release
+      - name: Sign the Android App Bundle
+        if: inputs.signed_release
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/cue-upload.jks"
+          shopt -s globstar nullglob
+          bundles=(src-tauri/gen/android/app/build/outputs/**/*.aab)
+          test "${#bundles[@]}" -gt 0
+          for bundle in "${bundles[@]}"; do
+            jarsigner -keystore "$RUNNER_TEMP/cue-upload.jks" -storepass:env ANDROID_KEY_PASSWORD "$bundle" "$ANDROID_KEY_ALIAS"
+            jarsigner -verify "$bundle"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuemasters-android
+          path: |
+            src-tauri/gen/android/app/build/outputs/**/*.apk
+            src-tauri/gen/android/app/build/outputs/**/*.aab
+          if-no-files-found: error
+
+  ios:
+    needs: checks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - run: |
+          command -v xcodegen || brew install xcodegen
+          command -v pod || brew install cocoapods
+      - run: npm ci
+      - run: npm run tauri ios init -- --ci --skip-targets-install
+      - run: node scripts/prepare-native.mjs ios
+      - run: npm run tauri icon -- public/cue-master-512.png
+      - run: npm run tauri ios build -- --ci --debug --no-sign --target aarch64-sim --config src-tauri/gen/ios-links.json
+        if: '!inputs.signed_release'
+      - name: Zip the simulator app with its executable permissions
+        if: '!inputs.signed_release'
+        run: |
+          app="$(find src-tauri/gen/apple/build -name '*.app' -type d -print -quit)"
+          test -n "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/cuemaster-simulator.zip"
+      - run: npm run tauri ios build -- --ci --target aarch64 --export-method app-store-connect --build-number "$GITHUB_RUN_NUMBER" --config src-tauri/gen/ios-links.json
+        if: inputs.signed_release
+        env:
+          TAURI_APPLE_DEVELOPMENT_TEAM: ${{ vars.APPLE_DEVELOPMENT_TEAM }}
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cuemasters-ios
+          path: |
+            src-tauri/gen/apple/build/**/*.ipa
+            ${{ runner.temp }}/cuemaster-simulator.zip
+          if-no-files-found: error

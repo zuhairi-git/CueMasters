@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { isNative } from './platform';
 type FullscreenDocument = Partial<Pick<Document, 'fullscreenElement' | 'exitFullscreen'>> & {
   webkitFullscreenElement?: Element | null;
   webkitCurrentFullScreenElement?: Element | null;
@@ -37,27 +38,40 @@ export async function toggleFullscreen(doc: FullscreenDocument, element: Fullscr
 export function installFullscreenControl(button: HTMLButtonElement, notice: HTMLElement) {
   const doc = document;
   const root = doc.documentElement;
+  const nativeWindow = isNative && /Windows/i.test(navigator.userAgent);
+  let windowFullscreen = false;
   let pending = false;
   let noticeTimeout: number | undefined;
   function sync() {
-    const active = fullscreenActive(doc);
-    const supported = fullscreenSupported(doc, root);
+    const active = nativeWindow ? windowFullscreen : fullscreenActive(doc);
+    const supported = nativeWindow || fullscreenSupported(doc, root);
     const label = t(active ? 'Exit full screen' : 'Full screen');
     button.querySelector<HTMLElement>('.hud-label')!.textContent = label;
-    button.setAttribute('aria-label', active ? t('Exit full screen and show browser navigation') : t('Enter full screen and hide browser navigation'));
+    button.setAttribute('aria-label', nativeWindow ? label : active ? t('Exit full screen and show browser navigation') : t('Enter full screen and hide browser navigation'));
     button.setAttribute('aria-pressed', String(active));
     button.title = supported ? label : t('This browser does not support full screen');
     const description = button.querySelector<HTMLElement>('.menu-description');
-    if (description) description.textContent = supported ? active ? t('Show the browser navigation again') : t('Hide browser navigation while you play') : t('Full screen is unavailable in this browser');
+    if (description && nativeWindow) description.textContent = '';
+    else if (description) description.textContent = supported
+      ? active ? t('Show the browser navigation again') : t('Hide browser navigation while you play')
+      : t('Full screen is unavailable in this browser');
   }
   button.onclick = async () => {
     if (pending) return;
     pending = true;
     notice.hidden = true;
     window.clearTimeout(noticeTimeout);
-    try { await toggleFullscreen(doc, root); }
+    try {
+      if (nativeWindow) {
+        const { getCurrentWindow } = await import('@tauri-apps/api/window');
+        await getCurrentWindow().setFullscreen(!windowFullscreen);
+        windowFullscreen = !windowFullscreen;
+      } else {
+        await toggleFullscreen(doc, root);
+      }
+    }
     catch {
-      notice.textContent = t('This browser could not change full screen. Use its full-screen control if available.');
+      notice.textContent = nativeWindow ? t('Could not change full screen.') : t('This browser could not change full screen. Use its full-screen control if available.');
       notice.hidden = false;
       notice.title = t('Dismiss');
       notice.onclick = () => {
@@ -67,6 +81,11 @@ export function installFullscreenControl(button: HTMLButtonElement, notice: HTML
       noticeTimeout = window.setTimeout(() => { notice.hidden = true; }, 8000);
     } finally { pending = false; sync(); }
   };
+  if (nativeWindow) doc.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.repeat || !windowFullscreen || doc.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    button.click();
+  });
   // Native Escape/Back and browser controls can also change the current state.
   doc.addEventListener('fullscreenchange', sync);
   doc.addEventListener('webkitfullscreenchange', sync);

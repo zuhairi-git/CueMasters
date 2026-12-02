@@ -2,6 +2,7 @@ import { t } from './i18n';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { fetchOnlineProgress, getPlayerSecret, onlineMedalName, onlineMedals } from './circuit';
+import { inviteUrl, isNative, isNativeMobile, onlineUrl } from './platform';
 
 export type CircuitResult = { winner: number; firstWin: boolean };
 
@@ -29,6 +30,7 @@ export class OnlineGame {
   private acknowledgeLeave?: () => void;
   private socket?: WebSocket;
   private connection?: Promise<void>;
+  private reconnectUntil = 0;
   private dialog = document.querySelector<HTMLDialogElement>('#online')!;
   private message = document.querySelector<HTMLElement>('#onlineStatus')!;
   private opponentId = document.querySelector<HTMLInputElement>('#opponentId')!;
@@ -37,6 +39,7 @@ export class OnlineGame {
   private stream?: MediaStream;
   private scanFrame = 0;
   private scanGeneration = 0;
+  private nativeScanning = false;
   private secret = getPlayerSecret();
   private city?: string;
   private findButton = document.querySelector<HTMLButtonElement>('#findCityMatch')!;
@@ -82,7 +85,13 @@ export class OnlineGame {
       this.medalRequest?.abort();
     });
     window.addEventListener('pagehide', () => this.stopScanner());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.stopScanner(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !this.nativeScanning) this.stopScanner();
+    });
+    if (isNative && !profileOnly) {
+      document.addEventListener('visibilitychange', () => this.reconnectOnResume());
+      window.addEventListener('online', () => this.reconnectOnResume());
+    }
     document.querySelector<HTMLButtonElement>('#openOnline')!.onclick = () => this.open();
     document.querySelector<HTMLButtonElement>('#hostOnline')!.onclick = () => { void this.host(); };
     document.querySelector<HTMLButtonElement>('#joinOnline')!.onclick = () => { void this.join(); };
@@ -95,6 +104,17 @@ export class OnlineGame {
       this.opponentId.value = id.toUpperCase();
       this.open();
     }
+    if (isNative && !profileOnly) window.addEventListener('cue-native-invite', event => {
+      event.preventDefault();
+      if (this.active || this.departureDeadline !== undefined) return;
+      this.opponentId.value = (event as CustomEvent<string>).detail;
+      this.open();
+    });
+  }
+
+  private reconnectOnResume() {
+    if (document.hidden || Date.now() >= this.reconnectUntil) return;
+    void this.connect().catch(() => {});
   }
 
   open() {
@@ -170,13 +190,21 @@ export class OnlineGame {
     }
   }
 
-  private connect() {
+  private async connect() {
     if (this.connected) return Promise.resolve();
     if (this.connection) return this.connection;
     this.message.textContent = t('Connecting…');
+    try {
+      const url = onlineUrl('/play');
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      this.socket = new WebSocket(url);
+    } catch (error) {
+      this.message.textContent = t('Could not reach the game server');
+      throw error;
+    }
+    const socket = this.socket;
     this.connection = new Promise<void>((resolve, reject) => {
       const secret = this.secret;
-      const socket = this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/play`);
       const timeout = window.setTimeout(() => socket.close(), 10000);
       socket.onopen = () => this.send({ type: 'register', secret, name: this.name });
       socket.onmessage = event => {
@@ -196,6 +224,7 @@ export class OnlineGame {
         } else if (data.type === 'city-waiting') {
           this.message.textContent = t('Waiting for another player to join this city…');
         } else if (data.type === 'paired') {
+          this.reconnectUntil = 0;
           this.departureDeadline = undefined;
           if (!data.resume) { this.clockRemaining = 30000; this.clockRunning = false; }
           this.active = true;
@@ -254,7 +283,13 @@ export class OnlineGame {
         this.active = false;
         this.findButton.disabled = false;
         this.message.textContent = t('Connection closed. Reopen Online to reconnect.');
-        if (wasActive) this.onEnded();
+        if (wasActive) {
+          this.onEnded();
+          if (isNative) {
+            this.reconnectUntil = Date.now() + 10 * 60 * 1000;
+            window.setTimeout(() => this.reconnectOnResume(), 1000);
+          }
+        }
         reject(new Error('Online connection closed'));
       };
       socket.onerror = () => {
@@ -278,8 +313,7 @@ export class OnlineGame {
   private async drawInvite() {
     try {
       if (!this.playerId) return;
-      const url = new URL(location.href);
-      url.search = '';
+      const url = inviteUrl();
       url.searchParams.set('join', this.playerId);
       this.link.href = url.href;
       this.link.textContent = url.href;
@@ -293,7 +327,7 @@ export class OnlineGame {
         },
       });
       document.querySelector<HTMLElement>('#invite')!.hidden = false;
-      const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
       document.querySelector<HTMLElement>('#inviteNote')!.textContent = loopback
         ? t('For another device, open this game using your computer’s network address first, then create the invite again.')
         : t('Your opponent can scan this barcode / QR code with their phone camera, or open the invite link.');
@@ -305,7 +339,7 @@ export class OnlineGame {
     if (!/^[A-Fa-f0-9]{12}$/.test(id)) {
       try {
         const url = new URL(text);
-        if (url.origin !== location.origin) { this.message.textContent = t('This invite uses another game server. Open its invite link first.'); return; }
+        if (url.origin !== inviteUrl().origin) { this.message.textContent = t('This invite uses another game server. Open its invite link first.'); return; }
         id = url.searchParams.get('join') ?? '';
       } catch { id = ''; }
     }
@@ -316,6 +350,10 @@ export class OnlineGame {
   }
 
   private async startScanner() {
+    if (isNativeMobile()) {
+      await this.startNativeScanner();
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       this.message.textContent = t('Camera scanning needs HTTPS or localhost. Use a QR photo or enter the player ID.');
       return;
@@ -351,6 +389,25 @@ export class OnlineGame {
     } catch { this.stopScanner(); this.message.textContent = t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.'); }
   }
 
+  private async startNativeScanner() {
+    if (this.nativeScanning) return;
+    this.nativeScanning = true;
+    const generation = this.scanGeneration;
+    try {
+      const { Format, requestPermissions, scan } = await import('@tauri-apps/plugin-barcode-scanner');
+      if (await requestPermissions() !== 'granted') throw new Error('Camera permission denied');
+      if (!this.dialog.open || generation !== this.scanGeneration) return;
+      const result = await scan({ formats: [Format.QRCode] });
+      if (this.dialog.open && generation === this.scanGeneration) this.scanned(result.content);
+    } catch {
+      if (this.dialog.open && generation === this.scanGeneration) {
+        this.message.textContent = t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.');
+      }
+    } finally {
+      this.nativeScanning = false;
+    }
+  }
+
   private stopScanner() {
     this.scanGeneration++;
     cancelAnimationFrame(this.scanFrame);
@@ -372,6 +429,7 @@ export class OnlineGame {
   }
 
   async leave(reconnect: boolean) {
+    this.reconnectUntil = 0;
     if (this.connection || reconnect) {
       await this.connect();
       const socket = this.socket;

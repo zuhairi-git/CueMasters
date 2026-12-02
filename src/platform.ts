@@ -1,0 +1,30 @@
+const env = import.meta.env;
+export const isNative = env?.MODE === 'native';
+
+export function isNativeMobile() {
+  return isNative && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+}
+
+function configuredUrl(value: string | undefined) {
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error('Configured CueMasters URLs must use HTTPS without credentials');
+  }
+  return url;
+}
+
+export function onlineUrl(path: string) {
+  const base = configuredUrl(env?.VITE_CUE_SERVER_URL);
+  if (!base && isNative) throw new Error('The CueMasters online service is not configured');
+  return new URL(path, base ?? location.href);
+}
+
+export function inviteUrl() {
+  const base = configuredUrl(env?.VITE_CUE_INVITE_URL);
+  const url = base ?? (isNative ? onlineUrl('/') : new URL(location.href));
+  url.search = '';
+  url.hash = '';
+  return url;
+}

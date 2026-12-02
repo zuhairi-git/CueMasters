@@ -16,6 +16,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_CUE_SERVER_URL: ${{ vars.VITE_CUE_SERVER_URL }}
+      VITE_CUE_INVITE_URL: ${{ vars.VITE_CUE_INVITE_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
