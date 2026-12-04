@@ -5,6 +5,9 @@ import { navigateTvDialog } from './tv-dialogs';
 import { avatarMarkup, installAvatarPicker, playerAvatar } from './player-avatars';
 import { savePagePanel } from './page-state';
 import { gameAudio, soundStyles, type SoundStyle } from './audio';
+import { resolveGraphics } from './graphics-quality';
+import { menuSoundsEnabled, setGraphicsFeel, setMenuSounds } from './feel';
+import { haptic, hapticsEnabled, hapticsSupported, pullSensitivity, setHaptics, setPullSensitivity } from './touch-feel';
 
 const tvKey = 'billiard-tv';
 const soundKey = '3dbilliard-sound';
@@ -38,6 +41,9 @@ export function installAppSettings() {
   const soundStyle = document.querySelector<HTMLSelectElement>('#soundStyle')!;
   const soundPreview = document.querySelector<HTMLButtonElement>('#soundPreview')!;
   const graphics = document.querySelector<HTMLSelectElement>('#quality')!;
+  const hapticsToggle = document.querySelector<HTMLButtonElement>('#hapticsToggle')!;
+  const pullSelect = document.querySelector<HTMLSelectElement>('#pullSensitivity')!;
+  const menuSoundToggle = document.querySelector<HTMLButtonElement>('#menuSoundToggle')!;
 
   const renderBackgroundName = installHomeBackground(dialog);
 
@@ -59,6 +65,8 @@ export function installAppSettings() {
     const saved = localStorage.getItem(graphicsKey);
     if (saved && [...graphics.options].some(option => option.value === saved)) graphics.value = saved;
   } catch {}
+  setGraphicsFeel(resolveGraphics(graphics.value));
+  pullSelect.value = pullSensitivity();
 
   function render() {
     const tvEnabled = tvPreference() === 'on';
@@ -68,6 +76,14 @@ export function installAppSettings() {
     soundToggle.setAttribute('aria-pressed', String(soundPreference.enabled));
     volumeLabel.value = volume.value + '%';
     soundPreview.disabled = !soundPreference.enabled;
+    // Phones whose vibration motor the browser cannot reach (every iPhone) say so instead of offering a dead switch.
+    const canBuzz = hapticsSupported();
+    hapticsToggle.disabled = !canBuzz;
+    hapticsToggle.textContent = t(!canBuzz ? 'Not available' : hapticsEnabled() ? 'Vibration on' : 'Vibration off');
+    hapticsToggle.setAttribute('aria-pressed', String(canBuzz && hapticsEnabled()));
+    menuSoundToggle.textContent = t(menuSoundsEnabled() ? 'Clicks on' : 'Clicks off');
+    menuSoundToggle.setAttribute('aria-pressed', String(menuSoundsEnabled()));
+    menuSoundToggle.disabled = !soundPreference.enabled;
   }
 
   function saveSound() {
@@ -119,6 +135,17 @@ export function installAppSettings() {
   };
   graphics.onchange = () => {
     try { localStorage.setItem(graphicsKey, graphics.value); } catch {}
+    setGraphicsFeel(resolveGraphics(graphics.value));
+  };
+  hapticsToggle.onclick = () => {
+    setHaptics(!hapticsEnabled());
+    haptic('pot');
+    render();
+  };
+  pullSelect.onchange = () => setPullSensitivity(pullSelect.value);
+  menuSoundToggle.onclick = () => {
+    setMenuSounds(!menuSoundsEnabled());
+    render();
   };
   installSettingsRemote(dialog);
 }

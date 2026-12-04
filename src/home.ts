@@ -8,6 +8,8 @@ import { cityFinals, cityTrophy, careerBonus, careerCityStatus, careerClears, ca
 import { challengeStars, challengeTiers, challenges, gameStars, getChallenge, maxStars, starReward, tierStars, tierUnlocked } from './challenges';
 import { careerTable, challengeTable, cityFinishes, type CareerTable } from './table-finishes';
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
+import { art, icon, star } from './icons';
+import { ballArtwork } from './svg-ball';
 import helsinki from './helsinki-harbor.svg?raw';
 import stockholm from './stockholm-skyline.svg?raw';
 import copenhagen from './copenhagen-skyline.svg?raw';
@@ -55,7 +57,7 @@ function tableArt(level: number, venue?: CareerTable) {
 }
 
 const starRow = (earned: number) => `<span class="star-row" role="img" aria-label="${t('{count} of 3 stars', { count: earned })}">${
-  [1, 2, 3].map(star => `<span class="star${star <= earned ? ' earned' : ''}">★</span>`).join('')}</span>`;
+  [1, 2, 3].map(place => star(place <= earned)).join('')}</span>`;
 
 function sectionHeading(title: string, note: string, locked = false) {
   const heading = document.createElement('div');
@@ -63,31 +65,36 @@ function sectionHeading(title: string, note: string, locked = false) {
   if (locked) heading.dataset.locked = 'true';
   const name = document.createElement('h3');
   name.textContent = title;
+  if (locked) name.insertAdjacentHTML('afterbegin', icon('lock'));
   const detail = document.createElement('span');
   detail.textContent = note;
   heading.append(name, detail);
   return heading;
 }
 
-function selectionCard(options: { title: string; subtitle: string; detail: string; artwork: string; status?: string; action?: string; play?: () => void; stars?: number; final?: boolean; ribbon?: string; number?: number }) {
+function selectionCard(options: { title: string; subtitle: string; detail: string; artwork: string; status?: string; action?: string; play?: () => void; stars?: number; final?: boolean; ribbon?: string; number?: number; accent?: string }) {
   const card = options.play ? document.createElement('button') : document.createElement('article');
   card.className = 'selection-card';
   if (options.final) card.dataset.final = 'true';
   if (options.status) card.dataset.status = options.status.toLowerCase();
+  // The picture frame takes the colour of the cloth played on in that room.
+  if (options.accent) card.style.setProperty('--card-accent', options.accent);
+  const locked = options.status === 'Locked';
+  const statusIcon = locked ? icon('lock') : options.status === 'Completed' ? icon('check') : '';
   if (card instanceof HTMLButtonElement) {
     card.type = 'button';
     card.onclick = options.play!;
   }
-  card.innerHTML = `<span class="selection-scene" aria-hidden="true">${options.artwork}</span>
-    ${options.status ? `<span class="city-status">${t(options.status)}</span>` : ''}
-    ${options.ribbon ? `<span class="selection-ribbon">${options.ribbon}</span>` : ''}
+  card.innerHTML = `<span class="selection-scene" aria-hidden="true">${options.artwork}${locked ? art('lock', '0 0 24 24', 'lock-art') : ''}</span>
+    ${options.status ? `<span class="city-status">${statusIcon}${t(options.status)}</span>` : ''}
+    ${options.ribbon ? `<span class="selection-ribbon">${art('trophy', '0 0 96 96')}${options.ribbon}</span>` : ''}
     ${options.number ? `<span class="selection-number" aria-hidden="true">${options.number}</span>` : ''}
     <span class="selection-copy">
       <span class="selection-subtitle">${options.subtitle}</span>
       <strong class="selection-title">${options.title}</strong>
       ${options.stars === undefined ? '' : starRow(options.stars)}
       <span class="selection-detail">${options.detail}</span>
-      ${options.action ? `<span class="selection-action">${options.action} <span aria-hidden="true">→</span></span>` : ''}
+      ${options.action ? `<span class="selection-action">${options.action}${icon('next')}</span>` : ''}
     </span>`;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   card.addEventListener('pointermove', event => {
@@ -205,6 +212,13 @@ export async function chooseGame() {
     const gameName = () => t(gameLabel(game));
 
     const gameButtons = [...modes.querySelectorAll<HTMLButtonElement>('button[data-game]')];
+    // Each game is picked by its own ball: the eight, the nine and a snooker red.
+    for (const button of gameButtons) {
+      const ball = button.dataset.game === 'snooker' ? ballArtwork(1, true) : ballArtwork(button.dataset.game === 'nineball' ? 9 : 8);
+      button.querySelector<HTMLElement>('.game-ball')!.innerHTML = '<svg viewBox="-38 -38 76 82" aria-hidden="true" focusable="false">' + ball + '</svg>';
+    }
+    // The back key keeps its translated destination; the arrow is drawn, not typed.
+    const setBack = (label: string) => { back.querySelector<HTMLElement>('.nav-label')!.textContent = t(label).replace(/^←\s*/, ''); };
     const updateGame = () => {
       for (const button of gameButtons) button.setAttribute('aria-pressed', String(button.dataset.game === game));
       // Online play is eight-ball only, and nine-ball has no challenge ladder yet.
@@ -212,11 +226,20 @@ export async function chooseGame() {
       document.querySelector<HTMLElement>('#casualOnline')!.hidden = game !== 'pool';
       document.querySelector<HTMLElement>('#challengesModeCard')!.hidden = game === 'nineball';
       picker.dataset.game = game;
-      const { coins, points } = careerProgress(game);
-      const chip = (name: string, value: string, label: string) => `<span class="wallet-chip wallet-${name}"><strong>${value}</strong><small>${label}</small></span>`;
-      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = chip('rank', t(careerRank(points)), t('Rank'))
-        + chip('coins', String(coins), t('Coins'))
-        + (game === 'nineball' ? '' : chip('stars', gameStars(game) + '/' + challenges.filter(challenge => challenge.game === game).length * maxStars, t('Stars')));
+      const progress = careerProgress(game);
+      const { coins, points } = progress;
+      const starTotal = challenges.filter(challenge => challenge.game === game).length * maxStars;
+      const chip = (name: string, emblem: string, value: string, label: string) =>
+        `<span class="wallet-chip wallet-${name}">${emblem}<span class="wallet-copy"><strong>${value}</strong><small>${label}</small></span></span>`;
+      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = chip('rank', art('medal', '0 0 48 64'), t(careerRank(points)), t('Rank'))
+        + chip('coins', art('coin'), coins.toLocaleString(document.documentElement.lang || 'en'), t('Coins'))
+        + (game === 'nineball' ? '' : chip('stars', art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
+      // The plaques show how far along each ladder the player is.
+      document.querySelector<HTMLElement>('#careerModeProgress')!.textContent = t('{cleared}/{total} games cleared', {
+        cleared: cities.reduce((sum, city) => sum + careerClears(city, progress), 0), total: cities.length * careerStages.length,
+      });
+      document.querySelector<HTMLElement>('#challengesModeProgress')!.textContent = game === 'nineball' ? ''
+        : t('{stars} of {total} stars', { stars: gameStars(game), total: starTotal });
       const session = savedSession(game);
       resume.hidden = !session;
       resume.onclick = session ? () => resolve(session) : null;
@@ -265,13 +288,14 @@ export async function chooseGame() {
       savePage({ game, view, city: city.id });
       picker.dataset.backgroundScreen = 'levels';
       shop.hidden = false;
-      back.textContent = t('← Cities');
+      setBack('← Cities');
       title.textContent = t(city.name) + ' · ' + gameName();
       status.textContent = t('{cleared}/{total} games cleared', { cleared: careerClears(city, careerProgress(game)), total: careerStages.length }) + ' · ' + wallet();
       const progress = careerProgress(game);
       list.dataset.layout = 'stages';
       list.replaceChildren(...careerStages.map((_, index) => {
         const stage = careerStage(city, index, game);
+        const venue = careerTable(city.id, index, game === 'snooker');
         const availability = careerStageStatus(city, index, progress, game);
         const locked = availability === 'Locked';
         const bonus = progress.bonuses[city.id]?.[index] ? t('Skill goal completed')
@@ -281,7 +305,7 @@ export async function chooseGame() {
           detail: [stage.champion ? t('Defending champion: {champion}', { champion: stage.champion }) : '', t(stage.objective), stage.twist ? t(stage.twist) : stage.opener ? t('Computer opens') : '',
             availability !== 'Completed' ? t('{coins} coins · {points} career points', careerReward(index)) : '', bonus].filter(Boolean).join(' · '),
           final: stage.final, ribbon: stage.final ? t('City title match') : undefined, number: stage.final ? undefined : index + 1,
-          status: availability, artwork: tableArt(index % 5 + 1, careerTable(city.id, index, game === 'snooker')),
+          status: availability, artwork: tableArt(index % 5 + 1, venue), accent: venue.colors[0],
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Play'),
           play: locked ? undefined : () => start({ kind: 'computer', game, city, stage: index, matchId: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') }),
         });
@@ -294,7 +318,7 @@ export async function chooseGame() {
       savePage({ game, view, city: selectedCity?.id });
       picker.dataset.backgroundScreen = 'other';
       shop.hidden = true;
-      back.textContent = selectedCity ? t('← Games') : t('← Cities');
+      setBack(selectedCity ? '← Games' : '← Cities');
       title.textContent = t('Equipment shop');
       status.textContent = wallet();
       list.dataset.layout = 'training';
@@ -322,7 +346,7 @@ export async function chooseGame() {
       view = 'difficulty';
       savePage({ game, view });
       picker.dataset.backgroundScreen = 'levels';
-      back.textContent = t('← Training');
+      setBack('← Training');
       title.textContent = t('Choose your opponent');
       list.dataset.layout = 'difficulty';
       list.replaceChildren(...difficulties.map((difficulty, index) => selectionCard({
@@ -337,7 +361,7 @@ export async function chooseGame() {
       view = 'training';
       savePage({ game, view });
       picker.dataset.backgroundScreen = 'other';
-      back.textContent = t('← Game modes');
+      setBack('← Game modes');
       title.textContent = t('Training') + ' · ' + gameName();
       list.dataset.layout = 'training';
       const computer = selectionCard({
@@ -363,7 +387,7 @@ export async function chooseGame() {
       setup.hidden = false;
       list.replaceChildren();
       list.dataset.layout = 'cities';
-      back.textContent = t('← Game modes');
+      setBack('← Game modes');
       title.textContent = t(mode === 'online' ? 'Online city circuit' : mode === 'computer' ? 'Computer Career' : mode === 'challenges' ? 'Challenges' : 'Training');
       if (mode !== 'online') title.textContent += ' · ' + gameName();
       status.textContent = '';
@@ -386,10 +410,11 @@ export async function chooseGame() {
               : t('Earn {count} more stars to unlock', { count: tierStars[tier] - total }), !open),
             ...inTier.map((challenge, index) => {
               const stars = challengeStars(challenge);
+              const venue = challengeTable(challenge.tier, Boolean(challenge.timeLimit), game === 'snooker');
               return selectionCard({
                 title: t(challenge.title),
                 subtitle: challenge.timeLimit ? t('Against the clock · {seconds}s', { seconds: challenge.timeLimit }) : t('Skill shot · {count} attempts', { count: challenge.attempts }),
-                detail: t(challenge.objective), artwork: tableArt(index % 5 + 1, challengeTable(challenge.tier, Boolean(challenge.timeLimit), game === 'snooker')), stars,
+                detail: t(challenge.objective), artwork: tableArt(index % 5 + 1, venue), accent: venue.colors[0], stars,
                 status: !open ? 'Locked' : stars === maxStars ? 'Completed' : undefined,
                 action: open ? t(stars ? stars === maxStars ? 'Replay' : 'Go for more stars' : 'Play') : undefined,
                 play: open ? () => start({ kind: 'challenge', game, challenge: challenge.id }) : undefined,
@@ -411,8 +436,8 @@ export async function chooseGame() {
             detail: locked && prerequisite ? t('Clear all games in {city} to unlock', { city: t(prerequisite.name) })
               : t('{cleared}/{total} games cleared', { cleared: careerClears(city, progress), total: careerStages.length })
                 + (availability === 'Completed' ? ' · ' + t('Table finish unlocked: {finish}.', { finish: t(cityFinishes[city.id].name) }) : ''),
-            status: availability, artwork: cityArt[city.id],
-            ribbon: cityTrophy(city, progress) ? '🏆 ' + t(cityFinals[city.id].title.replace(' Final', '')) : undefined,
+            status: availability, artwork: cityArt[city.id], accent: cityFinishes[city.id].colors[0],
+            ribbon: cityTrophy(city, progress) ? t(cityFinals[city.id].title.replace(' Final', '')) : undefined,
             action: locked ? undefined : t('View games'),
             play: locked ? undefined : () => showStages(city),
           }));
@@ -456,7 +481,7 @@ export async function chooseGame() {
           detail: locked && prerequisite ? t('Win in {city} to unlock', { city: t(prerequisite.name) })
             : t('{wins} wins · {losses} losses', { wins: stats?.wins ?? 0, losses: stats?.losses ?? 0 }) + ' · '
               + (availability === 'Completed' ? onlineMedalName(city) : t('First win earns a city medal')),
-          artwork: cityArt[city.id],
+          artwork: cityArt[city.id], accent: cityFinishes[city.id].colors[0],
           status: availability,
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Join tournament'),
           play: locked ? undefined : () => start({ kind: mode, city }),

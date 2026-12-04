@@ -133,8 +133,8 @@ the turn and gives the opponent ball in hand. Practice and computer games have n
 
 `npm test` covers collisions, friction/spin, shot power, pocket approaches, containment,
 rules, saved-state validation, cue clearance, aiming guides, QR decoding and two-client
-online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing of the glass
-skin (`src/glass.css`) against WCAG AA in all themes. `npm run build` includes TypeScript
+online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing of the club
+skin (`src/skin.css`) against WCAG AA in all themes. `npm run build` includes TypeScript
 checking. Visual and touch/camera review is manual.
 
 ## Audio

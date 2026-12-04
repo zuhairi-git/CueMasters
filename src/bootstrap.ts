@@ -7,7 +7,7 @@ import { installDialogFallback, installDialogDismissal } from './tv-dialogs';
 import { t } from './i18n';
 import { installAppSettings, setTvPreference, tvPreference } from './app-settings';
 import { setupPwa } from './pwa';
-import { installGlassFx } from './glass-fx';
+import { installFeel } from './feel';
 import { isNative } from './platform';
 
 // Reusable for future async screens: showCueLoader('Loading match…'); hideCueLoader().
@@ -36,7 +36,7 @@ async function start() {
   installDialogFallback();
   installDialogDismissal();
   installAppSettings();
-  installGlassFx();
+  installFeel();
   setupPwa();
   if (isNative) {
     try { await (await import('./native-invites')).setupNativeInvites(); }

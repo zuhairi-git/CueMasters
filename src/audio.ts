@@ -192,6 +192,32 @@ function renderFanfare(sampleRate: number) {
   return data;
 }
 
+export type UiSound = 'tap' | 'back' | 'confirm' | 'coin';
+/** Interface sounds made of the same stuff as the room: a wooden knock, a brass chime, a coin. */
+function renderUi(kind: UiSound, sampleRate: number) {
+  const seconds = kind === 'coin' ? 0.46 : kind === 'confirm' ? 0.34 : 0.09;
+  const data = new Float32Array(Math.ceil(sampleRate * seconds));
+  const notes: [number, number, number, number][] = kind === 'tap' ? [[1180, 0, 0.8, 70], [1890, 0, 0.35, 110]]
+    : kind === 'back' ? [[760, 0, 0.8, 60], [1210, 0, 0.3, 95]]
+    : kind === 'confirm' ? [[880, 0, 0.55, 11], [1318.51, 0.07, 0.6, 10], [2637.02, 0.07, 0.16, 16]]
+    : [[1975.53, 0, 0.5, 9], [2637.02, 0.06, 0.55, 8], [3951.07, 0.06, 0.18, 14]];
+  let seed = 7;
+  for (let i = 0; i < data.length; i++) {
+    const time = i / sampleRate;
+    let sample = 0;
+    for (const [frequency, at, level, decay] of notes) {
+      const since = time - at;
+      if (since > 0) sample += level * (1 - Math.exp(-since * 2400)) * Math.sin(since * 2 * Math.PI * frequency) * Math.exp(-since * decay);
+    }
+    // A few milliseconds of noise give the knock its attack.
+    seed = (seed * 16807) % 2147483647;
+    if (kind === 'tap' || kind === 'back') sample += (seed / 2147483647 - 0.5) * 0.5 * Math.exp(-time * 900);
+    data[i] = sample;
+  }
+  normalize(data, 0.7);
+  return data;
+}
+
 export class GameAudio {
   private context?: AudioContext;
   private output?: GainNode;
@@ -203,7 +229,10 @@ export class GameAudio {
   private studio = new Map<string, AudioBuffer>();
   private room?: AudioNode;
   private fanfareBuffer?: AudioBuffer;
+  private uiBuffers = new Map<UiSound, AudioBuffer>();
   enabled = true;
+  /** Menu clicks can be turned off on their own, leaving the table sounds on. */
+  uiEnabled = true;
   volume = 0.45;
   style: SoundStyle = 'classic';
 
@@ -285,6 +314,28 @@ export class GameAudio {
     if (room) gain.connect(room);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
     source.start(context.currentTime + 0.05);
+  }
+
+  /** A short interface sound for a pressed key, a confirmed choice or a paid reward. */
+  ui(kind: UiSound = 'tap') {
+    const context = this.context;
+    if (!this.enabled || !this.uiEnabled || !context || !this.output || context.state !== 'running' || document.hidden) return;
+    let buffer = this.uiBuffers.get(kind);
+    if (!buffer) {
+      const data = renderUi(kind, context.sampleRate);
+      buffer = context.createBuffer(1, data.length, context.sampleRate);
+      buffer.getChannelData(0).set(data);
+      this.uiBuffers.set(kind, buffer);
+    }
+    this.output.gain.setTargetAtTime(this.volume, context.currentTime, 0.02);
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = kind === 'tap' || kind === 'back' ? 0.2 : 0.26;
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(this.output);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start();
   }
 
   updateMotion(balls: readonly { vx: number; vz: number; pocketed: boolean }[]) {

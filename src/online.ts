@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { art } from './icons';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { fetchOnlineProgress, getPlayerSecret, onlineMedalName, onlineMedals } from './circuit';
@@ -139,7 +140,7 @@ export class OnlineGame {
         const medal = document.createElement('li');
         const icon = document.createElement('span');
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = '★';
+        icon.innerHTML = art('medal', '0 0 48 64');
         medal.append(icon, onlineMedalName(city));
         return medal;
       }));

@@ -1,12 +1,13 @@
-// Text contrast for the glass skin (src/glass.css), checked without a browser.
-// Each pairing below is one place text is drawn: an ink token, the stack of
-// translucent panes under it, and the brightest and darkest things that can
-// sit behind that glass. See .claude/skills/contrast/SKILL.md before editing.
+// Text contrast for the club skin (src/skin.css), checked without a browser.
+// Each pairing below is one place text is drawn: an ink token, the surface and
+// any washes under it, the lightest and darkest the surface's texture can make
+// it, and the brightest and darkest things that can sit behind it.
+// See .claude/skills/contrast/SKILL.md before editing.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const css = await readFile(new URL('../src/glass.css', import.meta.url), 'utf8');
+const css = await readFile(new URL('../src/skin.css', import.meta.url), 'utf8');
 
 function parse(color) {
   const value = color.trim();
@@ -52,79 +53,94 @@ const themes = {
   table: { ...blocks.club, ...blocks.table },
 };
 
-// What can end up behind the glass.
+// What can end up behind a surface.
 const brightestPhoto = '#ffe9b8'; // lamp highlights in the lounge photographs
 const felt = ['#58b4e8', '#258bd0', '#199d85', '#b44876', '#851e39', '#a86d36', '#535f80', '#0b2233', '#1a2b40', '#080f1d'];
 const artwork = ['#ffffff', '#000000'];
 const backdrops = {
   // Veiled photographs, plus the brightest point of the Emerald and Twilight glow backgrounds.
   photo: tokens => [over(tokens['--veil'], brightestPhoto), over(tokens['--veil'], '#000000'), '#2d6b54', '#46457a', '#071513', '#0e1024'],
-  // The start-up card floats on a dimmed, blurred photograph.
-  loader: () => ['#4e4b45', '#080f20'],
-  page: tokens => [tokens['--page'], tokens['--page-glow'],
-    ...['--aurora-a', '--aurora-b', '--aurora-c'].map(glow => over(parse(tokens[glow]).slice(0, 3).reduce((rgba, channel) => rgba + channel + ', ', 'rgba(') + '.34)', tokens['--page']))],
+  // The start-up screen is a lamp-lit cloth: the inline styles at the top of index.html.
+  loader: () => ['#1a5a44', '#0f3d2e', '#071a14'],
+  page: tokens => [tokens['--page'], tokens['--page-glow']],
   felt: () => felt,
   artwork: () => artwork,
   none: () => ['#000000'],
 };
 
 const AA = 4.5;
-// Finishes are the highlights painted over a surface; text must survive the brightest and the plainest part.
+// Finishes are the textures and highlights painted over a surface: the plain colour, its lightest
+// point and its darkest. Text must survive all three.
 const finishes = {
-  glass: tokens => [[], [tokens['--sheen-peak'], 'rgba(255, 255, 255, .06)']],
-  gold: tokens => [[], [tokens['--sheen-button']], ['rgba(0, 0, 0, .14)']],
-  button: () => [[], ['rgba(255, 255, 255, .06)', 'rgba(255, 255, 255, .08)']],
-  tint: () => [[], ['rgba(255, 255, 255, .45)'], ['rgba(0, 0, 0, .18)']],
+  // Walnut: the grain tile under the sheen that fades down from the top edge.
+  wood: tokens => [[], [tokens['--grain-light'], tokens['--sheen-peak']], [tokens['--grain-dark']]],
+  // Brass plates: brushed metal under a highlight that darkens towards the bottom edge.
+  gold: tokens => [[], [tokens['--metal-light'], tokens['--sheen-button']], [tokens['--metal-dark'], 'rgba(0, 0, 0, .14)']],
+  // Small brass tags carry the highlight without the brushed tile.
+  plate: tokens => [[], [tokens['--sheen-button']], ['rgba(0, 0, 0, .14)']],
+  // Cloth: the weave tile, on the lobby floor and behind the start-up screen.
+  weave: tokens => [[], [tokens['--nap-light']], [tokens['--nap-dark']]],
+  // A photo backdrop under the lamp vignette, which only ever darkens.
+  lamp: () => [[], ['rgba(0, 0, 0, .55)']],
   flat: () => [[]],
 };
 
 const pageThemes = ['club', 'midnight', 'ivory'];
 const everywhere = ['photo', 'page'];
+const everyInk = ['--ink', '--ink-soft', '--ink-gold', '--ink-link', '--ink-good', '--ink-danger'];
+const mainInks = ['--ink', '--ink-soft', '--ink-gold'];
+// The washes of the match intro: the cloth-green centre, its dark edge and the gilt centre of a final.
+const introWashes = ['rgba(16, 52, 40, .92)', 'rgba(4, 12, 9, .97)', 'rgba(74, 52, 12, .92)'];
+// A pairing is { ink, on: [surface, ...washes painted over it], over: backdrops, finish (default wood), alpha (ink opacity) }.
 const pairs = [
-  // Home and selection screens
-  ...['--ink', '--ink-soft', '--ink-gold'].map(ink => ({ where: 'cards, chips, kicker and game switch', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
-  { where: 'card action pills and city finals', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-gold'], over: everywhere },
-  { where: 'final card title text', themes: pageThemes, ink: '--ink', on: ['--pane', '--pane-gold'], over: everywhere },
-  ...['rgba(141, 228, 241, .14)', 'rgba(255, 208, 139, .14)', 'rgba(213, 183, 244, .14)', 'rgba(156, 228, 186, .14)'].flatMap(tint => ['--ink', '--ink-soft'].map(ink => (
-    { where: 'mode cards with their colour wash (' + tint + ')', themes: pageThemes, ink, on: ['--pane', tint], over: everywhere }))),
-  ...['--ink', '--ink-soft'].map(ink => ({ where: 'mode card arrow chip', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
-  { where: 'buttons on cards', themes: pageThemes, ink: '--ink', on: ['--pane', '--pane-control'], over: everywhere },
-  ...['--ink', '--ink-soft'].map(ink => ({ where: 'titles and tier headings on the plain page', themes: pageThemes, ink, on: [], over: ['page'], finish: 'flat' })),
-  { where: 'headline and tagline on a veiled photo', themes: pageThemes, ink: '--ink-photo', on: [], over: ['photo'], finish: 'flat' },
+  // Lobby and selection screens
+  ...mainInks.map(ink => ({ where: 'picture cards, wallet chips, kicker, game rail and mode plaques', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  { where: 'hovered game in the rail', themes: pageThemes, ink: '--ink', on: ['--pane', '--pane-control'], over: everywhere },
+  ...mainInks.map(ink => ({ where: 'gilt final card', themes: pageThemes, ink, on: ['--pane', '--pane-gold'], over: everywhere })),
+  { where: 'card action tab', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-inset'], over: everywhere },
+  { where: 'card action tab on a gilt final card', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-gold', '--pane-inset'], over: everywhere },
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'titles and tier headings on the cloth floor', themes: pageThemes, ink, on: [], over: ['page'], finish: 'weave' })),
+  { where: 'headline and tagline on a veiled photo', themes: pageThemes, ink: '--ink-photo', on: [], over: ['photo'], finish: 'lamp' },
   ...['--ink-badge', '--ink-badge-good', '--ink-badge-gold'].map(ink => ({ where: 'status badges and stage numbers over artwork', themes: pageThemes, ink, on: ['--pane-badge'], over: ['artwork'], finish: 'flat' })),
-  ...['#8de4f1', '#ffd08b', '#d5b7f4', '#9ce4ba', '#ffe08a', '#d99a22'].map(fill => ({ where: 'mode icons, stand-alone actions and ribbons (' + fill + ')', themes: pageThemes, ink: '--ink-on-tint', on: [fill], over: ['none'], finish: 'tint' })),
-  // Dialogs open over the home screen and over the table.
-  ...['--ink', '--ink-soft', '--ink-gold', '--ink-link', '--ink-good', '--ink-danger'].flatMap(ink => [
+  // Keys and brass plates, on every screen
+  ...['--panel', '--control', '--hover'].flatMap(surface => mainInks.map(ink => (
+    { where: 'wooden keys, selects, pause menu rows and rail keys (' + surface + ')', themes: [...pageThemes, 'table'], ink, on: [surface], over: ['none'] }))),
+  { where: 'brass plates: primary and switched-on keys, the chosen game, the career Play plate and the streak callout', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
+  { where: 'brass tags: title ribbons, the VS medallion and the winner label', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
+  // Dialogs open over the lobby and over the table.
+  ...everyInk.flatMap(ink => [
     { where: 'dialogs', themes: pageThemes, ink, on: ['--pane-strong'], over: [...everywhere, 'felt'] },
-    { where: 'dialog field groups', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset'], over: [...everywhere, 'felt'] },
+    { where: 'dialog field groups, detail cards and the invite box', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset'], over: [...everywhere, 'felt'] },
   ]),
-  ...['--panel', '--control', '--hover'].flatMap(surface => ['--ink', '--ink-soft', '--ink-gold'].map(ink => (
-    { where: 'buttons, selects and menus (' + surface + ')', themes: [...pageThemes, 'table'], ink, on: [surface], over: ['none'], finish: 'button' }))),
-  { where: 'primary and switched-on buttons', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
   // Match HUD and everything else drawn over the cloth
-  ...['--ink', '--ink-soft', '--ink-gold', '--ink-link', '--ink-good', '--ink-danger'].flatMap(ink => [
-    { where: 'HUD strips, shot controls and zoom rail', themes: ['table'], ink, on: ['--pane'], over: ['felt'] },
-    { where: 'player seats, hint chips, callouts, pocket picker and result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] },
+  ...everyInk.flatMap(ink => [
+    { where: 'HUD rails, shot console and zoom rail', themes: ['table'], ink, on: ['--pane'], over: ['felt'] },
+    { where: 'name plates, hint chips, callouts, pocket picker, toasts and result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] },
   ]),
-  ...['--ink', '--ink-soft', '--ink-gold'].map(ink => ({ where: 'active seat, ball on and shot clock', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold'], over: ['felt'] })),
-  ...['--ink', '--ink-soft'].map(ink => ({ where: 'ball on dismiss button, resting and hovered', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold', '--pane-control'], over: ['felt'] })),
-  { where: 'HUD buttons', themes: ['table'], ink: '--ink', on: ['--pane', '--pane-control'], over: ['felt'] },
-  { where: 'hovered HUD buttons', themes: ['table'], ink: '--ink', on: ['--pane', 'rgba(255, 255, 255, .14)'], over: ['felt'] },
-  ...['#ffe08a', '#d99a22'].map(fill => ({ where: 'streak callout (' + fill + ')', themes: ['table'], ink: '--ink-on-gold', on: [fill], over: ['none'], finish: 'flat' })),
-  ...['#0d1a33e0', '#04070ef5', '#3a2a08e6'].flatMap(wash => ['--ink', '--ink-soft', '--ink-gold'].map(ink => (
+  ...mainInks.map(ink => ({ where: 'active name plate, ball on and shot clock', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold'], over: ['felt'] })),
+  ...['--pane', '--pane-strong'].flatMap(rail => ['--ink', '--ink-gold'].map(ink => (
+    { where: 'hovered zoom keys and the switched-on pan key (' + rail + ')', themes: ['table'], ink, on: [rail, '--pane-control'], over: ['felt'] }))),
+  { where: 'coins won on the result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['felt'] },
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'winning card while the band of light crosses it', themes: ['table'], ink, on: ['--pane-strong', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
+  ...introWashes.flatMap(wash => mainInks.map(ink => (
     { where: 'match intro (' + wash + ')', themes: ['table'], ink, on: [wash], over: ['felt'], finish: 'flat' }))),
-  { where: 'match intro versus pill', themes: ['table'], ink: '--ink', on: ['#0d1a33e0', '--pane-control'], over: ['felt'], finish: 'flat' },
-  { where: 'loading card', themes: ['table'], ink: '#f4f7ff', on: ['#0a1221cc', '#ffffff1f'], over: ['loader'], finish: 'flat' },
+  ...introWashes.map(wash => ({ where: 'match intro hint at the dimmest point of its pulse (' + wash + ')', themes: ['table'], ink: '--ink-soft', alpha: .85, on: [wash], over: ['felt'], finish: 'flat' })),
+  ...introWashes.map(wash => ({ where: 'match intro versus pill (' + wash + ')', themes: ['table'], ink: '--ink', on: [wash, '--pane-control'], over: ['felt'], finish: 'flat' })),
+  { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
 function weakest(pair, tokens) {
   const colour = value => value.startsWith('--') ? tokens[value] : value;
   const behind = pair.over.flatMap(name => backdrops[name](tokens));
+  // With nothing of its own to sit on, the text takes the backdrop as its surface.
+  const [base, ...washes] = pair.on.map(colour);
   let worst = { contrast: Infinity };
   for (const backdrop of behind) {
-    for (const finish of finishes[pair.finish ?? 'glass'](tokens)) {
-      const surface = [...pair.on.map(colour), ...finish].reduce((under, layer) => over(layer, under), backdrop);
-      const contrast = ratio(colour(pair.ink), surface);
+    for (const finish of finishes[pair.finish ?? 'wood'](tokens)) {
+      const surface = [...(base ? [base] : []), ...finish, ...washes].reduce((under, layer) => over(layer, under), backdrop);
+      const [r, g, b] = parse(colour(pair.ink));
+      const ink = pair.alpha ? over('rgba(' + [r, g, b, pair.alpha].join(', ') + ')', surface) : colour(pair.ink);
+      const contrast = ratio(ink, surface);
       if (contrast < worst.contrast) worst = { contrast, backdrop, surface };
     }
   }
@@ -145,7 +161,7 @@ test('every theme defines the ink and pane tokens with literal colours', () => {
   }
 });
 
-test('text meets WCAG AA on every glass surface, in every theme, over the brightest and darkest backdrops', () => {
+test('text meets WCAG AA on every surface, in every theme, over the brightest and darkest backdrops', () => {
   const failures = [];
   for (const pair of pairs) {
     for (const name of pair.themes) {
@@ -166,9 +182,26 @@ test('no ink token is left unchecked and the stylesheet never bypasses the token
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const literal = [...rules.matchAll(/(?:^|[;{\s])color\s*:\s*([^;}]+)/g)].map(match => match[1].trim())
     .filter(value => !/^(var\(--ink[\w-]*\)|inherit|color-mix\(in srgb, var\(--ink[\w-]*\) \d+%, transparent\))( !important)?$/.test(value));
-  assert.deepEqual(literal, [], 'text colours in glass.css must be --ink-* tokens');
+  assert.deepEqual(literal, [], 'text colours in skin.css must be --ink-* tokens');
   const usedInks = new Set([...rules.matchAll(/color\s*:[^;}]*var\((--ink[\w-]*)\)/g)].map(match => match[1]));
   assert.deepEqual([...usedInks].filter(ink => !inks.has(ink)), [], 'an undefined ink token is used');
+});
+
+test('a textured surface always states its own colour', () => {
+  // The pairings above assume text sits on an opaque pane. A rule that lays the wood or brass tile
+  // without a colour of its own inherits whatever an older stylesheet left there, which can be
+  // nothing at all: the card turns see-through and its text lands on the photo behind it.
+  const colourFromElsewhere = [
+    // Wooden keys keep the --control / --hover colour the design system gives every .ui-button.
+    '.ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button, .hud-action, .ui-button--primary, [aria-pressed="true"])), .home-back',
+  ];
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const bare = [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, body]) => ({ selector: selector.trim().replace(/\s+/g, ' '), body }))
+    .filter(({ body }) => /background-image\s*:[^;]*var\(--(wood|metal)\)/.test(body) && !/(^|[;\s])background-color\s*:/.test(body))
+    .map(({ selector }) => selector)
+    .filter(selector => !colourFromElsewhere.includes(selector));
+  assert.deepEqual(bare, [], 'add background-color to these rules');
 });
 
 test('the contrast maths matches the WCAG reference values', () => {

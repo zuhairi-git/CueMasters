@@ -1,33 +1,53 @@
-import { avatarArt, avatarLooks } from './avatar-art';
+import { avatarArt, avatarId, members, parseAvatar, skinTones } from './avatar-art';
 import { t } from './i18n';
 
 export { rivalAvatar, robotAvatar } from './avatar-art';
 
-const illustratedAvatars = avatarLooks.map((_, index) => ({
-  id: 'illustrated-' + (index + 1),
-  label: 'Avatar {number}',
-  number: index + 1,
-}));
-const selections = ['illustrated-1', 'illustrated-2'];
-const storageKey = (seat: number) => 'billiard-player-' + (seat + 1) + '-avatar';
+// A player's portrait is two choices: which club member they are, and their skin tone.
+interface Portrait { member: number; tone: number }
+const selections: Portrait[] = [{ member: 0, tone: 1 }, { member: 1, tone: 2 }];
+const memberKey = (seat: number) => 'billiard-player-' + (seat + 1) + '-avatar';
+const toneKey = (seat: number) => 'billiard-player-' + (seat + 1) + '-tone';
 const listeners = new Set<() => void>();
 
-for (const player of [0, 1]) {
+for (const seat of [0, 1]) {
   try {
-    const saved = localStorage.getItem(storageKey(player));
-    if (saved && illustratedAvatars.some(option => option.id === saved)) selections[player] = saved;
+    // A portrait saved before skin tones existed comes back as its nearest member, in the tone it was drawn with.
+    const saved = parseAvatar(localStorage.getItem(memberKey(seat)) ?? '');
+    if (saved) selections[seat] = saved;
+    const tone = Number(localStorage.getItem(toneKey(seat)) ?? '') - 1;
+    if (Number.isInteger(tone) && skinTones[tone]) selections[seat].tone = tone;
   } catch {}
 }
 
+function changed(seat: number) {
+  try {
+    localStorage.setItem(memberKey(seat), 'member-' + (selections[seat].member + 1));
+    localStorage.setItem(toneKey(seat), String(selections[seat].tone + 1));
+  } catch {}
+  for (const listener of listeners) listener();
+}
+
+/** The portrait id a seat wears, tone included. */
 export function playerAvatar(seat: number) {
-  return selections[seat];
+  return avatarId(selections[seat].member, selections[seat].tone);
 }
 
 export function setPlayerAvatar(seat: number, id: string) {
-  if (!illustratedAvatars.some(option => option.id === id)) return;
-  selections[seat] = id;
-  try { localStorage.setItem(storageKey(seat), id); } catch {}
-  for (const listener of listeners) listener();
+  const picked = parseAvatar(id);
+  if (!picked || !selections[seat]) return;
+  selections[seat] = { member: picked.member, tone: selections[seat].tone };
+  changed(seat);
+}
+
+export function playerTone(seat: number) {
+  return selections[seat].tone;
+}
+
+export function setPlayerTone(seat: number, tone: number) {
+  if (!skinTones[tone] || !selections[seat]) return;
+  selections[seat] = { member: selections[seat].member, tone };
+  changed(seat);
 }
 
 export function onAvatarChange(listener: () => void) {
@@ -35,31 +55,64 @@ export function onAvatarChange(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Populate an avatar grid for the seat returned by `getSeat`, synced across all pickers. */
+/**
+ * Populate a portrait picker for the seat returned by `getSeat`, synced across all pickers:
+ * a row of skin tones above the grid of club members, who are all shown in the chosen tone.
+ */
 export function renderAvatarChoices(container: HTMLElement, getSeat: () => number) {
-  const buttons = illustratedAvatars.map(({ id }) => {
+  const toneRow = document.createElement('div');
+  toneRow.className = 'tone-row';
+  toneRow.setAttribute('role', 'group');
+  const toneLabel = document.createElement('span');
+  toneLabel.className = 'tone-label';
+  const swatches = document.createElement('span');
+  swatches.className = 'tone-swatches';
+  const toneButtons = skinTones.map((tone, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tone-swatch';
+    button.style.setProperty('--tone', tone.skin);
+    button.style.setProperty('--tone-shade', tone.shade);
+    button.onclick = () => setPlayerTone(getSeat(), index);
+    return button;
+  });
+  swatches.append(...toneButtons);
+  toneRow.append(toneLabel, swatches);
+
+  const buttons = members.map((_, member) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'avatar-choice';
-    button.innerHTML = avatarMarkup(id);
-    button.onclick = () => setPlayerAvatar(getSeat(), id);
+    button.onclick = () => setPlayerAvatar(getSeat(), 'member-' + (member + 1));
     return button;
   });
+  let drawnTone = -1;
   function syncPressed() {
-    const current = selections[getSeat()];
-    buttons.forEach((button, index) => {
-      button.setAttribute('aria-pressed', String(illustratedAvatars[index].id === current));
-    });
+    const current = selections[getSeat()] ?? selections[0];
+    if (drawnTone !== current.tone) {
+      drawnTone = current.tone;
+      buttons.forEach((button, member) => { button.innerHTML = avatarMarkup(avatarId(member, drawnTone)); });
+    }
+    buttons.forEach((button, member) => button.setAttribute('aria-pressed', String(member === current.member)));
+    toneButtons.forEach((button, tone) => button.setAttribute('aria-pressed', String(tone === current.tone)));
   }
   function translateLabels() {
-    buttons.forEach((button, index) => {
-      const option = illustratedAvatars[index];
-      const label = t(option.label, { number: option.number });
+    const heading = t('Skin tone');
+    toneLabel.textContent = heading;
+    toneRow.setAttribute('aria-label', heading);
+    toneButtons.forEach((button, index) => {
+      const label = t('Skin tone {number} of {total}', { number: index + 1, total: skinTones.length });
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    });
+    buttons.forEach((button, member) => {
+      const label = t(members[member].name);
       button.title = label;
       button.setAttribute('aria-label', label);
     });
   }
   container.replaceChildren(...buttons);
+  container.before(toneRow);
   onAvatarChange(syncPressed);
   syncPressed();
   translateLabels();

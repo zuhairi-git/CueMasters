@@ -5,6 +5,10 @@ import { celebrate, stopCelebration } from './celebration';
 import { cueArtwork } from './svg-cue';
 import { ballBadge } from './svg-ball';
 import { gameAudio } from './audio';
+import { createFrameGovernor, resolveGraphics } from './graphics-quality';
+import { countUp, keepScreenAwake, setGraphicsFeel } from './feel';
+import { haptic, pullDistance } from './touch-feel';
+import { art, icon, star } from './icons';
 import { saveSoundPreference, soundPreference, tvPreference } from './app-settings';
 import { RemoteShot, remoteKey, remotePlacement } from './tv-controls';
 import { SvgTable } from './svg-table';
@@ -62,6 +66,10 @@ const shotHighlightDetail = document.querySelector<HTMLElement>('#shotHighlightD
 const skipShotReplay = document.querySelector<HTMLButtonElement>('#skipShotReplay')!;
 document.getElementById('dismissShotHighlight')!.onclick = () => clearShotHighlight();
 const quality = document.querySelector<HTMLSelectElement>('#quality')!;
+// On Auto the level starts from what the device looks capable of and follows the frame rate from there.
+let graphicsLevel = resolveGraphics(quality.value);
+const frameGovernor = quality.value === 'Auto' ? createFrameGovernor(graphicsLevel) : undefined;
+setGraphicsFeel(graphicsLevel);
 const mobileMenu = document.querySelector<HTMLButtonElement>('#mobileMenu')!;
 const tableActions = document.querySelector<HTMLElement>('#tableActions')!;
 const hudHeader = document.querySelector<HTMLElement>('header')!;
@@ -645,8 +653,10 @@ hudToggle.onclick = () => {
   const compact = document.body.classList.toggle('compact-hud');
   hudToggle.setAttribute('aria-expanded', String(!compact));
   hudToggle.setAttribute('aria-label', t(compact ? 'Expand game details' : 'Collapse game details'));
-  hudToggle.innerHTML = compact ? '⌃<span></span>' : '⌄<span></span>';
-  hudToggle.querySelector('span')!.textContent = t(compact ? 'Details' : 'Hide');
+  const label = document.createElement('span');
+  label.textContent = t(compact ? 'Details' : 'Hide');
+  hudToggle.innerHTML = icon(compact ? 'up' : 'down');
+  hudToggle.append(label);
   requestAnimationFrame(fitOverheadCamera);
 };
 const baulkPoints = [new Vector3(-width / 2, 0.002, -0.74), new Vector3(width / 2, 0.002, -0.74)];
@@ -769,7 +779,10 @@ function updatePocketDrops(dt: number) {
   for (const [index, drop] of pocketDrops) {
     const previous = drop.elapsed;
     drop.elapsed += dt;
-    if (previous < pocketDropImpact && drop.elapsed >= pocketDropImpact) sound.queue('pocket', drop.strength);
+    if (previous < pocketDropImpact && drop.elapsed >= pocketDropImpact) {
+      sound.queue('pocket', drop.strength);
+      haptic('pot');
+    }
     if (drop.elapsed >= pocketDropDuration) pocketDrops.delete(index);
   }
 }
@@ -789,8 +802,8 @@ const colourNames = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
 function seatAvatar(seat: number) {
   const local = playerAvatar(0);
   if (onlineMode) {
-    // Online profiles don't share avatar selections, so give the peer a distinct portrait.
-    const peer = local === 'illustrated-2' ? 'illustrated-1' : 'illustrated-2';
+    // Online profiles don't share portraits, so each opponent gets a face of their own that follows their name.
+    const peer = rivalAvatar(online.peerName || 'Player', local);
     return seat === (online.seat === 0 ? 0 : 1) ? local : peer;
   }
   if (seat === 1 && versusComputer) {
@@ -1033,7 +1046,7 @@ function showBallOn() {
       const arrow = document.createElement('span');
       arrow.className = 'mobile-ball-arrow';
       arrow.setAttribute('aria-hidden', 'true');
-      arrow.textContent = '›';
+      arrow.innerHTML = icon('next');
       mobileBallOn.append(arrow, ballBadge(following));
     }
     mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + label + (following > 0 ? ', ' + t('then') + ' ' + t('Ball {number}', { number: following }) : ''));
@@ -1094,7 +1107,7 @@ function showBallOn() {
   const arrow = document.createElement('span');
   arrow.className = 'mobile-ball-arrow';
   arrow.setAttribute('aria-hidden', 'true');
-  arrow.textContent = '›';
+  arrow.innerHTML = icon('next');
   if (reds) {
     const nextPill = document.createElement('span');
     nextPill.className = 'mobile-ball-pill';
@@ -1271,6 +1284,7 @@ function cheerShot(player: number, pots: number, legal: boolean) {
   if (onlineMode || finished) return;
   if (!legal || !pots) {
     if (!legal && player === 0 && versusComputer) showCallout(t('Foul'), 'warn');
+    if (!legal && (player === 0 || !versusComputer)) haptic('foul');
     potStreak = 0;
     return;
   }
@@ -1590,6 +1604,8 @@ function fire(strength: number) {
   if (spaceCharge !== undefined) clearStroke();
   aimLocked = false;
   tableStroke = undefined;
+  // The cue kicks in the hand for the player's own shots, harder for harder strokes.
+  if (onlineMode || !versusComputer || turn === 0) haptic('shot', strength);
   if (onlineMode && online.seat === 1) {
     online.send({ type: 'input', input: { action: 'shoot', strength, aim: [aim.x, aim.z], tip: [tipX, tipY], position: [balls[0].x, balls[0].z], calledPocket } });
     return;
@@ -1618,7 +1634,7 @@ stroke.onpointerdown = event => {
 };
 function updatePull(event: PointerEvent) {
   const vertical = document.body.classList.contains('vertical-controls') && !mobileLayout.matches;
-  pull = Math.min(1, Math.max(0, (vertical ? event.clientY - strokeStart : strokeStart - event.clientX) / 110));
+  pull = Math.min(1, Math.max(0, (vertical ? event.clientY - strokeStart : strokeStart - event.clientX) / pullDistance()));
   showPull();
 }
 stroke.onpointermove = event => {
@@ -1736,7 +1752,7 @@ function showReadyStatus() {
   if (challenge && !finished) {
     objective.textContent = t(challenge.objective) + (challenge.timeLimit ? ''
       : ' · ' + t('Attempts left: {count}', { count: challenge.attempts - careerAttempts })
-        + ' · ' + '★'.repeat(ratingFor(challenge, careerAttempts + 1)) + '☆'.repeat(3 - ratingFor(challenge, careerAttempts + 1)));
+        + ' · ' + t('{count} of 3 stars', { count: ratingFor(challenge, careerAttempts + 1) }));
   } else if (mode.kind === 'computer' && !finished) {
     const stage = careerStage(mode.city, mode.stage, mode.game);
     const counter = stage.racksToWin > 1 ? t(snooker ? 'Frames won: You {player} · Computer {computer}'
@@ -1989,7 +2005,7 @@ for (const controlCanvas of [canvas, tvCanvas]) {
   });
   function updateTablePull(event: PointerEvent) {
     if (!tableStroke) return;
-    pull = Math.max(0, Math.min(1, -((event.clientX - tableStroke.x) * tableStroke.dx + (event.clientY - tableStroke.y) * tableStroke.dy) / 110));
+    pull = Math.max(0, Math.min(1, -((event.clientX - tableStroke.x) * tableStroke.dx + (event.clientY - tableStroke.y) * tableStroke.dy) / pullDistance()));
     showPull();
   }
   controlCanvas.addEventListener('pointermove', event => {
@@ -2128,6 +2144,10 @@ function showMatchIntro() {
   if (!challenge && !stage || tvEnabled) { matchIntro.hidden = true; return; }
   const text = (selector: string, value: string) => { matchIntro.querySelector<HTMLElement>(selector)!.textContent = value; };
   matchIntro.dataset.kind = stage?.final ? 'final' : challenge ? 'challenge' : 'match';
+  // A match is billed with both players' portraits either side of the VS medallion.
+  const bout = matchIntro.querySelector<HTMLElement>('.intro-bout')!;
+  bout.hidden = !stage;
+  if (stage) bout.querySelectorAll<HTMLElement>('.intro-seat').forEach((seat, index) => { seat.innerHTML = avatarMarkup(seatAvatar(index)); });
   if (stage && mode.kind === 'computer') {
     text('.intro-eyebrow', stage.final ? t('{city} · The Final', { city: t(mode.city.name) })
       : t(mode.city.name) + ' · ' + t('Game {number}', { number: mode.stage + 1 }));
@@ -2627,6 +2647,7 @@ saveGame();
 savePage({ game: currentGame(), view: 'match' });
 if (restoreSettings) document.getElementById('openSettings')?.click();
 window.addEventListener('pagehide', saveGame);
+keepScreenAwake(() => !finished);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
 if (isNative && /Android/i.test(navigator.userAgent)) {
   void import('@tauri-apps/api/app').then(({ onBackButtonPress }) => onBackButtonPress(() => {
@@ -2700,10 +2721,10 @@ function resize() {
   if (!headlessGraphics && !canvas.hidden) {
     const { width, height } = canvas.getBoundingClientRect();
     if (width > 0 && height > 0) {
-      const preset = graphicsPresets[quality.value];
+      const preset = graphicsPresets[graphicsLevel];
       const dpr = window.devicePixelRatio || 1;
-      const requestedScale = quality.value === 'Ultra' ? Math.max(2, dpr * 1.5)
-        : quality.value === 'High' ? Math.max(1.25, dpr) : dpr;
+      const requestedScale = graphicsLevel === 'Ultra' ? Math.max(2, dpr * 1.5)
+        : graphicsLevel === 'High' ? Math.max(1.25, dpr) : dpr;
       const maxSize = engine.getCaps().maxTextureSize;
       // Bound framebuffer memory on high-DPI and large desktop displays.
       const scale = Math.min(requestedScale, preset.scale, Math.sqrt(preset.pixels / (width * height)), maxSize / Math.max(width, height));
@@ -2716,13 +2737,16 @@ function resize() {
 }
 function applyGraphicsPreset() {
   if (!headlessGraphics) {
-    const { shadowSize } = graphicsPresets[quality.value];
+    const { shadowSize } = graphicsPresets[graphicsLevel];
     scene.shadowsEnabled = shadowSize > 0;
     if (shadowSize) shadows.mapSize = Math.min(shadowSize, engine.getCaps().maxTextureSize);
   }
   resize();
 }
 window.addEventListener('resize', resize);
+// Phones report the new size a beat after they finish turning, and when the browser bars slide away.
+window.addEventListener('orientationchange', () => { window.setTimeout(resize, 250); });
+window.visualViewport?.addEventListener('resize', resize);
 new ResizeObserver(resize).observe(canvas);
 new ResizeObserver(fitOverheadCamera).observe(tvCanvas);
 const controlsObserver = new ResizeObserver(fitOverheadCamera);
@@ -2815,6 +2839,8 @@ applyTvMode();
 
 let networkElapsed = 0, saveElapsed = 0;
 let noticeKey = '';
+let coinsBeforeMatch = careerProgress(currentGame()).coins;
+let coinsShown = 0;
 const notice = document.querySelector<HTMLElement>('#gameNotice')!;
 const resultBackdrop = document.querySelector<HTMLElement>('#resultBackdrop')!;
 const resultPlayers = document.querySelector<HTMLElement>('#resultPlayers')!;
@@ -2824,6 +2850,7 @@ function celebrateWin() {
   const grand = mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   celebrate(confetti, grand);
   sound.fanfare();
+  haptic('win');
 }
 function updateGameNotice() {
   if (shotReplay) return;
@@ -2847,7 +2874,7 @@ function updateGameNotice() {
       if (seat === winningPlayer) {
         player.classList.add('is-winner');
         player.querySelector('.result-portrait')!.insertAdjacentHTML('afterbegin',
-          '<span class="result-crown"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 28 2 8l12 9L24 2l10 15 12-9-3 20Z"/><circle cx="2" cy="8" r="2"/><circle cx="24" cy="2" r="2"/><circle cx="46" cy="8" r="2"/></svg></span>');
+          '<span class="result-crown">' + art('crown', '0 0 48 34') + '</span>');
         const badge = document.createElement('span');
         badge.className = 'result-winner';
         badge.textContent = t('Winner');
@@ -2862,6 +2889,18 @@ function updateGameNotice() {
   } else if (kind !== 'win') {
     celebratedWin = false;
     stopCelebration(confetti);
+  }
+  // Coins won in this match roll up on the result card; a restored result has already been paid.
+  const reward = document.querySelector<HTMLElement>('#noticeReward')!;
+  const coinsNow = careerProgress(currentGame()).coins;
+  if (kind !== 'win') {
+    coinsBeforeMatch = coinsNow;
+    coinsShown = 0;
+    reward.hidden = true;
+  } else if (coinsNow - coinsBeforeMatch !== coinsShown) {
+    coinsShown = coinsNow - coinsBeforeMatch;
+    reward.hidden = coinsShown <= 0;
+    if (coinsShown > 0) countUp(document.querySelector<HTMLElement>('#noticeCoins')!, 0, coinsShown);
   }
   const rematch = document.querySelector<HTMLButtonElement>('#noticeRematch')!;
   const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
@@ -2880,12 +2919,7 @@ function updateGameNotice() {
   const rating = kind === 'win' && activeNow && winner === 0 ? challengeRating || challengeStars(activeNow) : 0;
   const stars = document.querySelector<HTMLElement>('#noticeStars')!;
   stars.hidden = !rating;
-  stars.replaceChildren(...[1, 2, 3].map(star => {
-    const item = document.createElement('span');
-    item.className = star <= rating ? 'star earned' : 'star';
-    item.textContent = '★';
-    return item;
-  }));
+  stars.innerHTML = [1, 2, 3].map(place => star(place <= rating)).join('');
   stars.setAttribute('aria-label', t('{count} of 3 stars', { count: rating }));
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
@@ -2905,6 +2939,13 @@ engine.runRenderLoop(() => {
     else if (typeof spaceCharge === 'number') updateSpaceCharge(spaceCharge);
   }
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+  // On Auto, ease the 3D scene down a level when the device cannot keep up with it.
+  const steppedLevel = !uses2dTable() && !document.hidden ? frameGovernor?.sample(engine.getDeltaTime()) : undefined;
+  if (steppedLevel) {
+    graphicsLevel = steppedLevel;
+    setGraphicsFeel(steppedLevel);
+    applyGraphicsPreset();
+  }
   if (shotReplay && replayMotion.matches) stopShotReplay();
   const replayFrame = shotReplay?.advance(dt);
   if (shotReplay && !replayFrame) stopShotReplay();
