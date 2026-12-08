@@ -10,14 +10,20 @@ and release configuration.
 
 ## Worlds
 
-Cue Master is one engine wearing two complete games. The first launch opens the **world gate**;
+Cue Master is one engine wearing four complete games. The first launch opens the **world gate**;
 **Switch world** on the home screen (or Settings → Display) returns to it.
 
-- **The Grand Club** (`premium`): the members' club. Walnut, brass and baize, five northern
-  capitals, three themes (Clubhouse, Midnight, Ivory).
-- **Toon Town** (`cartoon`): the same game as a cartoon. Flat candy colours, fat outlines, rubbery
-  motion, five towns of its own (Sunny Bay to Rocket City), two themes (Candy Pop, Neon Night)
-  and its own wording for the lobby, ranks, cues and cloths.
+| World | Id | Look | Towns | Themes |
+| --- | --- | --- | --- | --- |
+| **The Grand Club** | `premium` | A members' club: walnut, brass and baize, lit realistically | Helsinki → London | Clubhouse, Midnight, Ivory |
+| **Toon Town** | `cartoon` | A cartoon: flat candy colours, fat outlines, rubbery motion | Sunny Bay → Rocket City | Candy Pop, Starry Night |
+| **Neon Arcade** | `neon` | A late-night arcade in hairlines of dusty neon on charcoal | Pixel Pier → The Mainframe | Soft Glow, Amber Dusk |
+| **Pro Arena** | `arena` | The pro tour as televised: slate graphics, a red live edge, lacquered tables | Sheffield → Las Vegas | Prime Time, Matchday |
+
+Neon Arcade is built to be easy on the eyes, and `tests/world-neon.test.mjs` holds it to that: no pure
+black or white, no fully saturated colour, dark cloths, hairline outlines. Its skin adds no animation,
+drops the lobby's drifting particles and the victory flash, and uses one faint halo where other worlds
+use shadow stacks. **Amber Dusk** is the same world with the blue taken out.
 
 Each world keeps its own career, coins, equipment, challenge stars, saved matches, lobby page,
 theme and table finish. The club uses the storage names the game always had, so progress from
@@ -32,14 +38,31 @@ destination's own loading screen. A world is:
 
 | Piece | Where |
 | --- | --- |
-| Towns, finals, halls, table finishes, themes, wording | `src/world-<id>.ts`, registered in `src/worlds.ts` |
-| Skin, laid over the club's base skin and downloaded on entry | `src/skin-cartoon.css`, see `skins` in `src/bootstrap.ts` |
-| Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts` |
-| Table, ball and cue drawing style | `art: 'realistic' \| 'toon'` in the world, read by `svg-table.ts`, `svg-ball.ts`, `svg-cue.ts` |
+| Towns, finals, halls, table finishes, themes, wording, wordmark | `src/world-<id>.ts`, registered in `src/worlds.ts` |
+| Drawing style of the table, balls and cue | `paint` in the world: `realistic` (lit, optionally grained) or `flat` (one outline, its weight and palette), read by `svg-table.ts`, `svg-ball.ts`, `svg-cue.ts` |
+| Skin, laid over the club's base skin and downloaded on entry | `src/skin-<id>.css`, see `skins` in `src/bootstrap.ts` |
+| Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts`; flat emblems come from `src/art-emblems.ts` |
+| Loading screen and door | the inline styles and `#worldGate` in `index.html`, `src/gate.css` |
 
-To add a world, add its id to `experiences`, write its `world-<id>.ts`, give it a skin and artwork,
-add its towns file to `server/circuit.mjs`, and give it a door in `#worldGate`. `tests/worlds.test.mjs`
-fails until the world is complete and every string it says has a translation.
+To add a world, add its id to `experiences`, write its `world-<id>.ts`, give it a skin, artwork, a
+wordmark in `public/`, a loading screen and a door, and add its towns file to `server/circuit.mjs`.
+`tests/worlds.test.mjs` and `tests/contrast.test.mjs` fail until the world is complete, every string it
+says has a translation and every theme passes contrast; `tests/world-suite.mjs` runs the engine inside it.
+
+### Seasons
+
+A season is a limited-time costume for a world: the same towns and the same progress, with a new
+look, a new greeting and a cloth on loan (`seasons` in the world file). Toon Town keeps two:
+**Spooky Season** (10 October to 2 November) and **Winter Festival** (1 December to 6 January).
+
+While a season runs it is offered first in Settings → Theme and worn by default. Picking one of the
+world's own themes takes it off for that year; picking it again puts it back. Its cloth appears in
+Settings → Table only while it is worn, and a table left on that cloth falls back to the default when
+the season ends. A season is one more complete `@tokens` block in the world's skin, so it is
+contrast-checked like any theme.
+
+To see a season out of its dates, set `localStorage['cue-master-season']` to its id (`winter`,
+`halloween`) and reload; `off` switches seasons off. Remove the key to return to the calendar.
 
 ## Play
 
@@ -167,9 +190,9 @@ the turn and gives the opponent ball in hand. Practice and computer games have n
 `npm test` covers collisions, friction/spin, shot power, pocket approaches, containment,
 rules, saved-state validation, cue clearance, aiming guides, QR decoding and two-client
 online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing of the club
-skin (`src/skin.css`), Toon Town's (`src/skin-cartoon.css`) and the world gate (`src/gate.css`) against
-WCAG AA in all themes. `tests/worlds.test.mjs` and `tests/world-cartoon.test.mjs` check that each world is
-complete and that progress never crosses between them. `npm run build` includes TypeScript
+skin (`src/skin.css`), every world laid over it (`src/skin-<id>.css`, seasons included) and the world gate
+(`src/gate.css`) against WCAG AA in all themes. `tests/worlds.test.mjs` and the `tests/world-*.test.mjs` files
+check that each world is complete, draws well-formed artwork and never shares progress with another. `npm run build` includes TypeScript
 checking. Visual and touch/camera review is manual.
 
 ## Audio

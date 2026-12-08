@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 72" role="img" aria-label="Cue Master · Pro Arena">
+  <path d="M10 4h60l-8 64H2z" fill="#c8202f"/>
+  <circle cx="36" cy="36" r="19" fill="#101825" stroke="#f2f5fa" stroke-width="2"/>
+  <circle cx="36" cy="36" r="10" fill="#f2f5fa"/>
+  <text x="36" y="41" text-anchor="middle" fill="#101825" font-family="Arial,sans-serif" font-size="14" font-weight="700">8</text>
+  <text x="80" y="38" fill="#f2f5fa" font-family="'Bahnschrift','DIN Alternate','Avenir Next Condensed','Roboto Condensed','Segoe UI',system-ui,sans-serif" font-size="34" font-weight="800" font-style="italic" letter-spacing=".5">CUE MASTER</text>
+  <path d="M82 46h206l-3 18H79z" fill="#16202e"/>
+  <circle cx="92" cy="55" r="3.5" fill="#c8202f"/>
+  <text x="102" y="59.2" fill="#ffd866" font-family="'Bahnschrift','DIN Alternate','Avenir Next Condensed','Roboto Condensed','Segoe UI',system-ui,sans-serif" font-size="11" font-weight="700" font-style="italic" letter-spacing="3.4">PRO ARENA · LIVE</text>
+</svg>

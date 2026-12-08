@@ -37,19 +37,30 @@ the threshold and never delete a pairing to get green.
 
 ## Worlds
 
-The game has two worlds (see README → Worlds). The club's skin is `src/skin.css`; Toon Town lays
-`src/skin-cartoon.css` over it, and the world gate between them is `src/gate.css`. All three follow
-the same rules and are read by the same test:
+The game has four worlds (see README → Worlds). The club's skin is `src/skin.css`; every other world
+lays its own `src/skin-<id>.css` over it, and the world gate between them is `src/gate.css`. All of
+them follow the same rules and are read by the same test.
 
-- Toon Town's `@tokens` blocks are `pop` (Candy Pop, `data-theme="ivory"`), `neon` (Neon Night,
-  `data-theme="club"`) and `toontable` (everything over the cloth). `pop` and `neon` state **every**
-  token, so nothing of the club shows through; the test fails if one is missing.
-- Every club pairing is re-run for Toon Town automatically (`toonPairs`), over its own backdrops:
-  `toonpage` (both tones of the sunburst, with and without a bubble) and `toonfelt` (every colour in
-  the cartoon world's finishes, plus white and black). Plates are poured from `--plate-fill`.
-- Text unique to Toon Town or the gate (match intro washes, the loader, each door) has its own
-  pairings in `toonPairs` and `gatePairs`. Add to those when you add text there.
-- A new cloth or rail colour in `src/world-cartoon.ts` is picked up by `toonfelt` on its own.
+| World | Sheet | Lobby blocks (`@tokens`) | Over the table |
+| --- | --- | --- | --- |
+| Toon Town | `skin-cartoon.css` | `pop`, `night`, and the seasons `winter`, `halloween` | `toontable` |
+| Neon Arcade | `skin-neon.css` | `grid`, `amber` | `gridtable` |
+| Pro Arena | `skin-arena.css` | `primetime`, `matchday` | `arenatable` |
+
+- Every lobby block states **every** token, so nothing of the club shows through; the test fails if
+  one is missing. A season is simply one more lobby block.
+- Every club pairing is re-run for each overlay world automatically (`overlayPairs`), over its own
+  backdrops: `floor` (both tones of its lobby backdrop, with and without `--bubble`, which is whatever
+  the world draws across it) and `<id>felt` (every colour in that world's finishes and season cloths,
+  plus white and black). Plates are poured from `--plate-fill`.
+- Match intro washes are the `--intro-wash`, `--intro-edge` and `--intro-final` tokens of the table
+  block, so retuning one retunes what the test checks.
+- The loading screens live in the inline styles at the top of `index.html`; keep each world's `loader`
+  and `loaderInk` in the `overlays` list of the test in step with them.
+- A new world, theme or season is added to `overlays` in the test; a new door gets a `gate<id>` block
+  and pairings in `gatePairs`.
+- Neon Arcade has a second standard: `tests/world-neon.test.mjs` rejects pure black or white and
+  fully saturated colours in its paint and finishes. Keep its glow to the single `--halo` token.
 
 ## Rules when changing anything visual
 

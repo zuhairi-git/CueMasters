@@ -15,7 +15,7 @@ function travel(to: Experience) {
   if (loader) {
     loader.dataset.world = to;
     const logo = loader.querySelector<HTMLImageElement>('.cue-loader__logo');
-    if (logo) logo.src = logo.getAttribute('src')!.replace(/billiard-logo|toon-logo/, worlds[to].art === 'toon' ? 'toon-logo' : 'billiard-logo');
+    if (logo) logo.src = logo.getAttribute('src')!.replace(/[\w-]+-logo\./, worlds[to].logo + '.');
     const label = loader.querySelector<HTMLElement>('.cue-loader__label');
     if (label) label.textContent = said(to, 'Setting the table');
     loader.classList.add('cue-loader--leaving');
@@ -52,8 +52,11 @@ export function openWorldGate() {
         : translate('A fresh start');
       door.querySelector<HTMLElement>('.world-door__name')!.textContent = translate(worlds[id].name);
       door.querySelector<HTMLElement>('.world-door__text')!.textContent = translate(worlds[id].tagline);
-      door.querySelector<HTMLElement>('.world-door__progress')!.textContent = here ? translate('You are here') + ' · ' + standing : standing;
-      door.querySelector<HTMLElement>('.world-door__cta')!.textContent = translate(here ? 'Keep playing' : id === 'cartoon' ? 'Play' : 'Enter');
+      const tag = door.querySelector<HTMLElement>('.world-door__here')!;
+      tag.textContent = translate('You are here');
+      tag.hidden = !here;
+      door.querySelector<HTMLElement>('.world-door__progress')!.textContent = standing;
+      door.querySelector<HTMLElement>('.world-door__cta')!.textContent = translate(here ? 'Keep playing' : door.dataset.cta ?? 'Enter');
       door.toggleAttribute('data-here', here);
       door.onclick = () => {
         if (!rememberExperience(id) && id !== experience) return;

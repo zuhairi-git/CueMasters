@@ -1,0 +1,7 @@
+[
+  { "id": "sheffield", "name": "Sheffield", "country": "England", "level": 1 },
+  { "id": "manila", "name": "Manila", "country": "Philippines", "level": 2, "requires": "sheffield" },
+  { "id": "doha", "name": "Doha", "country": "Qatar", "level": 3, "requires": "manila" },
+  { "id": "shanghai", "name": "Shanghai", "country": "China", "level": 4, "requires": "doha" },
+  { "id": "vegas", "name": "Las Vegas", "country": "United States", "level": 5, "requires": "shanghai" }
+]

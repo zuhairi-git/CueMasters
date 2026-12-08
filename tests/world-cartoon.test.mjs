@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSource } from './load-source.mjs';
+import { wellFormed } from './world-suite.mjs';
 
 const clubCareer = JSON.stringify({ clears: { helsinki: { 0: 'old' } }, bonuses: {}, coins: 310, points: 10, owned: ['Carbon Black', 'Classic Maple'], equipped: 'Classic Maple' });
 const storage = new Map([
   ['cue-master-experience', 'cartoon'],
+  // Seasons are tested on their own (world-season.test.mjs): this file must pass on any day of the year.
+  ['cue-master-season', 'off'],
   ['billiard-career-v1', clubCareer],
   ['billiard-computer-circuit-v1', JSON.stringify({ helsinki: { wins: 1, losses: 0 } })],
   ['cue-master-challenge-pool-cut', '3'],
@@ -30,7 +33,7 @@ const { cueArtwork } = await loadSource('svg-cue');
 
 test('Toon Town starts from nothing and never touches the club\'s progress', () => {
   assert.equal(experience, 'cartoon');
-  assert.equal(world.art, 'toon');
+  assert.equal(world.paint.style, 'flat');
   assert.deepEqual(cities.map(city => city.id), ['sunnybay', 'jungle', 'canyon', 'summit', 'rocket']);
   assert.deepEqual(careerProgress('pool'), { clears: {}, bonuses: {}, coins: 0, points: 0, owned: ['Carbon Black'], equipped: 'Carbon Black' });
   assert.equal(gameStars('pool'), 0);
@@ -99,18 +102,6 @@ test('toon balls and cues are flat paint: one outline and no gradients', () => {
   assert.match(ballArtwork(11), /class="sv-ball-caps"/);
   assert.match(ballArtwork(11), /class="sv-ball-mark"/);
 });
-
-// A browser forgives malformed SVG by silently dropping what follows it, so catch it here.
-function wellFormed(markup, what) {
-  assert.doesNotMatch(markup, /undefined|NaN/, what + ' has an unfilled value');
-  const open = [];
-  for (const [, closing, name, attributes] of markup.matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|[^">])*)>/g)) {
-    if (closing) assert.equal(open.pop(), name, what + ' closes <' + name + '> out of turn');
-    else if (!attributes.trimEnd().endsWith('/')) open.push(name);
-    assert.equal((attributes.match(/"/g) ?? []).length % 2, 0, what + ' has an unclosed attribute in <' + name + '>');
-  }
-  assert.deepEqual(open, [], what + ' leaves tags open');
-}
 
 test('the toon table, balls, cue, postcards and emblems are well-formed drawings', async () => {
   const { SvgTable } = await loadSource('svg-table');

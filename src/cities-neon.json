@@ -1,0 +1,7 @@
+[
+  { "id": "pier", "name": "Pixel Pier", "country": "Boardwalk Arcade", "level": 1 },
+  { "id": "cassette", "name": "Cassette Row", "country": "Record District", "level": 2, "requires": "pier" },
+  { "id": "lanes", "name": "Laser Lanes", "country": "Midnight Bowl", "level": 3, "requires": "cassette" },
+  { "id": "heights", "name": "Hologram Heights", "country": "Uptown", "level": 4, "requires": "lanes" },
+  { "id": "mainframe", "name": "The Mainframe", "country": "City Core", "level": 5, "requires": "heights" }
+]

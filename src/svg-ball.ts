@@ -1,24 +1,25 @@
-import { world } from './worlds';
+import { world, type FlatPaint } from './worlds';
 
 let sequence = 0;
-const toon = world.art === 'toon';
-export const toonLine = '#1b0f52';
-// Toon Town's balls: flat candy colours inside one fat outline, a lick of white for the shine and a
-// crescent of shade. No gradients, so a full rack costs a fraction of the club's to paint.
-const toonColors = ['#fffdf5', '#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233', '#2fbf71', '#c2456b', '#33255c'];
-const toonSnooker = ['#ffd23f', '#2fbf71', '#b5733c', '#3b8cf0', '#ff8fc0', '#33255c'];
-function toonBall(i: number, snooker: boolean, onTable: boolean) {
+/** The flat drawing style of the world being played, or undefined where the table is lit realistically. */
+export const flat: FlatPaint | undefined = world.paint.style === 'flat' ? world.paint : undefined;
+/** Stroke width in table millimetres for a flat drawing, at the world's own line weight. */
+export const stroke = (width: number) => +(width * (flat?.weight ?? 1)).toFixed(2);
+// A flat ball: one colour inside one outline, a lick of light for the shine and a crescent of shade.
+// No gradients, so a full rack costs a fraction of a realistic one to paint.
+function flatBall(paint: FlatPaint, i: number, snooker: boolean, onTable: boolean) {
   const id = 'ball-art-' + sequence++;
-  const color = snooker && i > 0 ? i <= 15 ? '#ff4d5e' : toonSnooker[i - 16] : toonColors[i > 8 ? i - 8 : i];
-  const caps = !snooker && i > 8 ? '<path class="sv-ball-caps" d="M-36 -17H36V-36H-36Z M-36 17H36V36H-36Z" fill="#fffdf5"/>' : '';
+  const color = snooker && i > 0 ? paint.snooker[i <= 15 ? 0 : i - 15] : paint.balls[i > 8 ? i - 8 : i];
+  const caps = !snooker && i > 8 ? '<path class="sv-ball-caps" d="M-36 -17H36V-36H-36Z M-36 17H36V36H-36Z" fill="' + paint.disc + '"/>' : '';
   const mark = !snooker && i
-    ? '<circle r="15.5" fill="#fffdf5" stroke="' + toonLine + '" stroke-width="2.5"/><text text-anchor="middle" dominant-baseline="central" fill="' + toonLine + '" font-family="system-ui,sans-serif" font-size="20" font-weight="900">' + i + '</text>'
-    : onTable && i === 0 ? '<circle r="3.2" fill="#ff5a8a"/>' : '';
-  return `<defs><clipPath id="${id}-clip"><circle r="35"/></clipPath></defs><ellipse cx="5" cy="11" rx="37" ry="33" fill="${toonLine}" opacity=".24"/><circle r="35" fill="${color}"/><g clip-path="url(#${id}-clip)">${caps}<g class="sv-ball-mark">${mark}</g><path d="M36 6A36 36 0 0 1 -8 35A44 44 0 0 0 36 6Z" fill="#000" opacity=".16"/></g><path d="M-25 -9A27 27 0 0 1 -9 -25" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" opacity=".85"/><circle r="34" fill="none" stroke="${toonLine}" stroke-width="5"/>`;
+    ? '<circle r="15.5" fill="' + paint.disc + '" stroke="' + paint.numeral + '" stroke-width="' + stroke(2.5) + '"/><text text-anchor="middle" dominant-baseline="central" fill="' + paint.numeral + '" font-family="system-ui,sans-serif" font-size="20" font-weight="900">' + i + '</text>'
+    : onTable && i === 0 ? '<circle r="3.2" fill="' + paint.guides[1] + '"/>' : '';
+  const edge = stroke(5);
+  return `<defs><clipPath id="${id}-clip"><circle r="35"/></clipPath></defs><ellipse cx="5" cy="11" rx="37" ry="33" fill="#000" opacity=".26"/><circle r="35" fill="${color}"/><g clip-path="url(#${id}-clip)">${caps}<g class="sv-ball-mark">${mark}</g><path d="M36 6A36 36 0 0 1 -8 35A44 44 0 0 0 36 6Z" fill="#000" opacity=".16"/></g><path d="M-25 -9A27 27 0 0 1 -9 -25" fill="none" stroke="#fff" stroke-width="${stroke(6.5)}" stroke-linecap="round" opacity=".8"/><circle r="${36.5 - edge / 2}" fill="none" stroke="${paint.line}" stroke-width="${edge}"/>`;
 }
 const colors = ['#fff9e9', '#ffc526', '#2468df', '#eb3045', '#8645ce', '#ff8b25', '#159c64', '#8c2941', '#111724'];
 export function ballArtwork(i: number, snooker = false, onTable = false) {
-  if (toon) return toonBall(i, snooker, onTable);
+  if (flat) return flatBall(flat, i, snooker, onTable);
   const id = 'ball-art-' + sequence++;
   const color = snooker && i > 0 ? i <= 15 ? '#df253d' : ['#f5ca25','#148650','#8a4e29','#246cce','#ed83b0','#111724'][i-16] : colors[i > 8 ? i-8 : i];
   const defs = '<defs><radialGradient id="'+id+'-resin" cx=".3" cy=".23" r=".85"><stop stop-color="#fff" stop-opacity=".54"/><stop offset=".38" stop-color="#fff" stop-opacity=".03"/><stop offset=".7" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></radialGradient><radialGradient id="'+id+'-contact"><stop stop-color="#000" stop-opacity=".65"/><stop offset=".65" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><clipPath id="'+id+'-clip"><circle r="35"/></clipPath></defs>';

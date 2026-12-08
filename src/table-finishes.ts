@@ -1,15 +1,17 @@
-import { world, type Colors, type Motif } from './worlds';
+import { season, seasonWorn, world, type Colors, type Motif } from './worlds';
 
 export type { Motif };
 // Every cloth, rail and fitting comes from the world being played (see worlds.ts).
 const finishes = world.finishes;
 
 export const cityFinishes = finishes.cities;
+/** A house cloth on loan while a season is being worn. */
+export const seasonCloth = seasonWorn ? season!.cloth : undefined;
 
 export function tableFinish(style: string, snooker: boolean, venue?: CareerTable): Colors {
   if (venue) return venue.colors;
   if (snooker) return finishes.snooker.colors;
-  return cityFinishes[style]?.colors ?? finishes.standard[style] ?? finishes.standard['Tournament Blue'];
+  return cityFinishes[style]?.colors ?? finishes.standard[style] ?? (seasonCloth?.id === style ? seasonCloth.colors : finishes.standard['Tournament Blue']);
 }
 
 /** The cloth colour of the overhead table, which is lit differently from the 3D room. */

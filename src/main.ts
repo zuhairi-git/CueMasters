@@ -21,7 +21,7 @@ import { directionToBall, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
 import { cities, onlineMedalName, resultMessage, type Game } from './circuit';
 import { awardCoins, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
-import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, railSights, tableFinish, type CareerTable, type Motif } from './table-finishes';
+import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, railSights, seasonCloth, tableFinish, type CareerTable, type Motif } from './table-finishes';
 import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratingFor, starReward } from './challenges';
 import { clearSession, labelGame, launch, saveSession } from './home';
 import { savedPage, savePage, savePagePanel } from './page-state';
@@ -268,8 +268,8 @@ function syncTableSurface() {
 }
 function activeTableCanvas() { return uses2dTable() ? tvCanvas : canvas; }
 const scene = new Scene(engine);
-// Beyond the room: the club's night, or Toon Town's grape sky.
-scene.clearColor = world.art === 'toon' ? new Color4(0.26, 0.15, 0.72, 1) : new Color4(0.025, 0.045, 0.09, 1);
+// Beyond the room: the club keeps its night sky; every other world paints its own.
+scene.clearColor = world.id === 'premium' ? new Color4(0.025, 0.045, 0.09, 1) : Color4.FromColor3(Color3.FromHexString(world.paint.stage), 1);
 const camera = new ArcRotateCamera('camera', -Math.PI / 2, 0.025, 2.5, Vector3.Zero(), scene);
 camera.lowerRadiusLimit = 0.7;
 camera.lowerBetaLimit = 0.025;
@@ -2421,6 +2421,9 @@ function refreshCityFinishes() {
     if (careerCityStatus(city, progress, game) !== 'Completed' || [...field.options].some(option => option.value === city.id)) continue;
     field.add(new Option(t(cityFinishes[city.id].name), city.id));
   }
+  // A season lends its own cloth for as long as it runs.
+  const loan = seasonCloth?.id;
+  if (loan && ![...field.options].some(option => option.value === loan)) field.add(new Option(t(loan), loan));
 }
 refreshCityFinishes();
 try {

@@ -7,7 +7,28 @@ export const cartoon: World = {
   id: 'cartoon',
   name: 'Toon Town',
   tagline: 'Bouncy, bright and a little bit silly. Pool for everyone!',
-  art: 'toon',
+  paint: {
+    style: 'flat',
+    stage: '#4326b8',
+    line: '#1b0f52',
+    weight: 1,
+    balls: ['#fffdf5', '#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233', '#2fbf71', '#c2456b', '#33255c'],
+    snooker: ['#ff4d5e', '#ffd23f', '#2fbf71', '#b5733c', '#3b8cf0', '#ff8fc0', '#33255c'],
+    disc: '#fffdf5',
+    numeral: '#1b0f52',
+    // Sticks of candy.
+    cues: {
+      'Carbon Black': ['#6a5aa8', '#33255c', '#ff5a8a'],
+      'Classic Maple': ['#ffe08a', '#ff9233', '#fffdf5'],
+      'Rosewood': ['#ffb3c0', '#e0314b', '#fffdf5'],
+    },
+    cloth: { pattern: 'stripes', strength: .09 },
+    inlay: 'dots',
+    pocket: '#120a3a',
+    guides: ['#ffffff', '#ffd23f'],
+    card: { sky: '#bfe9ff', cabinet: '#f59e2e', felt: '#37b264', accent: '#fff3b0', balls: ['#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233'] },
+  },
+  logo: 'toon-logo',
   cities,
   finals: {
     sunnybay: { title: 'Beach Ball Bash Final', champion: 'Sandy Shores', racks: 2, breaks: 'you', twist: 'You break every rack.' },
@@ -56,7 +77,7 @@ export const cartoon: World = {
   },
   themes: [
     { value: 'ivory', name: 'Candy Pop' },
-    { value: 'club', name: 'Neon Night' },
+    { value: 'club', name: 'Starry Night' },
   ],
   chrome: '#4326b8',
   wording: {
@@ -104,4 +125,23 @@ export const cartoon: World = {
     'Tap to start': 'Tap to play!',
     'Play again': 'Again! Again!',
   },
+  // The town dresses up twice a year. Same towns, same progress; a costume, a greeting and a cloth.
+  seasons: [
+    {
+      id: 'halloween', name: 'Spooky Season', from: [10, 10], until: [11, 2], base: 'club',
+      wording: {
+        'Choose your game': 'Pick your game... if you dare!',
+        'Climb five cities, take each champion\'s title and master every trick shot.': 'Toon Town has gone spooky! Creep through five haunted towns and spook every champ.',
+      },
+      cloth: { id: 'Pumpkin Patch', colors: ['#d9701f', '#b05612', '#3a1d5c'] },
+    },
+    {
+      id: 'winter', name: 'Winter Festival', from: [12, 1], until: [1, 6], base: 'ivory',
+      wording: {
+        'Choose your game': 'Pick your game! Brrr!',
+        'Climb five cities, take each champion\'s title and master every trick shot.': 'Snow is falling on Toon Town! Slide through five frosty towns and topple every champ.',
+      },
+      cloth: { id: 'Frosted Mint', colors: ['#3fb59c', '#2b9078', '#cfe6ff'] },
+    },
+  ],
 };

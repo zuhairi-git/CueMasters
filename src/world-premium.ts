@@ -7,7 +7,8 @@ export const premium: World = {
   id: 'premium',
   name: 'The Grand Club',
   tagline: 'Walnut, brass and baize. A members’ club for serious cue sport.',
-  art: 'realistic',
+  paint: { style: 'realistic', stage: '#080f20', grain: true },
+  logo: 'billiard-logo',
   cities,
   finals: {
     helsinki: { title: 'Harbor Cup Final', champion: 'Aino Virtanen', racks: 2, breaks: 'you', twist: 'You break every rack.' },

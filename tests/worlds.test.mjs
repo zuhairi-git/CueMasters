@@ -42,7 +42,8 @@ test('every world is complete: towns, finals, halls, finishes, themes and words'
   const everyTown = new Set();
   for (const [id, entry] of Object.entries(worlds)) {
     assert.equal(entry.id, id);
-    assert.ok(entry.themes.length > 0 && /^#[0-9a-f]{6}$/.test(entry.chrome));
+    assert.ok(entry.themes.length > 0 && /^#[0-9a-f]{6}$/.test(entry.chrome) && /^#[0-9a-f]{6}$/.test(entry.paint.stage));
+    assert.equal(new Set(entry.themes.map(theme => theme.value)).size, entry.themes.length, id + ' themes build on different bases');
     assert.equal(entry.cities.length, 5);
     assert.equal(entry.cities.filter(city => !city.requires).length, 1, id + ' has one opening town');
     entry.cities.forEach((city, index) => {
@@ -64,20 +65,30 @@ test('every world is complete: towns, finals, halls, finishes, themes and words'
   }
 });
 
-test('everything Toon Town says has a Finnish translation', () => {
-  const { cartoon } = worlds;
-  const spoken = [
-    cartoon.name, cartoon.tagline, worlds.premium.name, worlds.premium.tagline,
-    ...Object.values(cartoon.wording),
-    ...cartoon.themes.map(theme => theme.name),
-    ...cartoon.cities.flatMap(city => [city.name, city.country]),
-    ...Object.values(cartoon.finals).flatMap(final => [final.title, final.title.replace(' Final', ''), final.twist]),
-    ...Object.values(cartoon.finishes.cities).map(finish => finish.name),
-  ];
-  assert.deepEqual(spoken.filter(text => !Object.prototype.hasOwnProperty.call(finnish, text)), []);
-  // A world rewords strings the engine already has; it never invents keys the engine does not use.
-  for (const [source, wording] of Object.entries(cartoon.wording)) {
-    assert.deepEqual(wording.match(/\{\w+\}/g) ?? [], source.match(/\{\w+\}/g) ?? [], 'placeholders survive rewording: ' + source);
+test('everything every world says has a Finnish translation', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const entry of Object.values(worlds)) {
+    const seasons = entry.seasons ?? [];
+    const spoken = [
+      entry.name, entry.tagline,
+      ...Object.values(entry.wording),
+      ...entry.themes.map(theme => theme.name),
+      ...entry.cities.flatMap(city => [city.name, city.country]),
+      ...Object.values(entry.finals).flatMap(final => [final.title, final.title.replace(' Final', ''), final.twist]),
+      ...Object.values(entry.finishes.cities).map(finish => finish.name),
+      ...seasons.flatMap(season => [season.name, season.cloth.id, ...Object.values(season.wording)]),
+      // What its door on the gate and its loading screen say.
+      ...[...page.matchAll(new RegExp('data-world="' + entry.id + '" data-cta="([^"]+)"', 'g'))].map(match => match[1]),
+    ];
+    assert.deepEqual(spoken.filter(text => !Object.prototype.hasOwnProperty.call(finnish, text)), [], entry.id);
+    // A world, or a season, rewords strings the engine already has: placeholders must survive.
+    for (const wording of [entry.wording, ...seasons.map(season => season.wording)]) {
+      for (const [source, said] of Object.entries(wording)) {
+        assert.deepEqual(said.match(/\{\w+\}/g) ?? [], source.match(/\{\w+\}/g) ?? [], 'placeholders survive rewording: ' + source);
+      }
+    }
+    assert.ok(page.includes('class="world-door" type="button" data-world="' + entry.id + '"'), entry.id + ' has a door on the gate');
+    assert.ok(page.includes('#cueLoader[data-world="' + entry.id + '"]') || entry.id === 'premium', entry.id + ' has its own loading screen');
   }
 });
 

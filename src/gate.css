@@ -1,14 +1,14 @@
-/* The world gate: the one screen that belongs to neither world. It is a hallway with two doors,
+/* The world gate: the one screen that belongs to no world. It is a plain hallway of doors,
    and each door is dressed entirely in its own world's design language. Nothing else on the
-   screen borrows from either. Text colours are ink tokens checked by tests/contrast.test.mjs:
+   screen borrows from any of them. Text colours are ink tokens checked by tests/contrast.test.mjs:
    keep the @tokens values literal and never write a literal text colour below. */
 
 /* @tokens gate */
 .world-gate {
   --ink: #ffffff;
-  --ink-soft: #e4e0f5;
-  --gate-toon: #3b1fa8;
-  --gate-club: #0b1410;
+  --ink-soft: #cfd3e6;
+  --gate-floor: #12131c;
+  --gate-glow: #1e2030;
 }
 /* @tokens gatecartoon */
 .world-door[data-world="cartoon"] {
@@ -19,6 +19,31 @@
   --pane: #fff8ea;
   --plate: #ffd23f;
   --line: #241663;
+  --chip: rgba(36, 22, 99, .08);
+}
+/* @tokens gateneon */
+.world-door[data-world="neon"] {
+  --ink: #e6eaf4;
+  --ink-soft: #b4bdd3;
+  --ink-gold: #8fdcea;
+  --ink-on-gold: #0c1420;
+  --pane: #171b2e;
+  --plate: #7fd3e3;
+  --line: #3d7f96;
+  --chip: rgba(0, 0, 0, .3);
+  --wash: rgba(127, 211, 227, .06);
+}
+/* @tokens gatearena */
+.world-door[data-world="arena"] {
+  --ink: #f2f5fa;
+  --ink-soft: #c3ccda;
+  --ink-gold: #ffd866;
+  --ink-on-gold: #ffffff;
+  --pane: #16202e;
+  --plate: #c8202f;
+  --line: #5c6b80;
+  --chip: rgba(0, 0, 0, .3);
+  --wash: rgba(255, 255, 255, .05);
 }
 /* @tokens gatepremium */
 .world-door[data-world="premium"] {
@@ -29,6 +54,7 @@
   --pane: #2c1d14;
   --plate: #f2c75c;
   --line: #8a5f1e;
+  --chip: rgba(0, 0, 0, .26);
 }
 
 .world-gate {
@@ -39,14 +65,14 @@
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  background: linear-gradient(180deg, var(--gate-toon) 0 50%, var(--gate-club) 50% 100%);
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, var(--gate-glow), var(--gate-floor) 72%) var(--gate-floor);
   color: var(--ink);
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 .world-gate[hidden] { display: none; }
-.world-gate__inner { display: grid; align-content: center; justify-items: center; gap: clamp(8px, 1.8vh, 16px); width: min(100%, 940px); margin: auto; text-align: center; }
+.world-gate__inner { display: grid; align-content: center; justify-items: center; gap: clamp(8px, 1.8vh, 16px); width: min(100%, 1320px); margin: auto; text-align: center; }
 .world-gate__kicker { margin: 0; color: var(--ink-soft); font: 800 .72rem/1 system-ui, sans-serif; letter-spacing: .34em; text-transform: uppercase; }
 .world-gate h1 { margin: 0; color: var(--ink); font: 800 clamp(1.5rem, 6vw, 2.6rem)/1.05 system-ui, sans-serif; letter-spacing: .01em; text-wrap: balance; }
 .world-gate__lead { max-width: 46ch; margin: 0; color: var(--ink-soft); font: 500 clamp(.84rem, 2.6vw, 1rem)/1.4 system-ui, sans-serif; text-wrap: pretty; }
@@ -69,27 +95,35 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.world-door__scene { display: block; min-height: 100%; }
+.world-door__scene { position: relative; display: block; min-height: 100%; overflow: hidden; }
 .world-door__scene svg { display: block; width: 100%; height: 100%; }
-.world-door__copy { display: grid; align-content: center; gap: 5px; min-width: 0; padding: clamp(10px, 2.4vw, 18px); }
-.world-door__name { color: var(--ink); font-size: clamp(1.25rem, 5.4vw, 2rem); line-height: 1.05; }
-.world-door__text { color: var(--ink-soft); font-size: clamp(.8rem, 2.5vw, .95rem); line-height: 1.35; text-wrap: pretty; }
-.world-door__progress { color: var(--ink-gold); font-size: .74rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+/* The copy is a column: where you stand, the name, the pitch, and a foot that sits on the bottom edge
+   however tall the card is, holding the player's standing and the way in. */
+.world-door__copy { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: clamp(10px, 2.4vw, 20px); }
+.world-door__here { padding: 3px 10px; background-color: var(--plate); color: var(--ink-on-gold); font-size: .66rem; font-weight: 800; letter-spacing: .12em; line-height: 1.5; text-transform: uppercase; }
+.world-door__here[hidden] { display: none; }
+.world-door__name { color: var(--ink); font-size: clamp(1.3rem, 5.6vw, 2.1rem); line-height: 1.05; }
+.world-door__text { display: -webkit-box; overflow: hidden; color: var(--ink-soft); font-size: clamp(.8rem, 2.5vw, .95rem); line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.world-door__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; align-self: stretch; gap: 8px 12px; margin-top: auto; padding-top: 8px; }
+.world-door__progress { padding: 4px 10px; background-color: var(--chip); color: var(--ink-gold); font-size: .72rem; font-weight: 800; letter-spacing: .06em; line-height: 1.4; text-transform: uppercase; }
 .world-door__cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  justify-self: start;
+  gap: .6em;
   min-width: 112px;
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 6px 20px;
+  min-height: 40px;
+  padding: 5px 18px;
   background-color: var(--plate);
   color: var(--ink-on-gold);
   font-size: .98rem;
   letter-spacing: .1em;
   text-transform: uppercase;
 }
+/* The button points the way in. */
+.world-door__cta::after { content: ""; flex: none; width: .46em; height: .46em; border: solid currentColor; border-width: .16em .16em 0 0; transform: rotate(45deg); }
+/* The door of the world you are standing in is ringed in its own colour. */
+.world-door[data-here] { outline: 2px solid var(--plate); outline-offset: 4px; }
 .world-door:focus-visible { outline: 3px solid var(--ink-gold); outline-offset: 4px; }
 
 /* ----- The Toon Town door: sticker paper, fat outlines, hard shadows, everything bounces. ----- */
@@ -104,6 +138,8 @@
 .world-door[data-world="cartoon"] .world-door__name { font-weight: 900; letter-spacing: -.01em; }
 .world-door[data-world="cartoon"] .world-door__text { font-weight: 600; }
 .world-door[data-world="cartoon"] .world-door__cta { border: 3px solid var(--line); border-radius: 999px; box-shadow: 0 4px 0 var(--line); font-weight: 900; }
+.world-door[data-world="cartoon"] .world-door__here { border: 2px solid var(--line); border-radius: 999px; font-weight: 900; transform: rotate(-2deg); }
+.world-door[data-world="cartoon"] .world-door__progress { border-radius: 999px; font-weight: 900; }
 .world-door[data-world="cartoon"]:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--line); }
 
 /* ----- The Grand Club door: a walnut panel with a brass edge and engraved lettering. ----- */
@@ -126,38 +162,89 @@
   font: 800 .92rem "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
   letter-spacing: .18em;
 }
+.world-door[data-world="premium"] :is(.world-door__here, .world-door__progress) { border-radius: 4px; font-family: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; }
+.world-door[data-world="premium"] .world-door__progress { box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); }
 .world-door[data-world="premium"]:active { transform: translateY(2px); }
 
+/* ----- The Neon Arcade door: a charcoal panel drawn in one hairline of dusty cyan, with a faint halo. ----- */
+.world-door[data-world="neon"] {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 0 18px rgba(127, 211, 227, .1), 0 12px 26px rgba(0, 0, 0, .45);
+  font-family: system-ui, sans-serif;
+  transition: transform .14s ease-out, box-shadow .16s ease-out, border-color .16s ease-out;
+}
+.world-door[data-world="neon"] .world-door__scene { border-right: 1px solid var(--line); }
+.world-door[data-world="neon"] .world-door__name { font-family: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+/* One line of light runs along the top edge, from cyan through pink to amber. */
+.world-door[data-world="neon"]::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, #7fd3e3, #e79ac6 55%, #f2c879); }
+.world-door[data-world="neon"] .world-door__copy { background-image: linear-gradient(180deg, var(--wash), transparent 62%); }
+.world-door[data-world="neon"] .world-door__progress { border: 1px solid var(--line); border-radius: 4px; font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, monospace; font-weight: 600; letter-spacing: .02em; }
+.world-door[data-world="neon"] .world-door__here { border-radius: 4px; font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, monospace; font-weight: 700; letter-spacing: .06em; }
+.world-door[data-world="neon"] .world-door__cta { border-radius: 6px; box-shadow: 0 2px 0 rgba(0, 0, 0, .6); font: 700 .9rem "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; letter-spacing: .16em; }
+.world-door[data-world="neon"]:active { transform: translateY(2px); }
+
+/* ----- The Pro Arena door: a slate graphics panel with a red live edge and a leaning caption. ----- */
+.world-door[data-world="arena"] {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: inset 4px 0 0 var(--plate), 0 2px 0 rgba(0, 0, 0, .6), 0 14px 28px rgba(0, 0, 0, .45);
+  font-family: system-ui, sans-serif;
+  transition: transform .14s ease-out, box-shadow .16s ease-out;
+}
+.world-door[data-world="arena"] .world-door__scene { border-right: 1px solid var(--line); }
+.world-door[data-world="arena"] .world-door__name { font-family: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.world-door[data-world="arena"] .world-door__cta { border-radius: 3px; box-shadow: 0 2px 0 rgba(0, 0, 0, .6); font: italic 800 .92rem "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; }
+/* A graphics wedge leans across the caption, and the picture is underlined like a lower third. */
+.world-door[data-world="arena"] .world-door__copy { padding-left: calc(clamp(10px, 2.4vw, 20px) + 6px); background-image: linear-gradient(112deg, var(--wash) 0 40%, transparent 40.3%); }
+.world-door[data-world="arena"] .world-door__scene::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: linear-gradient(90deg, #c8202f 0 30%, #ffd866 30% 36%, transparent 36%); }
+.world-door[data-world="arena"] :is(.world-door__here, .world-door__progress) { border-radius: 2px; font-family: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Segoe UI", system-ui, sans-serif; font-style: italic; letter-spacing: .1em; }
+.world-door[data-world="arena"]:active { transform: translateY(2px); }
+
 @media (hover: hover) {
+  .world-door[data-world="neon"]:hover { transform: translateY(-3px); border-color: var(--plate); box-shadow: 0 0 24px rgba(127, 211, 227, .16), 0 18px 32px rgba(0, 0, 0, .5); }
+  .world-door[data-world="arena"]:hover { transform: translateY(-3px); box-shadow: inset 4px 0 0 var(--plate), 0 5px 0 rgba(0, 0, 0, .6), 0 22px 36px rgba(0, 0, 0, .5); }
   .world-door[data-world="cartoon"]:hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 12px 0 var(--line); }
   .world-door[data-world="cartoon"]:hover:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--line); }
   .world-door[data-world="premium"]:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255, 226, 160, .6), inset 0 0 0 1px rgba(255, 226, 160, .3), 0 5px 0 rgba(0, 0, 0, .58), 0 24px 40px rgba(0, 0, 0, .55); }
 }
 
-/* Side by side once there is room: the hallway splits left and right instead of top and bottom. */
-@media (min-width: 720px), (orientation: landscape) and (min-width: 560px) {
-  .world-gate { background: linear-gradient(90deg, var(--gate-toon) 0 50%, var(--gate-club) 50% 100%); }
+/* Two doors abreast once there is room, and all four in a row on a wide screen. */
+@media (min-width: 620px) {
   .world-gate__doors { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+}
+@media (min-width: 620px) and (min-height: 461px) {
   .world-door { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .world-door__scene { aspect-ratio: 16 / 9; min-height: 0; }
   .world-door[data-world] .world-door__scene { border-right: 0; border-bottom: 1px solid var(--line); }
   .world-door[data-world="cartoon"] .world-door__scene { border-bottom-width: 4px; }
 }
-/* Phones held sideways: keep both doors and the heading inside one short screen. */
-@media (max-height: 460px) {
-  .world-gate__lead { display: none; }
-  .world-door { grid-template-columns: clamp(96px, 18vw, 150px) minmax(0, 1fr); grid-template-rows: none; }
-  .world-door__scene { aspect-ratio: auto; min-height: 100%; }
-  .world-door[data-world] .world-door__scene { border-bottom: 0; }
-  .world-door[data-world="cartoon"] .world-door__scene { border-right: 4px solid var(--line); }
-  .world-door[data-world="premium"] .world-door__scene { border-right: 1px solid var(--line); }
-  .world-door__text { display: none; }
+@media (min-width: 1180px) and (min-height: 461px) {
+  .world-gate__doors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* Tablets and laptops that are wide but not tall: two rows of compact doors, pictures slimmed down. */
+@media (min-width: 620px) and (min-height: 461px) and (max-height: 820px) and (max-width: 1179px) {
+  .world-door__scene { aspect-ratio: 3 / 1; }
+}
+/* Phones held sideways: all four doors and the heading inside one short screen. */
+@media (max-height: 460px) {
+  .world-gate__lead, .world-door__text { display: none; }
+  .world-gate__inner { gap: 6px; }
+  .world-gate__doors { gap: 10px; margin-top: 0; }
+  .world-door { grid-template-columns: clamp(72px, 12vw, 120px) minmax(0, 1fr); }
+  .world-door__copy { gap: 4px; padding-block: 8px; }
+  .world-door__foot { padding-top: 2px; }
+  .world-door__cta { min-height: 32px; }
+}
+@media (max-height: 460px) and (min-width: 900px) { .world-gate__doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Small phones: the lead gives way so four doors fit without scrolling. */
+@media (max-width: 619px) and (max-height: 760px) { .world-gate__lead { display: none; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .world-gate:not([hidden]) .world-gate__inner > :not(.world-gate__doors) { animation: gate-rise .4s ease-out backwards; }
   .world-gate:not([hidden]) .world-door[data-world="cartoon"] { animation: gate-bounce .6s cubic-bezier(.3, 1.5, .5, 1) .08s backwards; }
   .world-gate:not([hidden]) .world-door[data-world="premium"] { animation: gate-rise .55s cubic-bezier(.2, .8, .2, 1) .16s backwards; }
+  .world-gate:not([hidden]) .world-door:is([data-world="neon"], [data-world="arena"]) { animation: gate-rise .5s cubic-bezier(.2, .8, .2, 1) .22s backwards; }
   .world-door[data-world="cartoon"] .toon-bob { animation: gate-bob 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
   .world-door[data-world="premium"] .club-glow { animation: gate-glow 5s ease-in-out infinite; }
 }

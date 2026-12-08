@@ -1,8 +1,9 @@
-// Which world the player is in. Cue Master is one engine wearing two complete games:
-// "premium" (the members' club) and "cartoon" (Toon Town). The world is fixed for the
+// Which world the player is in. Cue Master is one engine wearing several complete games:
+// "premium" (the members' club), "cartoon" (Toon Town), "neon" (Neon Arcade) and "arena"
+// (Pro Arena). The world is fixed for the
 // lifetime of a page: switching saves the choice and reloads, exactly as leaving a match does,
 // so no module ever has to cope with the world changing underneath it.
-export const experiences = ['premium', 'cartoon'] as const;
+export const experiences = ['premium', 'cartoon', 'neon', 'arena'] as const;
 export type Experience = typeof experiences[number];
 export const isExperience = (value: unknown): value is Experience => experiences.includes(value as Experience);
 

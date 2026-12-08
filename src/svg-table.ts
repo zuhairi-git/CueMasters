@@ -1,6 +1,6 @@
 import { cueArtwork } from './svg-cue';
 import { championshipInlays, mix, overheadFelt, railSights, shade, tableFinish } from './table-finishes';
-import { ballArtwork, toonLine } from './svg-ball';
+import { ballArtwork, flat, stroke } from './svg-ball';
 import { world } from './worlds';
 import { ballMarkings } from './ball-markings';
 import { traceShot } from './aim-guide';
@@ -8,9 +8,12 @@ import { cushions, width, length, radius, pockets, pocketMouthRadius, type BallO
 import { calledPocketBorderWidth, calledPocketColor, type TableState } from './tv-table';
 
 const ns = 'http://www.w3.org/2000/svg';
-// Toon Town's table is the same geometry painted in flat colours: two-tone cel shading, one fat outline
-// round every part, and none of the club's lighting, grain or cloth fibres.
-const toon = world.art === 'toon';
+// A flat world's table is the same geometry painted in flat colours: two-tone cel shading, one outline
+// round every part, and none of the realistic table's lighting, grain or cloth fibres.
+const toon = Boolean(flat);
+const toonLine = flat?.line ?? '#000';
+// Lacquered and metal tables are lit like the club's but carry no wood grain.
+const grained = world.paint.style === 'realistic' && world.paint.grain;
 const random = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 // A large, deterministic tile gives the cloth fine fibres without a dot grid.
 function feltFibres() {
@@ -160,7 +163,7 @@ export class SvgTable {
       const d = side
         ? `M${sign * (frameX - mitre)} ${mitre - frameY}A${r} ${r} 0 0 ${nx < 0 ? 0 : 1} ${sign * frameX} ${r - frameY}V${frameY - r}A${r} ${r} 0 0 ${nx < 0 ? 0 : 1} ${sign * (frameX - mitre)} ${frameY - mitre}L${sign * backX} ${backY}V${-backY}Z`
         : `M${mitre - frameX} ${sign * (frameY - mitre)}A${r} ${r} 0 0 ${ny < 0 ? 1 : 0} ${r - frameX} ${sign * frameY}H${frameX - r}A${r} ${r} 0 0 ${ny < 0 ? 1 : 0} ${frameX - mitre} ${sign * (frameY - mitre)}L${backX} ${sign * backY}H${-backX}Z`;
-      rails += `<path d="${d}" fill="url(#sv-rail-${id})"/>` + (toon ? '' : `<path d="${d}" fill="url(#sv-grain-${side ? 'v' : 'h'})"/>`);
+      rails += `<path d="${d}" fill="url(#sv-rail-${id})"/>` + (grained ? `<path d="${d}" fill="url(#sv-grain-${side ? 'v' : 'h'})"/>` : '');
       shadows += side
         ? `<rect x="${nx < 0 ? -noseX : noseX - reach}" y="${-noseY}" width="${reach}" height="${2 * noseY}" fill="url(#sv-shade-${id})"/>`
         : `<rect x="${-noseX}" y="${ny < 0 ? -noseY : noseY - reach}" width="${2 * noseX}" height="${reach}" fill="url(#sv-shade-${id})"/>`;
@@ -171,7 +174,7 @@ export class SvgTable {
     for (const p of pockets) {
       const at = 'cx="' + p.x * 1000 + '" cy="' + -p.z * 1000 + '"', mouth = pocketMouthRadius(p) * 1000;
       if (toon) {
-        castings += `<circle ${at} r="${p.z ? cornerCap : sideCap}" fill="${trim}" stroke="${toonLine}" stroke-width="7"/>`;
+        castings += `<circle ${at} r="${p.z ? cornerCap : sideCap}" fill="${trim}" stroke="${toonLine}" stroke-width="${stroke(7)}"/>`;
         continue;
       }
       castings += `<circle ${at} r="${p.z ? cornerCap : sideCap}" fill="url(#sv-cap)" stroke="${tint(trim, .4)}" stroke-opacity=".55" stroke-width="1.5"/>`;
@@ -184,15 +187,23 @@ export class SvgTable {
       // The cloth darkens as it rolls over the slate into the drop.
       falls += `<circle ${at} r="${mouth + 34}" fill="url(#sv-pocket-fall)"/>`;
     }
-    // Mown stripes run the length of a toon cloth.
+    // A flat cloth is dressed with mown stripes or a faint grid, as the world likes.
     let stripes = '';
-    for (let x = -635; x < 635; x += 254) stripes += `<rect x="${x}" y="-1270" width="127" height="2540" fill="#fff" opacity=".09"/>`;
+    const dress = flat?.cloth;
+    if (dress?.pattern === 'stripes') for (let x = -635; x < 635; x += 254) stripes += `<rect x="${x}" y="-1270" width="127" height="2540" fill="#fff" opacity="${dress.strength}"/>`;
+    if (dress?.pattern === 'grid') {
+      let grid = '';
+      for (let x = -508; x < 635; x += 127) grid += `M${x} -1270V1270`;
+      for (let y = -1143; y < 1270; y += 127) grid += `M-635 ${y}H635`;
+      stripes = `<path d="${grid}" fill="none" stroke="#fff" stroke-opacity="${dress.strength}" stroke-width="2"/>`;
+    }
+    const strip = flat?.inlay === 'strip';
     let s = toon ? `<defs>${defs}</defs>
-      <rect x="${-frameX}" y="${24 - frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="${toonLine}" opacity=".3" transform="translate(14 0)"/>
+      <rect x="${-frameX}" y="${24 - frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="#000" opacity=".28" transform="translate(14 0)"/>
       <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="${wood}"/>
       ${rails}
-      <rect x="${17 - frameX}" y="${17 - frameY}" width="${2 * frameX - 34}" height="${2 * frameY - 34}" rx="${r - 17}" fill="none" stroke="${accent}" stroke-width="${venue?.championship ? 9 : 5}" stroke-dasharray="${venue?.championship ? 'none' : '1 22'}" stroke-linecap="round"/>
-      <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="none" stroke="${toonLine}" stroke-width="9"/>
+      <rect x="${17 - frameX}" y="${17 - frameY}" width="${2 * frameX - 34}" height="${2 * frameY - 34}" rx="${r - 17}" fill="none" stroke="${accent}" stroke-width="${venue?.championship ? 9 : strip ? 4 : 5}" stroke-dasharray="${venue?.championship || strip ? 'none' : '1 22'}" stroke-linecap="round"/>
+      <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="none" stroke="${toonLine}" stroke-width="${stroke(9)}"/>
       <g clip-path="url(#sv-frame)">${castings}</g>
       <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>
       ${stripes}${shadows}` : `<defs>${defs}</defs>
@@ -208,7 +219,7 @@ export class SvgTable {
       <rect x="-635" y="-1270" width="1270" height="2540" fill="url(#sv-fibre)"/>
       ${falls}${shadows}`;
     const cushion = (d: string, id: string) => {
-      s += '<path d="' + d + '" fill="url(#sv-cushion-' + id + ')" ' + (toon ? 'stroke="' + toonLine + '" stroke-width="5" stroke-linejoin="round"/>'
+      s += '<path d="' + d + '" fill="url(#sv-cushion-' + id + ')" ' + (toon ? 'stroke="' + toonLine + '" stroke-width="' + stroke(5) + '" stroke-linejoin="round"/>'
         : 'stroke="' + shade(cloth, .45) + '" stroke-opacity=".55" stroke-width="1"/>');
     };
     // Each jaw follows the collision approach, then curves along the pocket lip.
@@ -250,7 +261,7 @@ export class SvgTable {
     }
     const sight = venue?.accent ?? '#d9c797';
     // A dark hairline seats each sight in the wood.
-    const inlaid = toon ? 'fill="' + sight + '" stroke="' + toonLine + '" stroke-width="3" stroke-linejoin="round"'
+    const inlaid = toon ? 'fill="' + sight + '" stroke="' + toonLine + '" stroke-width="' + stroke(3) + '" stroke-linejoin="round"'
       : 'fill="' + sight + '" stroke="#000" stroke-opacity=".45" stroke-width="1"';
     for (const { x, z, width, depth, diamond, round } of railSights(venue?.motif, .731, 1.362)) {
       const cx = x * 1000, cy = -z * 1000, w = width * 500, h = depth * 500;
@@ -268,7 +279,7 @@ export class SvgTable {
       const r = pocketMouthRadius(p) * 1000;
       const center = `<circle cx="${p.x * 1000}" cy="${-p.z * 1000}"`;
       // Leather liner with its metal rim, then the drop itself.
-      if (toon) s += `${center} r="${r + 9}" fill="${trim}" stroke="${toonLine}" stroke-width="5"/>${center} r="${r - 1}" fill="#120a3a" stroke="${toonLine}" stroke-width="4"/>`;
+      if (flat) s += `${center} r="${r + 9}" fill="${trim}" stroke="${toonLine}" stroke-width="${stroke(5)}"/>${center} r="${r - 1}" fill="${flat.pocket}" stroke="${toonLine}" stroke-width="${stroke(4)}"/>`;
       else s += `${center} r="${r + 7}" fill="#1c1617" stroke="${trim}" stroke-width="${venue?.championship ? 5 : 2}"/>${center} r="${r}" fill="url(#sv-pocket)"/>`;
     }
     this.table.innerHTML = s + '</g>';
@@ -305,12 +316,12 @@ export class SvgTable {
     this.balls.forEach((g, i) => { if (i >= state.balls.length) g.style.display = 'none'; });
     const b = state.balls[0];
     let guides = '';
-    // The club sights down a fine dashed line; Toon Town lays a trail of fat dots.
-    const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string) => '<path d="M'+a.x*1000+' '+(-a.z*1000)+' L'+b.x*1000+' '+(-b.z*1000)+'" stroke="'+color+(toon ? '" stroke-width="7" stroke-dasharray="1 17" stroke-linecap="round" fill="none"/>' : '" stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>');
+    // A realistic table is sighted down a fine dashed line; a flat one lays a trail of dots.
+    const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string) => '<path d="M'+a.x*1000+' '+(-a.z*1000)+' L'+b.x*1000+' '+(-b.z*1000)+'" stroke="'+color+(toon ? '" stroke-width="' + stroke(7) + '" stroke-dasharray="1 ' + (10 + stroke(7)) + '" stroke-linecap="round" fill="none"/>' : '" stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>');
     if (!state.rolling && !state.finished && state.guides) {
       const g = traceShot(state.balls,state.aim.x,state.aim.z);
-      guides += line(b,g.impact,toon ? '#ffffff' : '#fff4df');
-      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,toon ? '#ffd23f' : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="35" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="4" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
+      guides += line(b,g.impact,flat ? flat.guides[0] : '#fff4df');
+      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,flat ? flat.guides[1] : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="35" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="' + stroke(4) + '" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
     }
     if (state.callEligible) pockets.forEach((p, i) => {
       const called = state.calledPocket === i;

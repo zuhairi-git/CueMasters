@@ -6,8 +6,8 @@ import { cushions, length, pocketMouthRadius, pockets, radius, width, type Ball 
 import type { PocketDropPose } from './pocket-drop';
 import { world } from './worlds';
 
-// The room behind the table: the club's night-blue floor, or Toon Town's grape sky.
-const floor = world.art === 'toon' ? '#4326b8' : '#080f20';
+// The room behind the table, as the world being played paints it.
+const floor = world.paint.stage;
 
 export const calledPocketColor = '#ffdc38';
 export const calledPocketBorderWidth = 0.018;

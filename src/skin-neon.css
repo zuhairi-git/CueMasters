@@ -1,0 +1,267 @@
+/* Neon Arcade skin. Laid over the club skin (skin.css) only while the neon world is being played;
+   bootstrap.ts downloads it on entering that world.
+   The brief is "an arcade at midnight that is kind to tired eyes":
+   - the dark is charcoal-navy, never black, and the lettering is off-white, never pure white;
+   - colour comes from dusty pastels of cyan, pink and amber, and only on lines, numerals and the one
+     button a screen wants pressed, never as large glowing fills;
+   - a "glow" is a single faint halo (the --halo token), not a blur stack, and nothing flashes,
+     flickers or pulses: this world adds no animation of its own and drops the lobby's drifting dust.
+   Text colours are the same "ink" tokens the club skin uses and the surfaces are the same "pane"
+   tokens, so every pairing is checked by tests/contrast.test.mjs. Keep the @tokens values literal,
+   never write a literal text colour, and state every token in each theme. */
+
+/* Soft Glow, the default. */
+/* @tokens grid */
+:root[data-experience=neon], :root[data-experience=neon][data-theme=club] {
+  --ink: #e6eaf4;
+  --ink-soft: #b4bdd3;
+  --ink-gold: #8fdcea;
+  --ink-on-gold: #0c1420;
+  --ink-link: #c3b6ff;
+  --ink-good: #9be3b4;
+  --ink-danger: #ffb0b8;
+  --ink-photo: #e6eaf4;
+  --ink-badge: #e6eaf4;
+  --ink-badge-good: #9be3b4;
+  --ink-badge-gold: #8fdcea;
+  --pane-badge: rgba(8, 9, 18, .92);
+  --plate-fill: #7fd3e3;
+  --pane: #171b2e;
+  --pane-strong: #111425;
+  --pane-inset: rgba(0, 0, 0, .25);
+  --pane-control: rgba(160, 190, 255, .09);
+  --pane-gold: rgba(127, 211, 227, .1);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --grain-light: rgba(255, 255, 255, 0);
+  --grain-dark: rgba(0, 0, 0, 0);
+  --metal-light: rgba(255, 255, 255, 0);
+  --metal-dark: rgba(0, 0, 0, 0);
+  --nap-light: rgba(255, 255, 255, 0);
+  --nap-dark: rgba(0, 0, 0, 0);
+  --veil: rgba(8, 9, 18, .7);
+  --page: #0d0f1c;
+  --page-glow: #1a1e3a;
+  --panel: #171b2e;
+  --control: #20263f;
+  --hover: #2a3254;
+  --edge: rgba(143, 220, 234, .5);
+  --edge-soft: rgba(143, 220, 234, .22);
+  --brass-hi: #d6f4fa;
+  --brass: #8fdcea;
+  --brass-lo: #3d7f96;
+  --baize: #1e4d57;
+  --baize-deep: #12313a;
+  --drop: rgba(0, 0, 0, .6);
+  --bubble: rgba(127, 211, 227, .06);
+  --halo: rgba(127, 211, 227, .1);
+  --ring-2: #e79ac6;
+  --ring-3: #f2c879;
+  --ring-4: #9be3b4;
+}
+/* Amber Dusk: the same arcade with the blue taken out, for late nights. */
+/* @tokens amber */
+:root[data-experience=neon][data-theme=midnight] {
+  --ink: #f1e9da;
+  --ink-soft: #cfc2a8;
+  --ink-gold: #f0c27a;
+  --ink-on-gold: #1a1206;
+  --ink-link: #f3d6a4;
+  --ink-good: #b9e0a5;
+  --ink-danger: #ffb4a2;
+  --ink-photo: #f1e9da;
+  --ink-badge: #f1e9da;
+  --ink-badge-good: #b9e0a5;
+  --ink-badge-gold: #f0c27a;
+  --pane-badge: rgba(14, 11, 8, .92);
+  --plate-fill: #e8b767;
+  --pane: #1f1b16;
+  --pane-strong: #17140f;
+  --pane-inset: rgba(0, 0, 0, .25);
+  --pane-control: rgba(255, 220, 170, .08);
+  --pane-gold: rgba(232, 183, 103, .1);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --grain-light: rgba(255, 255, 255, 0);
+  --grain-dark: rgba(0, 0, 0, 0);
+  --metal-light: rgba(255, 255, 255, 0);
+  --metal-dark: rgba(0, 0, 0, 0);
+  --nap-light: rgba(255, 255, 255, 0);
+  --nap-dark: rgba(0, 0, 0, 0);
+  --veil: rgba(14, 11, 8, .7);
+  --page: #12100d;
+  --page-glow: #241d14;
+  --panel: #1f1b16;
+  --control: #2a241c;
+  --hover: #382f24;
+  --edge: rgba(240, 194, 122, .5);
+  --edge-soft: rgba(240, 194, 122, .22);
+  --brass-hi: #fbe7c4;
+  --brass: #f0c27a;
+  --brass-lo: #8a6a36;
+  --baize: #3d4a2c;
+  --baize-deep: #262f1a;
+  --drop: rgba(0, 0, 0, .6);
+  --bubble: rgba(240, 194, 122, .05);
+  --halo: rgba(240, 194, 122, .09);
+  --ring-2: #e0a48a;
+  --ring-3: #d9c08a;
+  --ring-4: #b9c79a;
+}
+/* Everything drawn over the table uses the Soft Glow set in both themes. */
+/* @tokens gridtable */
+:root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+  --ink: #e6eaf4;
+  --ink-soft: #b4bdd3;
+  --ink-gold: #8fdcea;
+  --ink-on-gold: #0c1420;
+  --ink-link: #c3b6ff;
+  --ink-good: #9be3b4;
+  --ink-danger: #ffb0b8;
+  --plate-fill: #7fd3e3;
+  --pane: #171b2e;
+  --pane-strong: #111425;
+  --pane-inset: rgba(0, 0, 0, .25);
+  --pane-control: rgba(160, 190, 255, .09);
+  --pane-gold: rgba(127, 211, 227, .1);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --page: #0d0f1c;
+  --page-glow: #1a1e3a;
+  --panel: #171b2e;
+  --surface: #0d0f1c;
+  --control: #20263f;
+  --hover: #2a3254;
+  --edge: rgba(143, 220, 234, .5);
+  --edge-soft: rgba(143, 220, 234, .22);
+  --brass-hi: #d6f4fa;
+  --brass: #8fdcea;
+  --brass-lo: #3d7f96;
+  --baize: #1e4d57;
+  --baize-deep: #12313a;
+  --drop: rgba(0, 0, 0, .6);
+  --halo: rgba(127, 211, 227, .1);
+  --intro-wash: rgba(26, 30, 58, .95);
+  --intro-edge: rgba(8, 9, 18, .97);
+  --intro-final: rgba(58, 30, 66, .95);
+}
+
+/* The materials: flat panels drawn in a hairline of light, with one faint halo instead of a shadow stack. */
+:root[data-experience=neon], :root[data-experience=neon][data-theme], :root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, "Liberation Mono", monospace;
+  --radius: 6px;
+  --panel-radius: 8px;
+  --wood: none;
+  --nap: none;
+  --metal: none;
+  --sheen: none;
+  --plate: none;
+  --rim: 0 0 0 0 transparent;
+  --lift: 0 0 18px var(--halo), 0 10px 24px rgba(0, 0, 0, .4);
+  --key: 0 2px 0 var(--drop);
+  --key-down: 0 0 0 var(--drop);
+  --well: inset 0 1px 3px rgba(0, 0, 0, .5);
+  --engrave: none;
+  --press: cubic-bezier(.2, .8, .2, 1);
+}
+[data-experience=neon] :focus-visible { outline: 2px solid var(--ink-gold); outline-offset: 3px; }
+
+/* ---------- The arcade floor ---------- */
+/* A faint grid under a soft pool of light. The club's photographs, lamp and drifting dust stay at home. */
+[data-experience=neon] .home-backdrop, [data-experience=neon] .home-lamp { display: none; }
+[data-experience=neon] .city-picker {
+  background-color: var(--page);
+  background-image: linear-gradient(var(--bubble) 1px, transparent 1px), linear-gradient(90deg, var(--bubble) 1px, transparent 1px), radial-gradient(ellipse at 50% 0%, var(--page-glow), var(--page) 70%);
+  background-size: 44px 44px, 44px 44px, auto;
+  color: var(--ink);
+}
+[data-experience=neon] .city-picker h1, [data-experience=neon] #setupTitle,
+[data-experience=neon] .city-picker .home-backdrop ~ .city-picker-content :is(h1, .home-tagline, #setupTitle, .tier-heading h3, .tier-heading span) { color: var(--ink); text-shadow: none; }
+[data-experience=neon] .city-picker h1, [data-experience=neon] #setupTitle { font-weight: 600; letter-spacing: .08em; }
+[data-experience=neon] .home-tagline { color: var(--ink-soft); }
+[data-experience=neon] .tier-heading span { color: var(--ink-soft); }
+
+/* ---------- Panels ---------- */
+[data-experience=neon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
+.ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
+.game-status-toast:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+  border: 1px solid var(--brass-lo);
+  border-radius: var(--panel-radius);
+  background-image: none;
+  box-shadow: var(--lift);
+}
+[data-experience=neon] .brand-logo { border-color: var(--brass-lo); background-color: var(--pane-strong); }
+[data-experience=neon] .city-picker-brand { border-color: var(--pane-strong); border-radius: 8px; box-shadow: 0 0 0 1px var(--brass-lo), 0 0 18px var(--halo); }
+[data-experience=neon] .home-avatar.avatar-choice { background: var(--brass-lo); box-shadow: 0 0 0 1px var(--brass-lo), 0 0 14px var(--halo); }
+[data-experience=neon] .wallet-chip .art, [data-experience=neon] .mode-art .art, [data-experience=neon] .game-ball { filter: none; }
+[data-experience=neon] :is(.wallet-chip strong, footer.game-hud #powerValue, #shotClock, .zoom-value, .result-reward, .selection-number) { font-family: var(--mono); letter-spacing: 0; }
+[data-experience=neon] .home-kicker, [data-experience=neon][data-theme] .home-backdrop[data-background] ~ .city-picker-content .home-kicker { border-color: var(--brass-lo); border-radius: 4px; color: var(--ink-gold); }
+[data-experience=neon] .home-games { border-radius: 8px; }
+[data-experience=neon] .home-games .home-back, [data-experience=neon] .home-games .home-back:not([aria-pressed="true"]) { border-radius: 6px; }
+[data-experience=neon] .home-games .home-back[aria-pressed="true"] { border-color: var(--plate-fill); background-image: none; box-shadow: 0 0 14px var(--halo); }
+
+/* ---------- Mode cards: each sign has its own colour of tube ---------- */
+[data-experience=neon] .mode-card { --ring: var(--ring-3); border-radius: var(--panel-radius); }
+[data-experience=neon] .mode-online { --ring: var(--brass); }
+[data-experience=neon] .mode-challenges { --ring: var(--ring-2); }
+[data-experience=neon] .mode-training { --ring: var(--ring-4); }
+[data-experience=neon] .mode-card::before { border-radius: 5px; }
+[data-experience=neon] .mode-art { background-color: var(--pane-strong); background-image: none; box-shadow: 0 0 0 1.5px var(--ring), 0 0 16px var(--halo); }
+[data-experience=neon] .mode-card.mode-computer { border-color: var(--brass-lo); }
+[data-experience=neon] .mode-card.mode-computer .mode-title { color: var(--ink); }
+[data-experience=neon] .mode-cta { border-color: var(--plate-fill); border-radius: 6px; background-image: none; box-shadow: 0 2px 0 var(--drop); }
+@media (hover: hover) { [data-experience=neon] .mode-card:hover { border-color: var(--ring); box-shadow: 0 0 22px var(--halo), 0 14px 28px rgba(0, 0, 0, .45); } }
+
+/* ---------- Keys ---------- */
+[data-experience=neon] :is(.ui-button, .ui-select, .home-back, .home-action) { border-radius: var(--radius); }
+[data-experience=neon] .ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button, .hud-action, .ui-button--primary, [aria-pressed="true"])), [data-experience=neon] .home-back { background-image: none; text-shadow: none; }
+[data-experience=neon] .ui-button--primary:where(:not(.hud-action)), [data-experience=neon] .ui-button[aria-pressed="true"]:where(:not(.hud-action)), [data-experience=neon] .home-action { border-color: var(--plate-fill); background-image: none; box-shadow: 0 2px 0 var(--drop); }
+[data-experience=neon] .ui-select { background-image: none; }
+[data-experience=neon] #resumeMatch { border-color: var(--ink-gold); }
+
+/* ---------- Selection screens ---------- */
+[data-experience=neon] .selection-card { --card-accent: var(--brass-lo); border-radius: var(--panel-radius); }
+[data-experience=neon] .selection-card:is(:hover, :focus-visible) { background-color: var(--pane); background-image: none; border-color: var(--ink-gold); }
+[data-experience=neon] .selection-scene { border-radius: 5px; }
+[data-experience=neon] .selection-scene::after { background: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5); }
+[data-experience=neon] .selection-card[data-final], [data-experience=neon] .selection-card[data-final]:is(:hover, :focus-visible) { border-color: var(--ring-3); background-color: var(--pane); background-image: linear-gradient(135deg, var(--pane-gold), transparent 62%); background-size: auto; box-shadow: var(--lift); }
+[data-experience=neon] .selection-ribbon { background-image: none; }
+[data-experience=neon] .selection-card[data-status] .selection-scene > svg.lock-art { filter: none; }
+
+/* ---------- Dialogs ---------- */
+[data-experience=neon] .ui-dialog { border-color: var(--brass-lo); border-radius: 10px; background-color: var(--pane-strong); box-shadow: 0 0 26px var(--halo), 0 30px 70px rgba(0, 0, 0, .6); }
+[data-experience=neon] .ui-dialog::backdrop { background: rgba(8, 9, 18, .82); }
+[data-experience=neon] .ui-dialog h2, [data-experience=neon] .settings-heading h2 { font-weight: 600; letter-spacing: .06em; text-shadow: none; }
+[data-experience=neon] .display-settings .ui-field:has(#openHomeBackground) { display: none; }
+[data-experience=neon] #mobileGameMenu .hud-action { border-radius: var(--radius); background-image: none; text-shadow: none; }
+
+/* ---------- Match HUD ---------- */
+@media (min-width: 601px) {
+  [data-experience=neon] header.game-hud > :is(.game-heading, #score, nav) { border-radius: 8px; background-image: none; box-shadow: 0 0 16px var(--halo), 0 8px 20px rgba(0, 0, 0, .4); }
+}
+[data-experience=neon] footer.game-hud, [data-experience=neon] .camera-zoom.game-hud { border-radius: 8px; }
+[data-experience=neon] .game-hud .hud-action, [data-experience=neon] header.game-hud #openSettings { border-radius: var(--radius); background-image: none; }
+@media (hover: hover) { [data-experience=neon] .game-hud .hud-action:hover:enabled { background-image: none; } }
+@media (hover: none) { [data-experience=neon] .game-hud .hud-action:hover:enabled { background-image: none; } }
+[data-experience=neon] .game-hud .hud-action[aria-pressed="true"], [data-experience=neon] .game-hud .hud-action[aria-pressed="true"]:hover:enabled { border-color: var(--plate-fill); background-image: none; }
+[data-experience=neon] header.game-hud #score .player-score.active, [data-experience=neon] .compact-hud header.game-hud #score .player-score.active { box-shadow: inset 0 -2px 0 var(--ink-gold), 0 0 14px var(--halo); }
+[data-experience=neon] footer.game-hud #stroke { background-image: none; }
+@media (max-width: 600px) { [data-experience=neon] header.game-hud > #score { background-image: none; } }
+
+/* ---------- Over the table ---------- */
+[data-experience=neon] #svgTable { background: radial-gradient(ellipse at 50% 45%, var(--page-glow), var(--page) 76%); }
+[data-experience=neon] .shot-callout:not([hidden]), [data-experience=neon] .shot-callout:not([data-tone="great"]) { border-color: var(--brass-lo); border-radius: var(--radius); background-image: none; box-shadow: 0 0 18px var(--halo), 0 10px 22px rgba(0, 0, 0, .45); text-shadow: none; }
+[data-experience=neon] .shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--plate-fill); background-image: none; }
+[data-experience=neon] .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, var(--intro-wash), var(--intro-edge) 76%); color: var(--ink); }
+[data-experience=neon] .match-intro[data-kind="final"]:not([hidden]) { background: radial-gradient(ellipse at center, var(--intro-final), var(--intro-edge) 74%); }
+[data-experience=neon] .intro-title, [data-experience=neon] .match-intro[data-kind="final"] .intro-title { font-weight: 600; letter-spacing: .06em; text-shadow: none; }
+[data-experience=neon] .intro-seat { box-shadow: 0 0 0 2px var(--brass), 0 0 20px var(--halo); }
+[data-experience=neon] .intro-vs { background-image: none; }
+[data-experience=neon] .result-backdrop:not([hidden]) { background: rgba(8, 9, 18, .84); }
+[data-experience=neon] .game-notice:not([hidden]) { border-radius: 10px; background-color: var(--pane-strong); box-shadow: 0 0 26px var(--halo), 0 30px 70px rgba(0, 0, 0, .6); }
+[data-experience=neon] .game-notice strong { text-shadow: none; }
+[data-experience=neon] .result-trophy svg, [data-experience=neon] .result-stars .star, [data-experience=neon] .result-crown, [data-experience=neon] .shot-highlight-art { filter: none; }
+/* The winner's rays turn slowly and stay faint. */
+[data-experience=neon] .is-winner .result-rays { opacity: .35; }
+[data-experience=neon] .victory-flash { display: none; }
+[data-experience=neon] .avatar-illustration { background: var(--control); }

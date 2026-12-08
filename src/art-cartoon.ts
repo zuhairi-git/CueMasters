@@ -1,6 +1,8 @@
 // Toon Town's illustrations: a postcard for each town, and its own set of emblems.
 // Everything is flat paint inside one fat outline, never a gradient, so nothing needs an id.
 // Loaded by home.ts only while Toon Town is the world being played.
+import { emblems } from './art-emblems';
+
 const line = '#241663';
 const scene = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice" stroke="${line}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
@@ -82,25 +84,7 @@ const rocket = scene(`
 
 export const cityArt: Record<string, string> = { sunnybay, jungle, canyon, summit, rocket };
 
-// Emblems. Each replaces the club's symbol of the same id, so every screen that draws a star,
-// a coin or a trophy draws Toon Town's without knowing which world it is in.
-const o = `stroke="${line}" stroke-linejoin="round" stroke-linecap="round"`;
-const gold = '#ffd23f';
-const trophy = `<path d="M26 22H12v8a16 16 0 0 0 16 16M70 22h14v8a16 16 0 0 1-16 16" fill="none" ${o} stroke-width="7"/>
-  <path d="M42 56h12v14l8 8H34l8-8z" fill="#ff9233" ${o} stroke-width="5"/>
-  <path d="M24 10h48v24a24 24 0 0 1-48 0z" fill="${gold}" ${o} stroke-width="5"/>
-  <path d="M33 18v14a15 15 0 0 0 5 11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-  <use href="#p-star" fill="#fff" ${o} stroke-width="2" transform="translate(50 32) scale(.9) translate(-12 -12.3)"/>
-  <rect x="24" y="78" width="48" height="12" rx="5" fill="#ff5a8a" ${o} stroke-width="5"/>`;
-export const sprite = `
-  <symbol id="a-star" viewBox="0 0 24 24"><use href="#p-star" fill="${gold}" ${o} stroke-width="1.9"/><path d="M8.2 10.6l1.6-3.2" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></symbol>
-  <symbol id="a-star-off" viewBox="0 0 24 24"><use href="#p-star" fill="${line}" fill-opacity=".14" stroke="${line}" stroke-opacity=".5" stroke-width="1.9" stroke-linejoin="round" stroke-dasharray="2.4 2.2"/></symbol>
-  <symbol id="a-coin" viewBox="0 0 24 24"><circle cx="12" cy="13.2" r="9.4" fill="${line}"/><circle cx="12" cy="11.4" r="9.4" fill="${gold}" ${o} stroke-width="1.9"/><use href="#p-star" fill="#ff9233" ${o} stroke-width="1.6" transform="translate(12 11.6) scale(.42) translate(-12 -12.3)"/><path d="M6.2 8.2a7 7 0 0 1 4-3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></symbol>
-  <symbol id="a-crown" viewBox="0 0 48 34"><path d="M6 29 3 9l12 9L24 3l9 15 12-9-3 20z" fill="${gold}" ${o} stroke-width="3"/><circle cx="24" cy="23" r="3" fill="#ff4d5e" ${o} stroke-width="2"/><circle cx="13.5" cy="24" r="2.2" fill="#3693e8" ${o} stroke-width="1.8"/><circle cx="34.5" cy="24" r="2.2" fill="#3693e8" ${o} stroke-width="1.8"/></symbol>
-  <symbol id="a-trophy" viewBox="0 0 96 96">${trophy}</symbol>
-  <symbol id="a-medal" viewBox="0 0 48 64"><path d="M10 3h12l6 22H16z" fill="#ff4d5e" ${o} stroke-width="3"/><path d="M38 3H26l-6 22h12z" fill="#3693e8" ${o} stroke-width="3"/><circle cx="24" cy="42" r="17" fill="${gold}" ${o} stroke-width="3.5"/><use href="#p-star" fill="#fff" ${o} stroke-width="1.8" transform="translate(24 42.2) scale(.8) translate(-12 -12.3)"/></symbol>
-  <symbol id="a-lock" viewBox="0 0 24 24"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="${line}" stroke-width="4.4" stroke-linecap="round"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#d9d2ff" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="11" rx="3.4" fill="${gold}" ${o} stroke-width="1.9"/><circle cx="12" cy="15.4" r="1.7" fill="${line}"/><path d="M12 15.6v3" stroke="${line}" stroke-width="1.6" stroke-linecap="round"/></symbol>
-  <symbol id="a-mode-career" viewBox="0 0 120 120"><g transform="translate(12 14)">${trophy}</g><use href="#a-star" x="4" y="10" width="26" height="26"/><use href="#a-star" x="92" y="14" width="22" height="22"/><circle cx="50" cy="52" r="2.6" fill="${line}"/><circle cx="70" cy="52" r="2.6" fill="${line}"/><path d="M52 60q8 7 16 0" fill="none" ${o} stroke-width="3"/></symbol>
-  <symbol id="a-mode-online" viewBox="0 0 120 120"><circle cx="38" cy="70" r="28" fill="#ff4d5e" ${o} stroke-width="5"/><circle cx="84" cy="70" r="28" fill="#3693e8" ${o} stroke-width="5"/><g fill="#fff"><ellipse cx="32" cy="66" rx="4.4" ry="6"/><ellipse cx="46" cy="66" rx="4.4" ry="6"/><ellipse cx="76" cy="66" rx="4.4" ry="6"/><ellipse cx="90" cy="66" rx="4.4" ry="6"/></g><g fill="${line}"><circle cx="34" cy="67" r="2.3"/><circle cx="48" cy="67" r="2.3"/><circle cx="74" cy="67" r="2.3"/><circle cx="88" cy="67" r="2.3"/></g><path d="M32 80q7 6 14 0M76 80q7 6 14 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M66 8 50 36h12l-6 22 20-30H63z" fill="${gold}" ${o} stroke-width="4"/></symbol>
-  <symbol id="a-mode-training" viewBox="0 0 120 120"><path d="M10 112 50 72" fill="none" ${o} stroke-width="13"/><path d="M10 112 44 78" fill="none" stroke="#ff9233" stroke-width="6" stroke-linecap="round"/><path d="M74 48 100 22" fill="none" stroke="${line}" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="60" cy="62" r="24" fill="#fffdf5" ${o} stroke-width="5"/><ellipse cx="53" cy="58" rx="3.6" ry="5" fill="${line}"/><ellipse cx="67" cy="58" rx="3.6" ry="5" fill="${line}"/><path d="M53 70q7 6 14 0" fill="none" ${o} stroke-width="3.5"/><circle cx="102" cy="18" r="11" fill="#33255c" ${o} stroke-width="4"/><use href="#a-star" x="82" y="82" width="30" height="30"/></symbol>
-  <symbol id="a-mode-challenges" viewBox="0 0 120 120"><circle cx="60" cy="66" r="46" fill="#fff" ${o} stroke-width="5"/><circle cx="60" cy="66" r="32" fill="#ff4d5e" ${o} stroke-width="4"/><circle cx="60" cy="66" r="18" fill="#fff" ${o} stroke-width="4"/><circle cx="60" cy="66" r="7" fill="${gold}" ${o} stroke-width="3"/><path d="M60 66 104 22" fill="none" ${o} stroke-width="8"/><path d="M60 66 100 26" fill="none" stroke="#3693e8" stroke-width="3.5" stroke-linecap="round"/><path d="M96 14l12 2-2 12z" fill="${gold}" ${o} stroke-width="3"/><use href="#a-star" x="4" y="6" width="28" height="28"/></symbol>`;
+// Toon Town's emblems: sunshine gold inside the fat outline, and every one of them has a face.
+export const sprite = emblems({
+  line, weight: 1, gold: '#ffd23f', warm: '#ff9233', hot: '#ff4d5e', pink: '#ff5a8a', cool: '#3693e8', paper: '#fffdf5', dark: '#33255c', faces: true,
+});

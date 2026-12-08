@@ -17,6 +17,8 @@ import { pageInHistory } from './page-state';
 // and only the players who enter that world download it.
 const skins: Partial<Record<Experience, () => Promise<unknown>>> = {
   cartoon: () => import('./skin-cartoon.css'),
+  neon: () => import('./skin-neon.css'),
+  arena: () => import('./skin-arena.css'),
 };
 
 // Reusable for future async screens: showCueLoader('Loading match…'); hideCueLoader().

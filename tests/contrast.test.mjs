@@ -1,5 +1,6 @@
-// Text contrast for every world's skin, checked without a browser: the club (src/skin.css),
-// Toon Town (src/skin-cartoon.css) and the world gate between them (src/gate.css).
+// Text contrast for every world's skin, checked without a browser: the club (src/skin.css), the
+// worlds laid over it (src/skin-cartoon.css, skin-neon.css, skin-arena.css) and the world gate
+// between them (src/gate.css).
 // Each pairing below is one place text is drawn: an ink token, the surface and
 // any washes under it, the lightest and darkest the surface's texture can make
 // it, and the brightest and darkest things that can sit behind it.
@@ -11,9 +12,19 @@ import { loadSource } from './load-source.mjs';
 
 const sheet = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8');
 const css = await sheet('skin.css');
-const toonCss = await sheet('skin-cartoon.css');
 const gateCss = await sheet('gate.css');
-const { cartoon } = await loadSource('world-cartoon');
+// Every world laid over the club: its stylesheet, its lobby themes (default first, then any seasons),
+// the set it draws over the table, and the colours behind the label on its start-up screen (the inline
+// styles at the top of index.html).
+const overlays = [
+  { title: 'Toon Town', file: 'skin-cartoon.css', id: 'cartoon', lobby: ['pop', 'night', 'winter', 'halloween'], table: 'toontable', loaderInk: '#ffffff', loader: ['#4b2ec6', '#4326b8', '#33197e'] },
+  { title: 'Neon Arcade', file: 'skin-neon.css', id: 'neon', lobby: ['grid', 'amber'], table: 'gridtable', loaderInk: '#e6eaf4', loader: ['#1a1e3a', '#0d0f1c', '#20263f'] },
+  { title: 'Pro Arena', file: 'skin-arena.css', id: 'arena', lobby: ['primetime', 'matchday'], table: 'arenatable', loaderInk: '#f2f5fa', loader: ['#16263d', '#0a0f18', '#1d2d45'] },
+];
+for (const overlay of overlays) {
+  overlay.css = await sheet(overlay.file);
+  overlay.world = (await loadSource('world-' + overlay.id))[overlay.id];
+}
 
 function parse(color) {
   const value = color.trim();
@@ -55,7 +66,7 @@ function tokenBlocks(source) {
   return found;
 }
 const blocks = tokenBlocks(css);
-const toonBlocks = tokenBlocks(toonCss);
+for (const overlay of overlays) overlay.blocks = tokenBlocks(overlay.css);
 const gateBlocks = tokenBlocks(gateCss);
 // Midnight, ivory and the table overlays only restate what differs from the default theme.
 const themes = {
@@ -63,13 +74,12 @@ const themes = {
   midnight: { ...blocks.club, ...blocks.midnight },
   ivory: { ...blocks.club, ...blocks.ivory },
   table: { ...blocks.club, ...blocks.table },
-  // Toon Town states every token in each of its themes; its table overlays restate what differs from Candy Pop.
-  pop: toonBlocks.pop,
-  neon: toonBlocks.neon,
-  toontable: { ...toonBlocks.pop, ...toonBlocks.toontable },
-  gate: gateBlocks.gate,
-  gatecartoon: gateBlocks.gatecartoon,
-  gatepremium: gateBlocks.gatepremium,
+  // A world laid over the club states every token in each lobby theme; its table set restates what differs from its default.
+  ...Object.fromEntries(overlays.flatMap(({ blocks: own, lobby, table }) => [
+    ...lobby.map(name => [name, own[name]]),
+    [table, { ...own[lobby[0]], ...own[table] }],
+  ])),
+  ...gateBlocks,
 };
 
 // What can end up behind a surface.
@@ -78,7 +88,8 @@ const felt = ['#58b4e8', '#258bd0', '#199d85', '#b44876', '#851e39', '#a86d36', 
 const artwork = ['#ffffff', '#000000'];
 const coloursIn = value => typeof value === 'string' ? (/^#[0-9a-f]{6}$/i.test(value) ? [value] : [])
   : value && typeof value === 'object' ? Object.values(value).flatMap(coloursIn) : [];
-const toonFelt = [...new Set([...coloursIn(cartoon.finishes), ...artwork])];
+// Every cloth, rail and fitting a world can put on a table (its seasons' cloths included), plus pure white and black.
+for (const overlay of overlays) overlay.felt = [...new Set([...coloursIn(overlay.world.finishes), ...coloursIn(overlay.world.seasons), ...artwork])];
 const backdrops = {
   // Veiled photographs, plus the brightest point of the Emerald and Twilight glow backgrounds.
   photo: tokens => [over(tokens['--veil'], brightestPhoto), over(tokens['--veil'], '#000000'), '#2d6b54', '#46457a', '#071513', '#0e1024'],
@@ -86,12 +97,11 @@ const backdrops = {
   loader: () => ['#1a5a44', '#0f3d2e', '#071a14'],
   page: tokens => [tokens['--page'], tokens['--page-glow']],
   felt: () => felt,
-  // Toon Town's sky: both tones of the sunburst, with and without a bubble drifting across them.
-  toonpage: tokens => [tokens['--page'], tokens['--page-glow'], over(tokens['--bubble'], tokens['--page']), over(tokens['--bubble'], tokens['--page-glow'])],
-  // Every cloth, rail and fitting Toon Town can put on a table, plus pure white and black for good measure.
-  toonfelt: () => toonFelt,
-  toonloader: () => ['#4b2ec6', '#4326b8', over('#1d0f6b99', '#4326b8')],
-  gate: tokens => [tokens['--gate-toon'], tokens['--gate-club']],
+  // An overlay world's lobby floor: both tones of its backdrop, with and without what it draws across them
+  // (--bubble: Toon Town's bubbles and snow, Neon Arcade's grid lines, Pro Arena's floor stripes).
+  floor: tokens => [tokens['--page'], tokens['--page-glow'], over(tokens['--bubble'], tokens['--page']), over(tokens['--bubble'], tokens['--page-glow'])],
+  ...Object.fromEntries(overlays.flatMap(overlay => [[overlay.id + 'felt', () => overlay.felt], [overlay.id + 'loader', () => overlay.loader]])),
+  gate: tokens => [tokens['--gate-floor'], tokens['--gate-glow']],
   artwork: () => artwork,
   none: () => ['#000000'],
 };
@@ -160,36 +170,53 @@ const pairs = [
   { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
-// Toon Town wears the same components, so it is held to the same pairings: its two themes for the lobby,
-// its table set over the cloth. Its plates are poured from --plate-fill, and it has no textures to survive.
-const toonIntroWashes = ['rgba(67, 38, 184, .95)', 'rgba(27, 15, 82, .97)', 'rgba(120, 16, 80, .96)'];
-const toonBackdrop = { photo: 'toonpage', page: 'toonpage', felt: 'toonfelt' };
-const toonPairs = [
-  ...pairs.filter(pair => !/^(match intro|start-up)/.test(pair.where)).map(pair => ({
-    ...pair,
-    where: 'Toon Town: ' + pair.where,
-    themes: [...(pair.themes.includes('club') ? ['pop', 'neon'] : []), ...(pair.themes.includes('table') ? ['toontable'] : [])],
-    on: pair.on.map(surface => surface === '--ink-gold' && pair.ink === '--ink-on-gold' ? '--plate-fill' : surface),
-    over: [...new Set(pair.over.map(name => toonBackdrop[name] ?? name))],
-    finish: 'flat',
-  })),
-  ...toonIntroWashes.flatMap(wash => [
-    ...mainInks.map(ink => ({ where: 'Toon Town: match intro (' + wash + ')', themes: ['toontable'], ink, on: [wash], over: ['toonfelt'], finish: 'flat' })),
-    { where: 'Toon Town: match intro hint at the dimmest point of its pulse (' + wash + ')', themes: ['toontable'], ink: '--ink-soft', alpha: .85, on: [wash], over: ['toonfelt'], finish: 'flat' },
-    { where: 'Toon Town: match intro versus pill (' + wash + ')', themes: ['toontable'], ink: '--ink', on: [wash, '--pane-control'], over: ['toonfelt'], finish: 'flat' },
-  ]),
-  ...['--ink', '--ink-gold'].map(ink => ({ where: 'Toon Town: sunshine wash on the prize ticket and the player at the table', themes: ['pop', 'neon', 'toontable'], ink, on: ['--pane-strong', '--pane-gold'], over: ['none'], finish: 'flat' })),
-  { where: 'Toon Town: start-up screen label on the sunburst', themes: ['toontable'], ink: '#ffffff', on: [], over: ['toonloader'], finish: 'flat' },
-];
-// The world gate: its own lettering on both halves of the hallway, and each door in its own world's colours.
+// A world laid over the club wears the same components, so it is held to the same pairings: its themes for the
+// lobby, its table set over the cloth. Its plates are poured from --plate-fill, it has no textures to survive,
+// and the washes of its match intro are tokens of its table set.
+const introWashTokens = ['--intro-wash', '--intro-edge', '--intro-final'];
+function overlayPairs({ title, id, lobby, table, loaderInk }) {
+  const backdrop = { photo: 'floor', page: 'floor', felt: id + 'felt' };
+  const named = where => title + ': ' + where;
+  return [
+    ...pairs.filter(pair => !/^(match intro|start-up)/.test(pair.where)).map(pair => ({
+      ...pair,
+      where: named(pair.where),
+      themes: [...(pair.themes.includes('club') ? lobby : []), ...(pair.themes.includes('table') ? [table] : [])],
+      on: pair.on.map(surface => surface === '--ink-gold' && pair.ink === '--ink-on-gold' ? '--plate-fill' : surface),
+      over: [...new Set(pair.over.map(name => backdrop[name] ?? name))],
+      finish: 'flat',
+    })),
+    ...introWashTokens.flatMap(wash => [
+      ...mainInks.map(ink => ({ where: named('match intro (' + wash + ')'), themes: [table], ink, on: [wash], over: [id + 'felt'], finish: 'flat' })),
+      { where: named('match intro hint at the dimmest point of its pulse (' + wash + ')'), themes: [table], ink: '--ink-soft', alpha: .85, on: [wash], over: [id + 'felt'], finish: 'flat' },
+      { where: named('match intro versus pill (' + wash + ')'), themes: [table], ink: '--ink', on: [wash, '--pane-control'], over: [id + 'felt'], finish: 'flat' },
+    ]),
+    ...['--ink', '--ink-gold'].map(ink => ({ where: named('accent wash on the final card and the player at the table'), themes: [...lobby, table], ink, on: ['--pane-strong', '--pane-gold'], over: ['none'], finish: 'flat' })),
+    { where: named('start-up screen label'), themes: [table], ink: loaderInk, on: [], over: [id + 'loader'], finish: 'flat' },
+  ];
+}
+for (const overlay of overlays) overlay.pairs = overlayPairs(overlay);
+// The world gate: its own lettering on the hallway floor, and each door in its own world's colours.
 const gatePairs = [
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'world gate heading and lead', themes: ['gate'], ink, on: [], over: ['gate'], finish: 'flat' })),
   ...mainInks.map(ink => ({ where: 'Toon Town door', themes: ['gatecartoon'], ink, on: ['--pane'], over: ['none'], finish: 'flat' })),
   { where: 'Toon Town door button', themes: ['gatecartoon'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
+  ...['gateneon', 'gatearena'].flatMap(door => [
+    ...mainInks.map(ink => ({ where: door + ' door', themes: [door], ink, on: ['--pane'], over: ['none'], finish: 'flat' })),
+    { where: door + ' door button', themes: [door], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
+  ]),
   ...mainInks.map(ink => ({ where: 'Grand Club door', themes: ['gatepremium'], ink, on: ['--pane'], over: ['none'], finish: 'gatewood' })),
   { where: 'Grand Club door button', themes: ['gatepremium'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'gateplate' },
+  // On every door: the standing chip, and the "you are here" tag, which is cut from the same plate as the button.
+  ...['gatecartoon', 'gateneon', 'gatearena'].map(door => ({ where: door + ' standing chip', themes: [door], ink: '--ink-gold', on: ['--pane', '--chip'], over: ['none'], finish: 'flat' })),
+  { where: 'Grand Club standing chip', themes: ['gatepremium'], ink: '--ink-gold', on: ['--pane', '--chip'], over: ['none'], finish: 'gatewood' },
+  // Neon Arcade and Pro Arena lay a faint wash across the caption.
+  ...['gateneon', 'gatearena'].flatMap(door => [
+    ...mainInks.map(ink => ({ where: door + ' caption under its wash', themes: [door], ink, on: ['--pane', '--wash'], over: ['none'], finish: 'flat' })),
+    { where: door + ' standing chip under the wash', themes: [door], ink: '--ink-gold', on: ['--pane', '--wash', '--chip'], over: ['none'], finish: 'flat' },
+  ]),
 ];
-const allPairs = [...pairs, ...toonPairs, ...gatePairs];
+const allPairs = [...pairs, ...overlays.flatMap(overlay => overlay.pairs), ...gatePairs];
 
 function weakest(pair, tokens) {
   const colour = value => value.startsWith('--') ? tokens[value] : value;
@@ -239,7 +266,7 @@ test('text meets WCAG AA on every surface, in every theme, over the brightest an
 test('no ink token is left unchecked and no stylesheet bypasses the tokens', () => {
   const sheets = [
     { name: 'skin.css', source: css, defined: blocks, checkedBy: pairs },
-    { name: 'skin-cartoon.css', source: toonCss, defined: toonBlocks, checkedBy: toonPairs },
+    ...overlays.map(overlay => ({ name: overlay.file, source: overlay.css, defined: overlay.blocks, checkedBy: overlay.pairs })),
     { name: 'gate.css', source: gateCss, defined: gateBlocks, checkedBy: gatePairs },
   ];
   for (const { name, source, defined, checkedBy } of sheets) {
@@ -257,19 +284,26 @@ test('no ink token is left unchecked and no stylesheet bypasses the tokens', () 
   }
 });
 
-test('each Toon Town theme states every token, so nothing of the club shows through', () => {
-  assert.deepEqual(Object.keys(toonBlocks).sort(), ['neon', 'pop', 'toontable']);
-  assert.deepEqual(Object.keys(gateBlocks).sort(), ['gate', 'gatecartoon', 'gatepremium']);
+test('each overlay world states every token in every theme, so nothing of the club shows through', () => {
+  assert.deepEqual(Object.keys(gateBlocks).sort(), ['gate', 'gatearena', 'gatecartoon', 'gateneon', 'gatepremium']);
   const clubTokens = [...new Set([...Object.keys(blocks.club), ...Object.keys(blocks.ivory), ...Object.keys(blocks.midnight)])];
-  for (const name of ['pop', 'neon']) {
-    assert.deepEqual(clubTokens.filter(token => !toonBlocks[name][token]), [], name + ' leaves these to the club');
-    assert.deepEqual(Object.keys(toonBlocks.pop).filter(token => !toonBlocks[name][token]), [], name + ' is missing tokens Candy Pop defines');
+  const names = overlays.flatMap(overlay => [...overlay.lobby, overlay.table]);
+  assert.equal(new Set(names).size, names.length, 'token block names are unique across worlds');
+  for (const { title, blocks: own, lobby, table, world } of overlays) {
+    assert.deepEqual(Object.keys(own).sort(), [...lobby, table].sort(), title + ' has a block for each theme and season, and no others');
+    for (const name of lobby) {
+      assert.deepEqual(clubTokens.filter(token => !own[name][token]), [], name + ' leaves these to the club');
+      assert.deepEqual(Object.keys(own[lobby[0]]).filter(token => !own[name][token]), [], name + ' is missing tokens ' + lobby[0] + ' defines');
+    }
+    // Over the table the club pins --panel, --control and --hover per theme; an overlay has to pin them again.
+    for (const token of [...Object.keys(blocks.table), '--plate-fill', '--surface', ...introWashTokens]) {
+      assert.ok(own[table][token], 'the ' + title + ' table set restates ' + token);
+    }
+    // One block per theme the world offers and per season it celebrates.
+    assert.equal(lobby.length, world.themes.length + (world.seasons?.length ?? 0), title);
+    for (const season of world.seasons ?? []) assert.ok(own[season.id], title + ' has a token block for ' + season.id);
   }
-  // Over the table the club pins --panel, --control and --hover per theme; Toon Town has to pin them again.
-  for (const token of [...Object.keys(blocks.table), '--plate-fill', '--surface']) {
-    assert.ok(toonBlocks.toontable[token], 'the Toon Town table set restates ' + token);
-  }
-  for (const tokens of [...Object.values(toonBlocks), ...Object.values(gateBlocks)]) {
+  for (const tokens of [...overlays.flatMap(overlay => Object.values(overlay.blocks)), ...Object.values(gateBlocks)]) {
     for (const [token, value] of Object.entries(tokens)) assert.doesNotThrow(() => parse(value), token + ' must be a hex or rgba() literal');
   }
 });

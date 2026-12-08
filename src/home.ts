@@ -19,9 +19,16 @@ import { world } from './worlds';
 const worldArt: Record<Experience, () => Promise<{ cityArt: Record<string, string>; sprite: string }>> = {
   premium: () => import('./art-premium'),
   cartoon: () => import('./art-cartoon'),
+  neon: () => import('./art-neon'),
+  arena: () => import('./art-arena'),
 };
 let cityArt: Record<string, string> = {};
-const toon = world.art === 'toon';
+// A flat world draws the little card table in flat paint inside its own outline.
+const flat = world.paint.style === 'flat' ? world.paint : undefined;
+const toon = Boolean(flat);
+const card = world.paint.card;
+const cardLine = flat?.line ?? '#000';
+const cardStroke = (width: number) => +(width * (flat?.weight ?? 1)).toFixed(2);
 
 /** Swaps the world's emblems into the sprite, so every `<use>` on the page draws them from now on. */
 function wearEmblems(sprite: string) {
@@ -37,15 +44,14 @@ function wearEmblems(sprite: string) {
 const trainingNotes = ['Face a computer that attempts simple pots', 'Practice straightforward pots', 'Play a balanced opponent', 'Face planned shots', 'Face precise shots with position play'];
 
 function tableArt(level: number, venue?: CareerTable) {
-  const colors = toon ? ['#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233'] : ['#d7ac58', '#57a9d2', '#cc6e67', '#9f83ce', '#f1b368'];
+  const colors = flat?.card.balls ?? ['#d7ac58', '#57a9d2', '#cc6e67', '#9f83ce', '#f1b368'];
   const positions = [[178, 69], [204, 54], [204, 84], [230, 40], [230, 98]];
   const balls = positions.slice(0, level).map(([x, y], index) =>
-    `<circle cx="${x}" cy="${y + 2}" r="8" fill="#082022" opacity="${toon ? .25 : .55}"/><circle cx="${x}" cy="${y}" r="7" fill="${colors[index]}"${toon ? ' stroke="#241663" stroke-width="2.5"' : ''}/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity="${toon ? .9 : .48}"/>`).join('');
-  const cabinet = venue?.colors[2] ?? (toon ? '#f59e2e' : '#805643');
-  const felt = venue?.colors[0] ?? (toon ? '#37b264' : '#265e58');
-  const accent = venue?.accent ?? (toon ? '#fff3b0' : '#b38662');
-  // Toon Town draws the same little table in flat paint with one fat outline, on a patch of sky.
-  const outline = toon ? ' stroke="#241663" stroke-width="4"' : '';
+    `<circle cx="${x}" cy="${y + 2}" r="8" fill="#082022" opacity="${toon ? .25 : .55}"/><circle cx="${x}" cy="${y}" r="7" fill="${colors[index]}"${toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(2.5)}"` : ''}/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity="${toon ? .9 : .48}"/>`).join('');
+  const cabinet = venue?.colors[2] ?? card?.cabinet ?? '#805643';
+  const felt = venue?.colors[0] ?? card?.felt ?? '#265e58';
+  const accent = venue?.accent ?? card?.accent ?? '#b38662';
+  const outline = toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(4)}"` : '';
   // The card's rail carries the venue's motif in miniature.
   const mark = (x: number, y: number) => {
     const at = `transform="translate(${x} ${y})" fill="${accent}"`;
@@ -60,18 +66,18 @@ function tableArt(level: number, venue?: CareerTable) {
   };
   const sights = venue ? [80, 120, 200, 240].map(x => mark(x, 17.5) + mark(x, 122.5)).join('') : '';
   return `<svg class="selection-art" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
-    <path fill="${toon ? '#bfe9ff' : '#142b32'}" d="M0 0h320v140H0z"/>
-    ${toon ? '<rect x="27" y="19" width="266" height="114" rx="24" fill="#241663" opacity=".3"/>' : ''}
+    <path fill="${card?.sky ?? '#142b32'}" d="M0 0h320v140H0z"/>
+    ${toon ? '<rect x="27" y="19" width="266" height="114" rx="24" fill="#000" opacity=".25"/>' : ''}
     <rect x="27" y="13" width="266" height="114" rx="${toon ? 24 : 19}" fill="${cabinet}" ${toon ? outline.trim() : `stroke="${accent}" stroke-width="${venue?.championship ? 3 : 2}"`}/>
     ${venue?.championship ? '<rect x="31" y="17" width="258" height="106" rx="16" fill="none" stroke="#f3ca75" stroke-width="1"/><path d="M11 70l7-7 7 7-7 7z M295 70l7-7 7 7-7 7z" fill="#f3ca75"/>' : ''}
     ${sights}
-    <rect x="36" y="22" width="248" height="96" rx="11" fill="${felt}" stroke="${toon ? '#241663' : venue?.colors[1] ?? '#102e30'}" stroke-width="4"/>
+    <rect x="36" y="22" width="248" height="96" rx="11" fill="${felt}" stroke="${toon ? cardLine : venue?.colors[1] ?? '#102e30'}" stroke-width="${toon ? cardStroke(4) : 4}"/>
     <path d="M80 25v90m80-90v90" stroke="#99cbad" stroke-width="1" opacity=".16"/>
     <path d="M43 28h234m-234 84h234" stroke="#9ddab4" stroke-width="2" opacity=".22"/>
-    <g fill="${toon ? '#241663' : '#0b2026'}"${venue ? ` stroke="${venue.trim}" stroke-width="${toon ? 2 : 1}"` : ''}><circle cx="43" cy="29" r="7"/><circle cx="160" cy="25" r="7"/><circle cx="277" cy="29" r="7"/><circle cx="43" cy="111" r="7"/><circle cx="160" cy="115" r="7"/><circle cx="277" cy="111" r="7"/></g>
+    <g fill="${flat?.pocket ?? '#0b2026'}"${venue ? ` stroke="${venue.trim}" stroke-width="${toon ? 2 : 1}"` : ''}><circle cx="43" cy="29" r="7"/><circle cx="160" cy="25" r="7"/><circle cx="277" cy="29" r="7"/><circle cx="43" cy="111" r="7"/><circle cx="160" cy="115" r="7"/><circle cx="277" cy="111" r="7"/></g>
     <path d="M35 107l61-28" stroke="#d9aa76" stroke-width="4" stroke-linecap="round"/>
     <path d="M112 72l55-23" stroke="#dbf1d2" stroke-dasharray="3 5" opacity=".7"/>
-    <circle cx="107" cy="75" r="7" fill="#f5edda"${toon ? ' stroke="#241663" stroke-width="2.5"' : ''}/>
+    <circle cx="107" cy="75" r="7" fill="#f5edda"${toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(2.5)}"` : ''}/>
     ${balls}
   </svg>`;
 }
