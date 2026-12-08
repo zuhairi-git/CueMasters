@@ -1,0 +1,7 @@
+[
+  { "id": "sunnybay", "name": "Sunny Bay", "country": "Beach Boardwalk", "level": 1 },
+  { "id": "jungle", "name": "Jellybean Jungle", "country": "Treetop Village", "level": 2, "requires": "sunnybay" },
+  { "id": "canyon", "name": "Cactus Canyon", "country": "Wild West", "level": 3, "requires": "jungle" },
+  { "id": "summit", "name": "Snowcone Summit", "country": "Frosty Peaks", "level": 4, "requires": "canyon" },
+  { "id": "rocket", "name": "Rocket City", "country": "Outer Space", "level": 5, "requires": "summit" }
+]

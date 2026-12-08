@@ -1,12 +1,16 @@
 import { cueArtwork } from './svg-cue';
-import { championshipInlays, mix, railSights, shade, tableFinish } from './table-finishes';
-import { ballArtwork } from './svg-ball';
+import { championshipInlays, mix, overheadFelt, railSights, shade, tableFinish } from './table-finishes';
+import { ballArtwork, toonLine } from './svg-ball';
+import { world } from './worlds';
 import { ballMarkings } from './ball-markings';
 import { traceShot } from './aim-guide';
 import { cushions, width, length, radius, pockets, pocketMouthRadius, type BallOrientation } from './physics';
 import { calledPocketBorderWidth, calledPocketColor, type TableState } from './tv-table';
 
 const ns = 'http://www.w3.org/2000/svg';
+// Toon Town's table is the same geometry painted in flat colours: two-tone cel shading, one fat outline
+// round every part, and none of the club's lighting, grain or cloth fibres.
+const toon = world.art === 'toon';
 const random = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 // A large, deterministic tile gives the cloth fine fibres without a dot grid.
 function feltFibres() {
@@ -130,20 +134,20 @@ export class SvgTable {
     const { venue } = state;
     const [, cushionColor, wood] = tableFinish(state.tableStyle, state.snooker, venue);
     const accent = venue?.accent ?? '#c4aa77';
-    const felt = venue ? venue.colors[0] : state.snooker ? '#90213e' : state.tableStyle === 'Club Green' ? '#138875'
-      : state.tableStyle === 'Burgundy Lounge' ? '#922e59' : state.tableStyle === 'Tournament Blue' ? '#197eb4'
-      : tableFinish(state.tableStyle, false)[0];
+    const felt = overheadFelt(state.tableStyle, state.snooker, venue);
     const trim = venue?.trim ?? '#b7a27e';
     const noseX = Math.round(width * 500 - 5), noseY = Math.round(length * 500 - 5);
     const backX = noseX + cushionDepth, backY = noseY + cushionDepth;
     const cloth = mix(felt, cushionColor, .45);
     // A rail from above: rolled outer edge, lacquer highlight on the crown, shade where the cloth tucks in.
-    const railStops: Stop[] = [[0, shade(wood, .42)], [.1, shade(wood, .86)], [.2, tint(wood, .25)], [.34, tint(wood, .08)],
-      [.78, wood], [.92, shade(wood, .78)], [1, shade(wood, .5)]];
+    const railStops: Stop[] = toon ? [[0, tint(wood, .3)], [.3, tint(wood, .3)], [.3, wood], [1, wood]]
+      : [[0, shade(wood, .42)], [.1, shade(wood, .86)], [.2, tint(wood, .25)], [.34, tint(wood, .08)],
+        [.78, wood], [.92, shade(wood, .78)], [1, shade(wood, .5)]];
     // Cushion cloth climbs out of the rail groove to a lit nose, then rolls under it.
-    const cushionStops: Stop[] = [[0, shade(cloth, .58)], [.14, shade(cloth, .9)], [.5, tint(cloth, .05)],
-      [.86, tint(cloth, .16)], [.95, tint(cloth, .3)], [1, shade(cloth, .82)]];
-    const shadowStops: Stop[] = [[0, '#000', .42], [.35, '#000', .16], [1, '#000', 0]];
+    const cushionStops: Stop[] = toon ? [[0, cloth], [.5, cloth], [.5, tint(cloth, .22)], [1, tint(cloth, .22)]]
+      : [[0, shade(cloth, .58)], [.14, shade(cloth, .9)], [.5, tint(cloth, .05)],
+        [.86, tint(cloth, .16)], [.95, tint(cloth, .3)], [1, shade(cloth, .82)]];
+    const shadowStops: Stop[] = toon ? [[0, '#000', .13], [1, '#000', .13]] : [[0, '#000', .42], [.35, '#000', .16], [1, '#000', 0]];
     const reach = 34, r = frameRadius, mitre = r * (1 - Math.SQRT1_2);
     let defs = '', rails = '', shadows = '';
     for (const [id, nx, ny] of [['l', -1, 0], ['r', 1, 0], ['t', 0, -1], ['b', 0, 1]] as const) {
@@ -156,7 +160,7 @@ export class SvgTable {
       const d = side
         ? `M${sign * (frameX - mitre)} ${mitre - frameY}A${r} ${r} 0 0 ${nx < 0 ? 0 : 1} ${sign * frameX} ${r - frameY}V${frameY - r}A${r} ${r} 0 0 ${nx < 0 ? 0 : 1} ${sign * (frameX - mitre)} ${frameY - mitre}L${sign * backX} ${backY}V${-backY}Z`
         : `M${mitre - frameX} ${sign * (frameY - mitre)}A${r} ${r} 0 0 ${ny < 0 ? 1 : 0} ${r - frameX} ${sign * frameY}H${frameX - r}A${r} ${r} 0 0 ${ny < 0 ? 1 : 0} ${frameX - mitre} ${sign * (frameY - mitre)}L${backX} ${sign * backY}H${-backX}Z`;
-      rails += `<path d="${d}" fill="url(#sv-rail-${id})"/><path d="${d}" fill="url(#sv-grain-${side ? 'v' : 'h'})"/>`;
+      rails += `<path d="${d}" fill="url(#sv-rail-${id})"/>` + (toon ? '' : `<path d="${d}" fill="url(#sv-grain-${side ? 'v' : 'h'})"/>`);
       shadows += side
         ? `<rect x="${nx < 0 ? -noseX : noseX - reach}" y="${-noseY}" width="${reach}" height="${2 * noseY}" fill="url(#sv-shade-${id})"/>`
         : `<rect x="${-noseX}" y="${ny < 0 ? -noseY : noseY - reach}" width="${2 * noseX}" height="${reach}" fill="url(#sv-shade-${id})"/>`;
@@ -166,6 +170,10 @@ export class SvgTable {
     let castings = '', falls = '';
     for (const p of pockets) {
       const at = 'cx="' + p.x * 1000 + '" cy="' + -p.z * 1000 + '"', mouth = pocketMouthRadius(p) * 1000;
+      if (toon) {
+        castings += `<circle ${at} r="${p.z ? cornerCap : sideCap}" fill="${trim}" stroke="${toonLine}" stroke-width="7"/>`;
+        continue;
+      }
       castings += `<circle ${at} r="${p.z ? cornerCap : sideCap}" fill="url(#sv-cap)" stroke="${tint(trim, .4)}" stroke-opacity=".55" stroke-width="1.5"/>`;
       // Two screws fix each plate to the rails either side of its pocket.
       const sx = Math.sign(p.x), sz = Math.sign(p.z);
@@ -176,7 +184,18 @@ export class SvgTable {
       // The cloth darkens as it rolls over the slate into the drop.
       falls += `<circle ${at} r="${mouth + 34}" fill="url(#sv-pocket-fall)"/>`;
     }
-    let s = `<defs>${defs}</defs>
+    // Mown stripes run the length of a toon cloth.
+    let stripes = '';
+    for (let x = -635; x < 635; x += 254) stripes += `<rect x="${x}" y="-1270" width="127" height="2540" fill="#fff" opacity=".09"/>`;
+    let s = toon ? `<defs>${defs}</defs>
+      <rect x="${-frameX}" y="${24 - frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="${toonLine}" opacity=".3" transform="translate(14 0)"/>
+      <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="${wood}"/>
+      ${rails}
+      <rect x="${17 - frameX}" y="${17 - frameY}" width="${2 * frameX - 34}" height="${2 * frameY - 34}" rx="${r - 17}" fill="none" stroke="${accent}" stroke-width="${venue?.championship ? 9 : 5}" stroke-dasharray="${venue?.championship ? 'none' : '1 22'}" stroke-linecap="round"/>
+      <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="none" stroke="${toonLine}" stroke-width="9"/>
+      <g clip-path="url(#sv-frame)">${castings}</g>
+      <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>
+      ${stripes}${shadows}` : `<defs>${defs}</defs>
       <rect x="${-frameX - 18}" y="${-frameY - 18}" width="${2 * frameX + 36}" height="${2 * frameY + 36}" rx="${r + 18}" fill="#000" opacity=".16"/>
       <rect x="${-frameX - 9}" y="${-frameY - 9}" width="${2 * frameX + 18}" height="${2 * frameY + 18}" rx="${r + 9}" fill="#000" opacity=".22"/>
       <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="${wood}"/>
@@ -188,7 +207,10 @@ export class SvgTable {
       <rect x="-635" y="-1270" width="1270" height="2540" fill="url(#sv-felt)"/>
       <rect x="-635" y="-1270" width="1270" height="2540" fill="url(#sv-fibre)"/>
       ${falls}${shadows}`;
-    const cushion = (d: string, id: string) => { s += '<path d="' + d + '" fill="url(#sv-cushion-' + id + ')" stroke="' + shade(cloth, .45) + '" stroke-opacity=".55" stroke-width="1"/>'; };
+    const cushion = (d: string, id: string) => {
+      s += '<path d="' + d + '" fill="url(#sv-cushion-' + id + ')" ' + (toon ? 'stroke="' + toonLine + '" stroke-width="5" stroke-linejoin="round"/>'
+        : 'stroke="' + shade(cloth, .45) + '" stroke-opacity=".55" stroke-width="1"/>');
+    };
     // Each jaw follows the collision approach, then curves along the pocket lip.
     for (const c of cushions.filter(c => !c.jaw)) {
       const a = {x:c.ax*1000,y:-c.az*1000}, b = {x:c.bx*1000,y:-c.bz*1000};
@@ -228,24 +250,26 @@ export class SvgTable {
     }
     const sight = venue?.accent ?? '#d9c797';
     // A dark hairline seats each sight in the wood.
-    const inlaid = 'fill="' + sight + '" stroke="#000" stroke-opacity=".45" stroke-width="1"';
+    const inlaid = toon ? 'fill="' + sight + '" stroke="' + toonLine + '" stroke-width="3" stroke-linejoin="round"'
+      : 'fill="' + sight + '" stroke="#000" stroke-opacity=".45" stroke-width="1"';
     for (const { x, z, width, depth, diamond, round } of railSights(venue?.motif, .731, 1.362)) {
       const cx = x * 1000, cy = -z * 1000, w = width * 500, h = depth * 500;
       s += round ? `<circle cx="${cx}" cy="${cy}" r="${w}" ${inlaid}/>`
         : diamond ? `<path d="M${cx} ${cy - h} l${w} ${h} ${-w} ${h} ${-w} ${-h}Z" ${inlaid}/>`
         : `<rect x="${cx - w}" y="${cy - h}" width="${w * 2}" height="${h * 2}" rx="1.5" ${inlaid}/>`;
     }
-    if (state.snooker) s += '<path d="M-635 740H635 M-220 740 A220 220 0 0 0 220 740" fill="none" stroke="#f6dfcd" stroke-opacity=".45" stroke-width="2"/>';
+    if (state.snooker) s += '<path d="M-635 740H635 M-220 740 A220 220 0 0 0 220 740" fill="none" stroke="' + (toon ? '#fff" stroke-opacity=".6" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/>' : '#f6dfcd" stroke-opacity=".45" stroke-width="2"/>');
     // Head string, and the worn foot spot the rack is set on.
-    else s += '<path d="M-635 635H635" stroke="#fff" stroke-opacity=".12" stroke-width="2"/><circle cy="-480" r="7" fill="#000" opacity=".26"/>';
+    else s += toon ? '<path d="M-635 635H635" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/><circle cy="-480" r="11" fill="#fff" opacity=".5"/>'
+      : '<path d="M-635 635H635" stroke="#fff" stroke-opacity=".12" stroke-width="2"/><circle cy="-480" r="7" fill="#000" opacity=".26"/>';
     // Paint the complete pocket over the cushion ends so the rim stays continuous.
     s += '<g class="sv-pockets">';
     for (const p of pockets) {
       const r = pocketMouthRadius(p) * 1000;
       const center = `<circle cx="${p.x * 1000}" cy="${-p.z * 1000}"`;
       // Leather liner with its metal rim, then the drop itself.
-      s += `${center} r="${r + 7}" fill="#1c1617" stroke="${trim}" stroke-width="${venue?.championship ? 5 : 2}"/>`;
-      s += `${center} r="${r}" fill="url(#sv-pocket)"/>`;
+      if (toon) s += `${center} r="${r + 9}" fill="${trim}" stroke="${toonLine}" stroke-width="5"/>${center} r="${r - 1}" fill="#120a3a" stroke="${toonLine}" stroke-width="4"/>`;
+      else s += `${center} r="${r + 7}" fill="#1c1617" stroke="${trim}" stroke-width="${venue?.championship ? 5 : 2}"/>${center} r="${r}" fill="url(#sv-pocket)"/>`;
     }
     this.table.innerHTML = s + '</g>';
     state.balls.forEach((_, i) => {
@@ -281,11 +305,12 @@ export class SvgTable {
     this.balls.forEach((g, i) => { if (i >= state.balls.length) g.style.display = 'none'; });
     const b = state.balls[0];
     let guides = '';
-    const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string) => '<path d="M'+a.x*1000+' '+(-a.z*1000)+' L'+b.x*1000+' '+(-b.z*1000)+'" stroke="'+color+'" stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>';
+    // The club sights down a fine dashed line; Toon Town lays a trail of fat dots.
+    const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string) => '<path d="M'+a.x*1000+' '+(-a.z*1000)+' L'+b.x*1000+' '+(-b.z*1000)+'" stroke="'+color+(toon ? '" stroke-width="7" stroke-dasharray="1 17" stroke-linecap="round" fill="none"/>' : '" stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>');
     if (!state.rolling && !state.finished && state.guides) {
       const g = traceShot(state.balls,state.aim.x,state.aim.z);
-      guides += line(b,g.impact,'#fff4df');
-      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,'#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="35" fill="#ffffff0c" stroke="#fff8" stroke-width="2"/>';
+      guides += line(b,g.impact,toon ? '#ffffff' : '#fff4df');
+      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,toon ? '#ffd23f' : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="35" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="4" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
     }
     if (state.callEligible) pockets.forEach((p, i) => {
       const called = state.calledPocket === i;

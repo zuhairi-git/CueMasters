@@ -1,10 +1,12 @@
-import cityData from './cities.json';
+import { worldKey } from './experience';
+import { world, type City } from './worlds';
 import { difficulties, type Difficulty } from './difficulty';
 import { t } from './i18n';
 import { onlineUrl } from './platform';
 
-export const cities = cityData;
-export type City = typeof cities[number];
+/** The towns of the world being played, in the order they unlock. */
+export const cities: City[] = world.cities;
+export type { City };
 export const games = ['pool', 'nineball', 'snooker'] as const;
 export type Game = typeof games[number];
 export const isGame = (value: unknown): value is Game => games.includes(value as Game);
@@ -17,7 +19,7 @@ export type Mode =
   | { kind: 'online'; city: City }
   | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string };
 
-const computerKey = 'billiard-computer-circuit-v1';
+const computerKey = worldKey('billiard-computer-circuit-v1');
 
 export function computerProgress(): Progress {
   try { return JSON.parse(localStorage.getItem(computerKey) ?? '{}') ?? {}; }

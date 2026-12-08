@@ -1,0 +1,94 @@
+// The world registry: both worlds are complete, and the club keeps everything it had before the worlds existed.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { loadSource } from './load-source.mjs';
+import { createCircuit, playerIdFor } from '../server/circuit.mjs';
+
+const storage = new Map();
+globalThis.localStorage = {
+  getItem: key => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, String(value)),
+  removeItem: key => storage.delete(key),
+};
+
+const { experience, experienceChosen, experiences, rememberExperience, worldKey } = await loadSource('experience');
+const { world, worlds } = await loadSource('worlds');
+const { cities } = await loadSource('circuit');
+const { careerProgress, finishCareerStage, worldStanding } = await loadSource('career');
+const finnish = JSON.parse(await readFile(new URL('../src/locales/fi.json', import.meta.url), 'utf8'));
+
+test('a player from before the worlds existed continues in the club with the original storage names', () => {
+  assert.equal(experience, 'premium');
+  assert.equal(world.id, 'premium');
+  assert.equal(experienceChosen(), false);
+  assert.equal(worldKey('billiard-career-v1'), 'billiard-career-v1');
+  assert.equal(worldKey('billiard-career-v1', 'cartoon'), 'cartoon:billiard-career-v1');
+  assert.deepEqual(cities.map(city => city.id), ['helsinki', 'stockholm', 'copenhagen', 'berlin', 'london']);
+  finishCareerStage(cities[0], 0, 'opening', true);
+  assert.ok(storage.has('billiard-career-v1'));
+  assert.equal(careerProgress('pool').coins, 75);
+  // The other world's door shows nothing of this progress.
+  assert.deepEqual(worldStanding('cartoon'), { cleared: 0, coins: 0, rank: 'Rookie' });
+  assert.deepEqual(worldStanding('premium'), { cleared: 1, coins: 75, rank: 'Rookie' });
+  assert.ok(rememberExperience('cartoon'));
+  assert.equal(experienceChosen(), true);
+  // The choice takes effect on the next load, never under a running page.
+  assert.equal(experience, 'premium');
+});
+
+test('every world is complete: towns, finals, halls, finishes, themes and words', () => {
+  assert.deepEqual(Object.keys(worlds), [...experiences]);
+  const everyTown = new Set();
+  for (const [id, entry] of Object.entries(worlds)) {
+    assert.equal(entry.id, id);
+    assert.ok(entry.themes.length > 0 && /^#[0-9a-f]{6}$/.test(entry.chrome));
+    assert.equal(entry.cities.length, 5);
+    assert.equal(entry.cities.filter(city => !city.requires).length, 1, id + ' has one opening town');
+    entry.cities.forEach((city, index) => {
+      assert.ok(!everyTown.has(city.id), city.id + ' belongs to one world only: town ids are the online queues');
+      everyTown.add(city.id);
+      assert.equal(city.level, index + 1);
+      assert.equal(city.requires, entry.cities[index - 1]?.id);
+      assert.ok(entry.finals[city.id]?.champion, city.id + ' has a champion');
+      assert.ok(entry.finishes.cities[city.id] && entry.finishes.venues[city.id], city.id + ' has a hall and a finish');
+    });
+    const { championship, finalCloths, standard, overhead } = entry.finishes;
+    assert.ok(entry.cities.some(city => city.id === championship.grandFinal));
+    assert.equal(entry.cities.filter(city => entry.finals[city.id].fullFrames).length, 1, id + ' decides one title over full frames');
+    for (const city of entry.cities) if (city.id !== championship.grandFinal) assert.ok(finalCloths[city.id], city.id + ' has a snooker final cloth');
+    // The three house cloths are engine ids shared by every world.
+    assert.deepEqual(Object.keys(standard), ['Club Green', 'Tournament Blue', 'Burgundy Lounge']);
+    assert.deepEqual(Object.keys(overhead), Object.keys(standard));
+    assert.deepEqual(Object.keys(entry.finishes.challenges), ['Rookie', 'Pro', 'Master']);
+  }
+});
+
+test('everything Toon Town says has a Finnish translation', () => {
+  const { cartoon } = worlds;
+  const spoken = [
+    cartoon.name, cartoon.tagline, worlds.premium.name, worlds.premium.tagline,
+    ...Object.values(cartoon.wording),
+    ...cartoon.themes.map(theme => theme.name),
+    ...cartoon.cities.flatMap(city => [city.name, city.country]),
+    ...Object.values(cartoon.finals).flatMap(final => [final.title, final.title.replace(' Final', ''), final.twist]),
+    ...Object.values(cartoon.finishes.cities).map(finish => finish.name),
+  ];
+  assert.deepEqual(spoken.filter(text => !Object.prototype.hasOwnProperty.call(finnish, text)), []);
+  // A world rewords strings the engine already has; it never invents keys the engine does not use.
+  for (const [source, wording] of Object.entries(cartoon.wording)) {
+    assert.deepEqual(wording.match(/\{\w+\}/g) ?? [], source.match(/\{\w+\}/g) ?? [], 'placeholders survive rewording: ' + source);
+  }
+});
+
+test('the online circuit opens the first town of every world and keeps their ladders apart', () => {
+  const circuit = createCircuit();
+  const host = playerIdFor('a'.repeat(64)), guest = playerIdFor('b'.repeat(64));
+  for (const entry of Object.values(worlds)) {
+    assert.equal(circuit.canEnter(host, entry.cities[0].id), true);
+    assert.equal(circuit.canEnter(host, entry.cities[1].id), false);
+  }
+  circuit.finish({ hostId: host, guestId: guest, city: 'sunnybay' }, 0);
+  assert.equal(circuit.canEnter(host, 'jungle'), true);
+  assert.equal(circuit.canEnter(host, 'stockholm'), false);
+});

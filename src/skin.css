@@ -149,6 +149,8 @@
   --accent: var(--ink-gold);
   --on-accent: var(--ink-on-gold);
   --gold: var(--ink-gold);
+  /* What a plate is cast from. The club casts brass in its gold ink; another world may pour its own. */
+  --plate-fill: var(--ink-gold);
   --danger: var(--ink-danger);
   --border: var(--edge-soft);
   --surface: var(--page);
@@ -317,7 +319,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .game-ball svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .home-games .home-back[aria-pressed="true"] {
   border-color: var(--brass-lo);
-  background-color: var(--ink-gold);
+  background-color: var(--plate-fill);
   background-image: var(--plate), var(--metal);
   background-size: auto, 256px 128px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 0 var(--drop), 0 6px 12px rgba(0, 0, 0, .3);
@@ -391,7 +393,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   padding: 8px 20px;
   border: 1px solid var(--brass-lo);
   border-radius: 8px;
-  background-color: var(--ink-gold);
+  background-color: var(--plate-fill);
   background-image: var(--plate), var(--metal);
   background-size: auto, 256px 128px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--drop), 0 8px 14px rgba(0, 0, 0, .3);
@@ -441,7 +443,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 /* A brass plate: the one thing on a screen you are meant to press. */
 .ui-button--primary:where(:not(.hud-action)), .ui-button[aria-pressed="true"]:where(:not(.hud-action)), .home-action {
   border-color: var(--brass-lo);
-  background-color: var(--ink-gold);
+  background-color: var(--plate-fill);
   background-image: var(--plate), var(--metal);
   background-size: auto, 256px 128px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--drop), 0 8px 14px rgba(0, 0, 0, .28);
@@ -457,13 +459,13 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   box-shadow: var(--key-down);
 }
 @media (hover: none) { .home-back:hover, .home-action:hover, .ui-button--primary:hover { filter: none; } }
-.settings-languages [aria-pressed="true"] { background-color: var(--ink-gold); color: var(--ink-on-gold); }
+.settings-languages [aria-pressed="true"] { background-color: var(--plate-fill); color: var(--ink-on-gold); }
 .install-help { border-radius: 8px; color: var(--ink); }
 .ui-select { background-color: var(--control); background-image: var(--sheen); box-shadow: inset 0 1px 0 var(--edge-soft), 0 2px 0 var(--drop); }
 /* A check box is a square brass peg that drops into its hole. */
 .ui-check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); cursor: pointer; }
 .ui-check input { -webkit-appearance: none; appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border: 1px solid var(--brass-lo); border-radius: 5px; background: var(--pane-inset); box-shadow: var(--well); cursor: pointer; transition: background-color .15s ease-out, box-shadow .15s ease-out; }
-.ui-check input:checked { background: var(--ink-gold); box-shadow: inset 0 0 0 4px var(--pane-strong); }
+.ui-check input:checked { background: var(--plate-fill); box-shadow: inset 0 0 0 4px var(--pane-strong); }
 .ui-check input:focus-visible { outline: 2px solid var(--ink-gold); outline-offset: 3px; }
 /* The volume slider is a brass knob riding in a groove. */
 .volume-row input[type="range"] { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; cursor: pointer; }
@@ -473,7 +475,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .volume-row input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 1px solid var(--brass-lo); border-radius: 50%; background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop), 0 4px 6px rgba(0, 0, 0, .35); }
 .spin-switch::before { border-color: var(--brass-lo); background: var(--pane-inset); box-shadow: var(--well); }
 .spin-switch span { background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop); }
-.spin-switch[aria-checked="true"]::before { background: var(--ink-gold); }
+.spin-switch[aria-checked="true"]::before { background: var(--plate-fill); }
 .spin-switch[aria-checked="true"] span { background: var(--pane-strong); }
 
 /* ---------- Selection screens: framed pictures on the club wall ---------- */
@@ -538,7 +540,7 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 [data-status="completed"] .city-status { color: var(--ink-badge-good); }
 .selection-number, .selection-ribbon { top: 14px; left: 14px; }
 .selection-number { border-color: var(--ink-badge-gold); background: var(--pane-badge); color: var(--ink-badge-gold); box-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
-.selection-ribbon { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 6px; border: 1px solid var(--brass-lo); border-radius: 4px; background-color: var(--ink-gold); background-image: var(--plate); color: var(--ink-on-gold); box-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
+.selection-ribbon { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 6px; border: 1px solid var(--brass-lo); border-radius: 4px; background-color: var(--plate-fill); background-image: var(--plate); color: var(--ink-on-gold); box-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
 .selection-ribbon .art { width: 18px; height: 18px; }
 .star-row { gap: 2px; }
 .star-row .star { width: 21px; height: 21px; }
@@ -647,7 +649,7 @@ header.game-hud #score .player-score .player-name, header.game-hud #score .playe
 header.game-hud #score .player-score .player-group, header.game-hud #score .player-score.active .player-group { color: var(--ink-soft); }
 header.game-hud #score .player-score .potted-balls.empty { color: var(--ink-soft); }
 header.game-hud #score .player-turn { color: var(--ink-gold); }
-header.game-hud #score .player-turn::before { background: var(--ink-gold); }
+header.game-hud #score .player-turn::before { background: var(--plate-fill); }
 .snooker-game header.game-hud #score .player-score .player-group::after, .snooker-game.compact-hud .game-hud .player-group::after { color: var(--ink); }
 /* A brass diamond between the seats instead of a typed glyph. */
 header.game-hud #score::after { content: ""; width: 7px; height: 7px; background: var(--brass); font-size: 0; opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
@@ -678,7 +680,7 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: var(--ink-d
 .game-hud .hud-action:active:enabled, .game-hud .hud-action.is-pressed:enabled { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--edge-soft), 0 0 0 var(--drop); }
 .game-hud .hud-action[aria-pressed="true"], .game-hud .hud-action[aria-pressed="true"]:hover:enabled {
   border-color: var(--brass-lo);
-  background-color: var(--ink-gold);
+  background-color: var(--plate-fill);
   background-image: var(--plate), var(--metal);
   background-size: auto, 256px 128px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 0 var(--drop);
@@ -772,7 +774,7 @@ body.tv-mode #tvPower { color: var(--ink-link); }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--brass-hi); background-color: var(--ink-gold); background-image: var(--plate), var(--metal); background-size: auto, 256px 128px; color: var(--ink-on-gold); text-shadow: none; }
+.shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--brass-hi); background-color: var(--plate-fill); background-image: var(--plate), var(--metal); background-size: auto, 256px 128px; color: var(--ink-on-gold); text-shadow: none; }
 .shot-callout[data-tone="warn"]:not([data-tone="great"]) { border-color: var(--ink-danger); color: var(--ink-danger); }
 /* Match intro: the bill for tonight's game. */
 .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, rgba(16, 52, 40, .92), rgba(4, 12, 9, .97) 75%); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -783,7 +785,7 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 .intro-bout[hidden] { display: none; }
 .intro-seat { display: grid; place-items: center; width: clamp(62px, 19vw, 104px); aspect-ratio: 1; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 3px var(--brass), 0 0 0 4px var(--brass-lo), 0 8px 20px rgba(0, 0, 0, .5); }
 .intro-seat .avatar-illustration { width: 100%; height: 100%; }
-.intro-vs { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 1px solid var(--brass-lo); border-radius: 50%; background-color: var(--ink-gold); background-image: var(--plate); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--drop); color: var(--ink-on-gold); font: 800 1rem var(--display); letter-spacing: .04em; }
+.intro-vs { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 1px solid var(--brass-lo); border-radius: 50%; background-color: var(--plate-fill); background-image: var(--plate); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--drop); color: var(--ink-on-gold); font: 800 1rem var(--display); letter-spacing: .04em; }
 .intro-versus { border-color: var(--edge); border-radius: 6px; background: var(--pane-control); color: var(--ink); }
 .intro-detail { color: var(--ink); }
 .intro-hint { color: var(--ink-soft); }
@@ -827,7 +829,7 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 .result-reward[hidden] { display: none; }
 .result-reward .art { width: 28px; height: 28px; }
 .result-player { color: var(--ink); }
-.result-winner { border-radius: 4px; background: var(--ink-gold); color: var(--ink-on-gold); font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.result-winner { border-radius: 4px; background: var(--plate-fill); color: var(--ink-on-gold); font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .result-portrait { position: relative; display: grid; place-items: center; width: 84px; height: 84px; }
 .result-player .avatar-illustration { position: relative; width: 68px; height: 68px; box-shadow: 0 0 0 2px var(--brass-lo), 0 8px 20px rgba(0, 0, 0, .45); }
 .result-player.is-winner .avatar-illustration { width: 78px; height: 78px; box-shadow: 0 0 0 3px var(--ink-gold), 0 0 0 4px var(--brass-lo), 0 0 26px color-mix(in srgb, var(--ink-gold) 50%, transparent); }

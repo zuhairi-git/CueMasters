@@ -1,57 +1,35 @@
-type Colors = [string, string, string];
+import { world, type Colors, type Motif } from './worlds';
 
-export const cityFinishes: Record<string, { name: string; colors: Colors }> = {
-  helsinki: { name: 'Helsinki Harbor', colors: ['#327d89', '#1b555d', '#1d293a'] },
-  stockholm: { name: 'Stockholm Amber', colors: ['#a86d36', '#704421', '#30272b'] },
-  copenhagen: { name: 'Copenhagen Brick', colors: ['#a84e47', '#73322f', '#362229'] },
-  berlin: { name: 'Berlin Slate', colors: ['#535f80', '#343f5e', '#202532'] },
-  london: { name: 'London Emerald', colors: ['#248451', '#165437', '#23352d'] },
-};
+export type { Motif };
+// Every cloth, rail and fitting comes from the world being played (see worlds.ts).
+const finishes = world.finishes;
 
-const standard: Record<string, Colors> = {
-  'Club Green': ['#199d85', '#116858', '#182e35'],
-  'Tournament Blue': ['#258bd0', '#125283', '#182b43'],
-  'Burgundy Lounge': ['#b44876', '#742c54', '#30233c'],
-};
+export const cityFinishes = finishes.cities;
 
 export function tableFinish(style: string, snooker: boolean, venue?: CareerTable): Colors {
   if (venue) return venue.colors;
-  if (snooker) return ['#851e39', '#4d142c', '#211a29'];
-  return cityFinishes[style]?.colors ?? standard[style] ?? standard['Tournament Blue'];
+  if (snooker) return finishes.snooker.colors;
+  return cityFinishes[style]?.colors ?? finishes.standard[style] ?? finishes.standard['Tournament Blue'];
 }
 
-// Each city is its own venue: a family of cloths, two cabinet woods, a rail motif and pocket metal.
-export type Motif = 'diamond' | 'portholes' | 'bars' | 'bricks' | 'dashes' | 'crown';
-const venues: Record<string, { cloths: Colors; rails: [string, string]; accent: string; motif: Motif; trim: string }> = {
-  // Harbor hall: sea cloths, weathered navy rails, steel portholes.
-  helsinki: { cloths: ['#327d89', '#3f6f9c', '#4f8f86'], rails: ['#1d2f42', '#2a4450'], accent: '#9edfe1', motif: 'portholes', trim: '#a9c3cc' },
-  // Amber room: warm cloths on honey oak with slim brass bars.
-  stockholm: { cloths: ['#a86d36', '#2f6f8f', '#a8872e'], rails: ['#4a3220', '#30272b'], accent: '#efc896', motif: 'bars', trim: '#d9a95c' },
-  // Canal house: brick and verdigris cloths, copper fittings, brick-course sights.
-  copenhagen: { cloths: ['#a84e47', '#3d7a6a', '#b0683c'], rails: ['#40262a', '#2c3a36'], accent: '#eab1a3', motif: 'bricks', trim: '#c98562' },
-  // Industrial loft: slate and concrete cloths, gunmetal rails, twin steel dashes.
-  berlin: { cloths: ['#535f80', '#55606b', '#6b4f7a'], rails: ['#202532', '#2b2b31'], accent: '#bbc9f3', motif: 'dashes', trim: '#8f99ad' },
-  // Members' club: greens and burgundy on mahogany, triple diamonds in old gold.
-  london: { cloths: ['#248451', '#1f6b5c', '#7a2e3e'], rails: ['#3a211c', '#23352d'], accent: '#c4e5be', motif: 'crown', trim: '#d8b46a' },
-};
-const snookerRed = '#8a2a42';
+/** The cloth colour of the overhead table, which is lit differently from the 3D room. */
+export function overheadFelt(style: string, snooker: boolean, venue?: CareerTable) {
+  if (venue) return venue.colors[0];
+  if (snooker) return finishes.snooker.overhead;
+  return finishes.overhead[style] ?? tableFinish(style, false)[0];
+}
+
+// Each city is its own venue: a family of cloths, two rail colours, a rail motif and pocket metal.
+const venues = finishes.venues;
+const snookerTint = finishes.snooker.tint;
 // The room gets brighter as a city's field narrows towards the final.
 const roomLight = [.88, 1, 1.1];
-const championshipColors: Colors = ['#124b48', '#103331', '#10151f'];
-const championshipGold = '#f3ca75';
+const championship = finishes.championship;
 
 const channels = (color: string) => [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16));
 const hex = (rgb: number[]) => '#' + rgb.map(value => Math.round(Math.max(0, Math.min(255, value))).toString(16).padStart(2, '0')).join('');
 export const mix = (from: string, to: string, share: number) => hex(channels(from).map((value, i) => value + (channels(to)[i] - value) * share));
 export const shade = (color: string, light: number) => hex(channels(color).map(value => value * light));
-
-// Snooker finals keep a red cloth, tinted for the host city.
-const finalReds: Record<string, string> = {
-  helsinki: '#7a2f4b',
-  stockholm: '#8c3a2e',
-  copenhagen: '#7d2233',
-  berlin: '#5e2440',
-};
 
 export interface CareerTable {
   id: string;
@@ -66,41 +44,36 @@ export interface CareerTable {
 const finalStage = 9;
 
 export function careerTable(city: string, stage: number, snooker: boolean): CareerTable {
-  const venue = venues[city] ?? venues.london;
+  const venue = venues[city] ?? venues[championship.grandFinal];
   const { motif } = venue;
   const id = city + '-' + stage;
-  // Every city final is a championship table on the city's own cloth; London keeps the gold-trimmed green.
-  const championship = stage === finalStage;
-  if (championship) {
+  // Every city final is a championship table on the city's own cloth; the grand final keeps the house colours.
+  if (stage === finalStage) {
     const cityCloth = cityFinishes[city]?.colors;
-    const colors: Colors = city === 'london' || !cityCloth ? championshipColors
-      : snooker ? [finalReds[city], '#4b2438', '#15131c'] : [cityCloth[0], cityCloth[1], '#15131c'];
-    return { id, colors, accent: championshipGold, championship, motif, trim: championshipGold };
+    const colors: Colors = city === championship.grandFinal || !cityCloth ? championship.colors
+      : snooker ? [finishes.finalCloths[city], championship.cushion, championship.rail] : [cityCloth[0], cityCloth[1], championship.rail];
+    return { id, colors, accent: championship.gold, championship: true, motif, trim: championship.gold };
   }
   // Three cloths under three levels of light give every stage its own table.
   const pool = shade(venue.cloths[stage % 3], roomLight[Math.floor(stage / 3)]);
-  const cloth = snooker ? mix(pool, snookerRed, .72) : pool;
-  return { id, colors: [cloth, shade(cloth, .64), venue.rails[stage % 2]], accent: venue.accent, championship, motif, trim: venue.trim };
+  const cloth = snooker ? mix(pool, snookerTint, .72) : pool;
+  return { id, colors: [cloth, shade(cloth, .64), venue.rails[stage % 2]], accent: venue.accent, championship: false, motif, trim: venue.trim };
 }
 
-// Challenge tables step up with the tier; timed challenges swap in an ember-lit speed table.
-const challengeTables: Record<string, { cloth: string; rail: string; accent: string; motif: Motif; trim: string }> = {
-  Rookie: { cloth: '#2f8f5b', rail: '#3d2c20', accent: '#e9e4d2', motif: 'diamond', trim: '#c9c2ad' },
-  Pro: { cloth: '#1f6fb3', rail: '#1b2230', accent: '#8fd3ff', motif: 'bars', trim: '#b9c6d6' },
-  Master: { cloth: '#4a2f6e', rail: '#16121f', accent: '#e7bf68', motif: 'crown', trim: '#e7bf68' },
-};
+// Challenge tables step up with the tier; timed challenges swap in a speed table.
+const challengeTables = finishes.challenges;
 
 export function challengeTable(tier: string, timed: boolean, snooker: boolean): CareerTable {
   const table = challengeTables[tier] ?? challengeTables.Rookie;
   const base = timed ? shade(table.cloth, .82) : table.cloth;
-  const cloth = snooker ? mix(base, snookerRed, .72) : base;
+  const cloth = snooker ? mix(base, snookerTint, .72) : base;
   return {
     id: 'challenge-' + tier + (timed ? '-timed' : ''),
-    colors: [cloth, shade(cloth, .64), timed ? '#221a1c' : table.rail],
-    accent: timed ? '#ff9d5c' : table.accent,
+    colors: [cloth, shade(cloth, .64), timed ? finishes.timed.rail : table.rail],
+    accent: timed ? finishes.timed.accent : table.accent,
     championship: false,
     motif: timed ? 'dashes' : table.motif,
-    trim: timed ? '#d98a5a' : table.trim,
+    trim: timed ? finishes.timed.trim : table.trim,
   };
 }
 

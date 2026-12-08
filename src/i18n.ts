@@ -1,4 +1,5 @@
 import finnish from './locales/fi.json';
+import { worded } from './worlds';
 
 type Catalog = Readonly<Record<string, string>>;
 export const languages = {
@@ -9,10 +10,16 @@ type Language = keyof typeof languages;
 const preferenceKey = 'billiard-language';
 let language: Language = 'en';
 
-export function t(message: string, values?: Record<string, string | number>) {
+/** Translates a string exactly as written. Prefer `t`, which first puts it in the world's own words. */
+export function translate(source: string, values?: Record<string, string | number>) {
   const catalog = languages[language].messages;
-  const translated = Object.prototype.hasOwnProperty.call(catalog, message) ? catalog[message] : message;
+  const translated = Object.prototype.hasOwnProperty.call(catalog, source) ? catalog[source] : source;
   return values ? translated.replace(/\{(\w+)\}/g, (token, name) => String(values[name] ?? token)) : translated;
+}
+
+/** Each world words the game its own way; the catalog translates that wording. */
+export function t(message: string, values?: Record<string, string | number>) {
+  return translate(worded(message), values);
 }
 
 export function installLanguagePicker(onChange?: () => void) {

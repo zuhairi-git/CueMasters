@@ -25,6 +25,8 @@ import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, rai
 import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratingFor, starReward } from './challenges';
 import { clearSession, labelGame, launch, saveSession } from './home';
 import { savedPage, savePage, savePagePanel } from './page-state';
+import { worldKey } from './experience';
+import { world } from './worlds';
 import type { Difficulty } from './difficulty';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
@@ -266,7 +268,8 @@ function syncTableSurface() {
 }
 function activeTableCanvas() { return uses2dTable() ? tvCanvas : canvas; }
 const scene = new Scene(engine);
-scene.clearColor = new Color4(0.025, 0.045, 0.09, 1);
+// Beyond the room: the club's night, or Toon Town's grape sky.
+scene.clearColor = world.art === 'toon' ? new Color4(0.26, 0.15, 0.72, 1) : new Color4(0.025, 0.045, 0.09, 1);
 const camera = new ArcRotateCamera('camera', -Math.PI / 2, 0.025, 2.5, Vector3.Zero(), scene);
 camera.lowerRadiusLimit = 0.7;
 camera.lowerBetaLimit = 0.025;
@@ -2421,12 +2424,12 @@ function refreshCityFinishes() {
 }
 refreshCityFinishes();
 try {
-  const savedFinish = localStorage.getItem('billiard-table-finish');
+  const savedFinish = localStorage.getItem(worldKey('billiard-table-finish'));
   if ([...select('tableStyle').options].some(option => option.value === savedFinish)) select('tableStyle').value = savedFinish!;
 } catch {}
 select('tableStyle').onchange = () => {
   applyTableFinish();
-  try { localStorage.setItem('billiard-table-finish', select('tableStyle').value); } catch {}
+  try { localStorage.setItem(worldKey('billiard-table-finish'), select('tableStyle').value); } catch {}
 };
 function gameState(): SavedGame {
   return { version: 1, balls, snooker, ...(nineBall ? { nineBall } : {}), versusComputer, onlineMode, turn, scores, groups, winner, breaking, shotWasBreak,

@@ -8,6 +8,39 @@ A static file host alone does not support online games.
 See the [hybrid app plan](HYBRID-APP-PLAN.md) for native builds, offline support,
 and release configuration.
 
+## Worlds
+
+Cue Master is one engine wearing two complete games. The first launch opens the **world gate**;
+**Switch world** on the home screen (or Settings → Display) returns to it.
+
+- **The Grand Club** (`premium`): the members' club. Walnut, brass and baize, five northern
+  capitals, three themes (Clubhouse, Midnight, Ivory).
+- **Toon Town** (`cartoon`): the same game as a cartoon. Flat candy colours, fat outlines, rubbery
+  motion, five towns of its own (Sunny Bay to Rocket City), two themes (Candy Pop, Neon Night)
+  and its own wording for the lobby, ranks, cues and cloths.
+
+Each world keeps its own career, coins, equipment, challenge stars, saved matches, lobby page,
+theme and table finish. The club uses the storage names the game always had, so progress from
+before the worlds existed is untouched; every other world stores the same names under its own
+prefix (`worldKey` in `src/experience.ts`). Player identity, portrait, language, sound and control
+settings are shared. Town ids differ between worlds, so the online circuit gives each world its own
+matchmaking queues and medals; invite games work across worlds because the rules and physics are
+the same.
+
+Switching reloads the page into the other world, exactly as leaving a match does, behind the
+destination's own loading screen. A world is:
+
+| Piece | Where |
+| --- | --- |
+| Towns, finals, halls, table finishes, themes, wording | `src/world-<id>.ts`, registered in `src/worlds.ts` |
+| Skin, laid over the club's base skin and downloaded on entry | `src/skin-cartoon.css`, see `skins` in `src/bootstrap.ts` |
+| Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts` |
+| Table, ball and cue drawing style | `art: 'realistic' \| 'toon'` in the world, read by `svg-table.ts`, `svg-ball.ts`, `svg-cue.ts` |
+
+To add a world, add its id to `experiences`, write its `world-<id>.ts`, give it a skin and artwork,
+add its towns file to `server/circuit.mjs`, and give it a door in `#worldGate`. `tests/worlds.test.mjs`
+fails until the world is complete and every string it says has a translation.
+
 ## Play
 
 - Choose **8-Ball**, **9-Ball** or **Snooker** on the homepage. Each game
@@ -134,7 +167,9 @@ the turn and gives the opponent ball in hand. Practice and computer games have n
 `npm test` covers collisions, friction/spin, shot power, pocket approaches, containment,
 rules, saved-state validation, cue clearance, aiming guides, QR decoding and two-client
 online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing of the club
-skin (`src/skin.css`) against WCAG AA in all themes. `npm run build` includes TypeScript
+skin (`src/skin.css`), Toon Town's (`src/skin-cartoon.css`) and the world gate (`src/gate.css`) against
+WCAG AA in all themes. `tests/worlds.test.mjs` and `tests/world-cartoon.test.mjs` check that each world is
+complete and that progress never crosses between them. `npm run build` includes TypeScript
 checking. Visual and touch/camera review is manual.
 
 ## Audio

@@ -9,6 +9,15 @@ import { installAppSettings, setTvPreference, tvPreference } from './app-setting
 import { setupPwa } from './pwa';
 import { installFeel } from './feel';
 import { isNative } from './platform';
+import { experience, experienceChosen, type Experience } from './experience';
+import { openWorldGate } from './world-gate';
+import { pageInHistory } from './page-state';
+
+// The club's skin is the base layer every world is built on. Any other world lays its own skin over it,
+// and only the players who enter that world download it.
+const skins: Partial<Record<Experience, () => Promise<unknown>>> = {
+  cartoon: () => import('./skin-cartoon.css'),
+};
 
 // Reusable for future async screens: showCueLoader('Loading match…'); hideCueLoader().
 const loader = document.querySelector<HTMLElement>('#cueLoader');
@@ -33,6 +42,8 @@ export function hideCueLoader() {
   window.setTimeout(() => { if (!loadingDepth) loader.hidden = true; }, 400);
 }
 async function start() {
+  try { await skins[experience]?.(); }
+  catch (error) { console.warn('CueMasters could not load the skin of this world.', error); }
   installDialogFallback();
   installDialogDismissal();
   installAppSettings();
@@ -45,6 +56,10 @@ async function start() {
   // The home screen waits for a player choice. Never keep its loader up
   // while awaiting that interaction.
   window.setTimeout(() => hideCueLoader(), Math.max(0, 3000 - (performance.now() - launchStarted)));
+  // A first visit starts at the world gate, unless the player arrived by an invite, a link or a match in progress.
+  const arrival = new URL(location.href).searchParams;
+  const direct = ['join', 'circuit', 'game', 'table'].some(param => arrival.has(param)) || pageInHistory()?.view === 'match';
+  if (!experienceChosen() && !direct) await openWorldGate();
   await chooseGame();
   const url = new URL(location.href);
   if (url.searchParams.get('table') === '3d') {

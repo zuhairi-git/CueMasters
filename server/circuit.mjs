@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { allowsOrigin } from './origins.mjs';
 
-const cities = JSON.parse(readFileSync(new URL('../src/cities.json', import.meta.url), 'utf8'));
+// Every world's towns: each has its own ids, so each world gets its own matchmaking queues and medals.
+const cities = ['cities.json', 'cities-cartoon.json']
+  .flatMap(file => JSON.parse(readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')));
 
 export const playerIdFor = secret => typeof secret === 'string' && /^[a-f0-9]{64}$/.test(secret)
   ? createHash('sha256').update(secret).digest('hex').slice(0, 12).toUpperCase()

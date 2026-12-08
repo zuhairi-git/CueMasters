@@ -1,4 +1,6 @@
 import { showCueLoader, hideCueLoader } from './bootstrap';
+import { experience, worldKey, type Experience } from './experience';
+import { openWorldGate } from './world-gate';
 import { cities, cityDifficulty, cityStatus, fetchOnlineProgress, getPlayerSecret, isGame, onlineMedalName, type Circuit, type Game, type Mode, type Progress } from './circuit';
 import { difficulties } from './difficulty';
 import { validGame, type SavedGame } from './saved-game';
@@ -10,23 +12,40 @@ import { careerTable, challengeTable, cityFinishes, type CareerTable } from './t
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
-import helsinki from './helsinki-harbor.svg?raw';
-import stockholm from './stockholm-skyline.svg?raw';
-import copenhagen from './copenhagen-skyline.svg?raw';
-import berlin from './berlin-skyline.svg?raw';
-import london from './london-skyline.svg?raw';
+import { world } from './worlds';
 
-const cityArt: Record<string, string> = { helsinki, stockholm, copenhagen, berlin, london };
+// Each world's illustrations are their own download: a postcard per town, and any emblems that
+// replace the ones in the page's sprite.
+const worldArt: Record<Experience, () => Promise<{ cityArt: Record<string, string>; sprite: string }>> = {
+  premium: () => import('./art-premium'),
+  cartoon: () => import('./art-cartoon'),
+};
+let cityArt: Record<string, string> = {};
+const toon = world.art === 'toon';
+
+/** Swaps the world's emblems into the sprite, so every `<use>` on the page draws them from now on. */
+function wearEmblems(sprite: string) {
+  const sheet = document.querySelector<SVGSVGElement>('.art-sprite');
+  if (!sprite || !sheet) return;
+  const fresh = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  fresh.innerHTML = sprite;
+  for (const symbol of [...fresh.children]) {
+    sheet.querySelector('#' + symbol.id)?.remove();
+    sheet.append(symbol);
+  }
+}
 const trainingNotes = ['Face a computer that attempts simple pots', 'Practice straightforward pots', 'Play a balanced opponent', 'Face planned shots', 'Face precise shots with position play'];
 
 function tableArt(level: number, venue?: CareerTable) {
-  const colors = ['#d7ac58', '#57a9d2', '#cc6e67', '#9f83ce', '#f1b368'];
+  const colors = toon ? ['#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233'] : ['#d7ac58', '#57a9d2', '#cc6e67', '#9f83ce', '#f1b368'];
   const positions = [[178, 69], [204, 54], [204, 84], [230, 40], [230, 98]];
   const balls = positions.slice(0, level).map(([x, y], index) =>
-    `<circle cx="${x}" cy="${y + 2}" r="8" fill="#082022" opacity=".55"/><circle cx="${x}" cy="${y}" r="7" fill="${colors[index]}"/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity=".48"/>`).join('');
-  const cabinet = venue?.colors[2] ?? '#805643';
-  const felt = venue?.colors[0] ?? '#265e58';
-  const accent = venue?.accent ?? '#b38662';
+    `<circle cx="${x}" cy="${y + 2}" r="8" fill="#082022" opacity="${toon ? .25 : .55}"/><circle cx="${x}" cy="${y}" r="7" fill="${colors[index]}"${toon ? ' stroke="#241663" stroke-width="2.5"' : ''}/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity="${toon ? .9 : .48}"/>`).join('');
+  const cabinet = venue?.colors[2] ?? (toon ? '#f59e2e' : '#805643');
+  const felt = venue?.colors[0] ?? (toon ? '#37b264' : '#265e58');
+  const accent = venue?.accent ?? (toon ? '#fff3b0' : '#b38662');
+  // Toon Town draws the same little table in flat paint with one fat outline, on a patch of sky.
+  const outline = toon ? ' stroke="#241663" stroke-width="4"' : '';
   // The card's rail carries the venue's motif in miniature.
   const mark = (x: number, y: number) => {
     const at = `transform="translate(${x} ${y})" fill="${accent}"`;
@@ -41,17 +60,18 @@ function tableArt(level: number, venue?: CareerTable) {
   };
   const sights = venue ? [80, 120, 200, 240].map(x => mark(x, 17.5) + mark(x, 122.5)).join('') : '';
   return `<svg class="selection-art" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
-    <path fill="#142b32" d="M0 0h320v140H0z"/>
-    <rect x="27" y="13" width="266" height="114" rx="19" fill="${cabinet}" stroke="${accent}" stroke-width="${venue?.championship ? 3 : 2}"/>
+    <path fill="${toon ? '#bfe9ff' : '#142b32'}" d="M0 0h320v140H0z"/>
+    ${toon ? '<rect x="27" y="19" width="266" height="114" rx="24" fill="#241663" opacity=".3"/>' : ''}
+    <rect x="27" y="13" width="266" height="114" rx="${toon ? 24 : 19}" fill="${cabinet}" ${toon ? outline.trim() : `stroke="${accent}" stroke-width="${venue?.championship ? 3 : 2}"`}/>
     ${venue?.championship ? '<rect x="31" y="17" width="258" height="106" rx="16" fill="none" stroke="#f3ca75" stroke-width="1"/><path d="M11 70l7-7 7 7-7 7z M295 70l7-7 7 7-7 7z" fill="#f3ca75"/>' : ''}
     ${sights}
-    <rect x="36" y="22" width="248" height="96" rx="11" fill="${felt}" stroke="${venue?.colors[1] ?? '#102e30'}" stroke-width="4"/>
+    <rect x="36" y="22" width="248" height="96" rx="11" fill="${felt}" stroke="${toon ? '#241663' : venue?.colors[1] ?? '#102e30'}" stroke-width="4"/>
     <path d="M80 25v90m80-90v90" stroke="#99cbad" stroke-width="1" opacity=".16"/>
     <path d="M43 28h234m-234 84h234" stroke="#9ddab4" stroke-width="2" opacity=".22"/>
-    <g fill="#0b2026"${venue ? ` stroke="${venue.trim}" stroke-width="1"` : ''}><circle cx="43" cy="29" r="7"/><circle cx="160" cy="25" r="7"/><circle cx="277" cy="29" r="7"/><circle cx="43" cy="111" r="7"/><circle cx="160" cy="115" r="7"/><circle cx="277" cy="111" r="7"/></g>
+    <g fill="${toon ? '#241663' : '#0b2026'}"${venue ? ` stroke="${venue.trim}" stroke-width="${toon ? 2 : 1}"` : ''}><circle cx="43" cy="29" r="7"/><circle cx="160" cy="25" r="7"/><circle cx="277" cy="29" r="7"/><circle cx="43" cy="111" r="7"/><circle cx="160" cy="115" r="7"/><circle cx="277" cy="111" r="7"/></g>
     <path d="M35 107l61-28" stroke="#d9aa76" stroke-width="4" stroke-linecap="round"/>
     <path d="M112 72l55-23" stroke="#dbf1d2" stroke-dasharray="3 5" opacity=".7"/>
-    <circle cx="107" cy="75" r="7" fill="#f5edda"/>
+    <circle cx="107" cy="75" r="7" fill="#f5edda"${toon ? ' stroke="#241663" stroke-width="2.5"' : ''}/>
     ${balls}
   </svg>`;
 }
@@ -110,9 +130,10 @@ function selectionCard(options: { title: string; subtitle: string; detail: strin
   return card;
 }
 
-const legacySaveKey = 'billiard-game-v1';
-const preferenceKey = 'cue-master-game';
-const sessionKey = (game: Game) => 'cue-master-session-' + game;
+// Saved matches, like all progress, belong to the world they were played in.
+const legacySaveKey = worldKey('billiard-game-v1');
+const preferenceKey = worldKey('cue-master-game');
+const sessionKey = (game: Game) => worldKey('cue-master-session-' + game);
 const solo: Extract<Mode, { kind: 'training' }> = { kind: 'training', game: 'pool', opponent: 'solo', difficulty: 'Medium' };
 export let launch: { mode: Mode; state?: SavedGame; awaitingOnline?: boolean } = { mode: solo };
 
@@ -191,6 +212,11 @@ export async function chooseGame() {
   const shop = document.querySelector<HTMLButtonElement>('#careerShop')!;
   const resume = document.querySelector<HTMLButtonElement>('#resumeMatch')!;
   const url = new URL(location.href);
+  try {
+    const art = await worldArt[experience]();
+    cityArt = art.cityArt;
+    wearEmblems(art.sprite);
+  } catch (error) { console.warn('CueMasters could not load the artwork of this world.', error); }
   const invite = /^[a-f0-9]{12}$/i.test(url.searchParams.get('join') ?? '');
   const page = linkedPage(url, preferredGame()) ?? savedPage() ?? { game: preferredGame(), view: 'home' };
   let game = invite ? 'pool' : page.game;
@@ -252,6 +278,12 @@ export async function chooseGame() {
     };
     updateGame();
     document.querySelector<HTMLButtonElement>('#casualOnline')!.onclick = () => start({ kind: 'casual' });
+    // Both doorways lead back to the world gate; staying simply returns to this lobby.
+    document.querySelector<HTMLButtonElement>('#switchWorld')!.onclick = () => { void openWorldGate(); };
+    document.querySelector<HTMLButtonElement>('#settingsSwitchWorld')!.onclick = () => {
+      document.querySelector<HTMLDialogElement>('#appSettings')!.close();
+      void openWorldGate();
+    };
 
     function showMainScreen() {
       request?.abort();
@@ -436,7 +468,7 @@ export async function chooseGame() {
             detail: locked && prerequisite ? t('Clear all games in {city} to unlock', { city: t(prerequisite.name) })
               : t('{cleared}/{total} games cleared', { cleared: careerClears(city, progress), total: careerStages.length })
                 + (availability === 'Completed' ? ' · ' + t('Table finish unlocked: {finish}.', { finish: t(cityFinishes[city.id].name) }) : ''),
-            status: availability, artwork: cityArt[city.id], accent: cityFinishes[city.id].colors[0],
+            status: availability, artwork: cityArt[city.id] ?? tableArt(city.level), accent: cityFinishes[city.id].colors[0],
             ribbon: cityTrophy(city, progress) ? t(cityFinals[city.id].title.replace(' Final', '')) : undefined,
             action: locked ? undefined : t('View games'),
             play: locked ? undefined : () => showStages(city),
@@ -481,7 +513,7 @@ export async function chooseGame() {
           detail: locked && prerequisite ? t('Win in {city} to unlock', { city: t(prerequisite.name) })
             : t('{wins} wins · {losses} losses', { wins: stats?.wins ?? 0, losses: stats?.losses ?? 0 }) + ' · '
               + (availability === 'Completed' ? onlineMedalName(city) : t('First win earns a city medal')),
-          artwork: cityArt[city.id], accent: cityFinishes[city.id].colors[0],
+          artwork: cityArt[city.id] ?? tableArt(city.level), accent: cityFinishes[city.id].colors[0],
           status: availability,
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Join tournament'),
           play: locked ? undefined : () => start({ kind: mode, city }),

@@ -1,4 +1,5 @@
 import { isGame, type Game } from './circuit';
+import { worldKey } from './experience';
 
 const views = ['home', 'training', 'difficulty', 'challenges', 'online', 'computer', 'stages', 'shop', 'match'] as const;
 export type PageView = typeof views[number];
@@ -9,7 +10,7 @@ export type Page = {
   panel?: 'app-settings' | 'background-settings' | 'game-settings';
 };
 
-const key = 'cue-master-page';
+const key = worldKey('cue-master-page');
 
 function validPage(value: unknown): value is Page {
   if (!value || typeof value !== 'object') return false;

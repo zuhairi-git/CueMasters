@@ -1,0 +1,498 @@
+/* Toon Town skin. Laid over the club skin (skin.css) only while the cartoon world is being played;
+   bootstrap.ts downloads it on entering that world.
+   The game is redrawn as a Saturday-morning cartoon: sticker-paper panels with fat outlines and
+   hard offset shadows, candy fills, rounded lettering, and everything squashes when pressed.
+   There is no wood, brass or cloth weave anywhere in this world: every texture is switched off.
+   Text colours are the same "ink" tokens the club skin uses and the surfaces are the same "pane"
+   tokens, so every pairing is checked by tests/contrast.test.mjs:
+   - never write a literal text colour in this file, add or reuse an --ink-* token;
+   - keep the values in the @tokens blocks literal (hex or rgba), the test reads them;
+   - each block states every token, so nothing of the club leaks through. */
+
+/* Candy Pop, the default: a sunny sky, cream sticker paper and inky navy lettering. */
+/* @tokens pop */
+:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme=ivory] {
+  --ink: #241663;
+  --ink-soft: #43357f;
+  --ink-gold: #9c1458;
+  --ink-on-gold: #241663;
+  --ink-link: #0b4a8a;
+  --ink-good: #0d5c33;
+  --ink-danger: #a3161a;
+  --ink-photo: #241663;
+  --ink-badge: #ffffff;
+  --ink-badge-good: #a8f0c0;
+  --ink-badge-gold: #ffd23f;
+  --pane-badge: #241663;
+  --plate-fill: #ffd23f;
+  --pane: #fff8ea;
+  --pane-strong: #fffdf6;
+  --pane-inset: rgba(36, 22, 99, .07);
+  --pane-control: rgba(36, 22, 99, .09);
+  --pane-gold: rgba(255, 210, 63, .3);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --grain-light: rgba(255, 255, 255, 0);
+  --grain-dark: rgba(0, 0, 0, 0);
+  --metal-light: rgba(255, 255, 255, 0);
+  --metal-dark: rgba(0, 0, 0, 0);
+  --nap-light: rgba(255, 255, 255, 0);
+  --nap-dark: rgba(0, 0, 0, 0);
+  --veil: rgba(36, 22, 99, .7);
+  --page: #8fdcff;
+  --page-glow: #a9e6ff;
+  --panel: #fff8ea;
+  --control: #ffffff;
+  --hover: #fff1c7;
+  --edge: #241663;
+  --edge-soft: rgba(36, 22, 99, .28);
+  --brass-hi: #fff3b0;
+  --brass: #ffd23f;
+  --brass-lo: #241663;
+  --baize: #37b264;
+  --baize-deep: #1f8a4c;
+  --drop: #241663;
+  --line: #241663;
+  --bubble: rgba(255, 255, 255, .45);
+}
+/* Neon Night: the same town after dark. */
+/* @tokens neon */
+:root[data-experience=cartoon][data-theme=club] {
+  --ink: #ffffff;
+  --ink-soft: #d9d2ff;
+  --ink-gold: #ffd23f;
+  --ink-on-gold: #1b0f52;
+  --ink-link: #9fe8ff;
+  --ink-good: #9df5b8;
+  --ink-danger: #ffb3c0;
+  --ink-photo: #ffffff;
+  --ink-badge: #ffffff;
+  --ink-badge-good: #a8f0c0;
+  --ink-badge-gold: #ffd23f;
+  --pane-badge: #120a3a;
+  --plate-fill: #ffd23f;
+  --pane: #33208f;
+  --pane-strong: #281873;
+  --pane-inset: rgba(0, 0, 0, .22);
+  --pane-control: rgba(255, 255, 255, .1);
+  --pane-gold: rgba(255, 210, 63, .14);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --grain-light: rgba(255, 255, 255, 0);
+  --grain-dark: rgba(0, 0, 0, 0);
+  --metal-light: rgba(255, 255, 255, 0);
+  --metal-dark: rgba(0, 0, 0, 0);
+  --nap-light: rgba(255, 255, 255, 0);
+  --nap-dark: rgba(0, 0, 0, 0);
+  --veil: rgba(18, 10, 58, .7);
+  --page: #1b0f52;
+  --page-glow: #24166b;
+  --panel: #33208f;
+  --control: #4229b0;
+  --hover: #5235c9;
+  --edge: #120a3a;
+  --edge-soft: rgba(255, 255, 255, .22);
+  --brass-hi: #fff3b0;
+  --brass: #ffd23f;
+  --brass-lo: #120a3a;
+  --baize: #37b264;
+  --baize-deep: #1f8a4c;
+  --drop: #120a3a;
+  --line: #120a3a;
+  --bubble: rgba(255, 255, 255, .22);
+}
+/* Everything drawn over the table is the same grape-and-sunshine set in both themes. */
+/* @tokens toontable */
+:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+  --ink: #ffffff;
+  --ink-soft: #d9d2ff;
+  --ink-gold: #ffd23f;
+  --ink-on-gold: #1b0f52;
+  --ink-link: #9fe8ff;
+  --ink-good: #9df5b8;
+  --ink-danger: #ffb3c0;
+  --plate-fill: #ffd23f;
+  --pane: #33208f;
+  --pane-strong: #281873;
+  --pane-inset: rgba(0, 0, 0, .22);
+  --pane-control: rgba(255, 255, 255, .1);
+  --pane-gold: rgba(255, 210, 63, .14);
+  --sheen-peak: rgba(255, 255, 255, 0);
+  --sheen-button: rgba(255, 255, 255, 0);
+  --page: #1b0f52;
+  --page-glow: #24166b;
+  --panel: #33208f;
+  --surface: #1b0f52;
+  --control: #4229b0;
+  --hover: #5235c9;
+  --edge: #120a3a;
+  --edge-soft: rgba(255, 255, 255, .22);
+  --brass-hi: #fff3b0;
+  --brass: #ffd23f;
+  --brass-lo: #120a3a;
+  --baize: #37b264;
+  --baize-deep: #1f8a4c;
+  --drop: #120a3a;
+  --line: #120a3a;
+}
+
+/* The materials. Where the club has wood, brass and weave, Toon Town has flat paint, and where the club
+   has soft shadows it has a slab of outline colour underneath. */
+:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+  --display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Baloo 2", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
+  --font: 15px ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --radius: 14px;
+  --panel-radius: 22px;
+  --wood: none;
+  --nap: none;
+  --metal: none;
+  --sheen: none;
+  --plate: none;
+  --rim: 0 0 0 0 transparent;
+  --lift: 0 6px 0 var(--line);
+  --key: 0 4px 0 var(--line);
+  --key-down: 0 1px 0 var(--line);
+  --well: inset 0 3px 0 rgba(0, 0, 0, .12);
+  --engrave: none;
+  --press: cubic-bezier(.3, 1.6, .5, 1);
+  --squash: cubic-bezier(.3, 1.8, .5, 1);
+}
+[data-experience=cartoon] body { font: var(--font); font-weight: 600; }
+[data-experience=cartoon] :focus-visible { outline: 3px solid var(--ink-gold); outline-offset: 3px; }
+
+/* ---------- The sky over Toon Town ---------- */
+/* The club's photographs and lamp stay at home: this world paints its own sunburst, and bubbles drift up it. */
+[data-experience=cartoon] .home-backdrop { display: none; }
+[data-experience=cartoon] .city-picker {
+  background-color: var(--page);
+  background-image: radial-gradient(circle at 50% 24%, transparent 0 34%, var(--page) 88%), repeating-conic-gradient(from 0deg at 50% 24%, var(--page-glow) 0 9deg, var(--page) 9deg 18deg);
+  background-size: auto;
+  color: var(--ink);
+}
+[data-experience=cartoon] .home-lamp::before { display: none; }
+[data-experience=cartoon] .home-lamp i { bottom: -40px; width: calc(var(--s, 3px) * 8); height: calc(var(--s, 3px) * 8); border: 3px solid var(--bubble); background: transparent; }
+[data-experience=cartoon] .home-lamp i:nth-child(odd) { border-radius: 30%; }
+/* Headings stand straight on the sky in the page's own ink, with a paper-cut edge underneath. */
+[data-experience=cartoon] .city-picker h1, [data-experience=cartoon] #setupTitle,
+[data-experience=cartoon] .city-picker .home-backdrop ~ .city-picker-content :is(h1, .home-tagline, #setupTitle, .tier-heading h3, .tier-heading span) {
+  color: var(--ink);
+  text-shadow: none;
+}
+[data-experience=cartoon] .city-picker h1, [data-experience=cartoon] #setupTitle { font-family: var(--display); font-weight: 900; letter-spacing: -.01em; text-transform: none; }
+[data-experience=cartoon] .city-picker .home-backdrop ~ .city-picker-content .home-tagline, [data-experience=cartoon] .home-tagline { color: var(--ink-soft); font-weight: 700; }
+[data-experience=cartoon] .tier-heading { border-bottom: 3px dashed var(--line); }
+[data-experience=cartoon] .tier-heading h3 { font-weight: 900; letter-spacing: 0; text-transform: none; }
+[data-experience=cartoon] .city-picker .home-backdrop ~ .city-picker-content .tier-heading span, [data-experience=cartoon] .tier-heading span { color: var(--ink-soft); font-weight: 700; }
+
+/* ---------- Sticker paper: one recipe for every panel ---------- */
+[data-experience=cartoon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
+.ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
+.game-status-toast:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+  border: 3px solid var(--line);
+  border-radius: var(--panel-radius);
+  background-image: none;
+  box-shadow: var(--lift);
+}
+
+/* ---------- Lobby header ---------- */
+[data-experience=cartoon] .brand-logo { border: 3px solid var(--line); border-radius: 16px; background-color: #ffffff; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .city-picker-brand { border-color: var(--line); border-radius: 16px; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .home-avatar.avatar-choice { padding: 0; border: 3px solid var(--line); background: var(--plate-fill); box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .wallet-chip, [data-experience=cartoon] #setupStatus:not(:empty) { border-radius: 999px; }
+[data-experience=cartoon] .wallet-chip { padding-inline: 8px 16px; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .wallet-chip .art { filter: none; }
+[data-experience=cartoon] .wallet-chip strong { font-weight: 900; letter-spacing: 0; }
+[data-experience=cartoon] .wallet-chip small { font-weight: 800; letter-spacing: .08em; }
+[data-experience=cartoon] .home-kicker, [data-experience=cartoon][data-theme=ivory] .home-backdrop[data-background] ~ .city-picker-content .home-kicker {
+  padding: 6px 16px;
+  border: 3px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--pane);
+  box-shadow: 0 4px 0 var(--line);
+  color: var(--ink-gold);
+  font: 900 .74rem var(--display);
+  letter-spacing: .12em;
+  transform: rotate(-2deg);
+}
+
+/* ---------- Game selector: three balls in a toy tray ---------- */
+[data-experience=cartoon] .home-games { padding: 6px; gap: 6px; border-radius: 999px; }
+[data-experience=cartoon] .home-games .home-back, [data-experience=cartoon] .home-games .home-back:not([aria-pressed="true"]) {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 900;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+[data-experience=cartoon] .home-games .home-back[aria-pressed="true"] { border-color: var(--line); background-color: var(--plate-fill); background-image: none; box-shadow: 0 3px 0 var(--line); color: var(--ink-on-gold); }
+[data-experience=cartoon] .game-ball { filter: none; }
+[data-experience=cartoon] .home-games [aria-pressed="true"] .game-ball { transform: rotate(-16deg) scale(1.2); }
+
+/* ---------- Mode cards: four big stickers, each with its own flavour ---------- */
+[data-experience=cartoon] .mode-card { --felt: #ffd23f; border: 3px solid var(--line); border-radius: var(--panel-radius); transition: transform .18s var(--squash), box-shadow .16s ease-out; }
+[data-experience=cartoon] .mode-online { --felt: #6cc4ff; }
+[data-experience=cartoon] .mode-challenges { --felt: #ff8fa0; }
+[data-experience=cartoon] .mode-training { --felt: #86e3a4; }
+[data-experience=cartoon] .mode-card::before { display: none; }
+[data-experience=cartoon] .mode-art { border: 3px solid var(--line); background-color: var(--felt); background-image: none; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .mode-art .art { filter: none; }
+[data-experience=cartoon] .mode-card .mode-title { font-weight: 900; letter-spacing: 0; text-transform: none; }
+[data-experience=cartoon] .mode-card .mode-text { font-weight: 600; }
+[data-experience=cartoon] .mode-progress { font-weight: 900; letter-spacing: .04em; }
+[data-experience=cartoon] .mode-card.mode-computer { border-color: var(--line); }
+[data-experience=cartoon] .mode-card.mode-computer .mode-title { color: var(--ink); }
+[data-experience=cartoon] .mode-cta { border: 3px solid var(--line); border-radius: 999px; background-color: var(--plate-fill); background-image: none; box-shadow: 0 4px 0 var(--line); color: var(--ink-on-gold); font-weight: 900; letter-spacing: .08em; }
+[data-experience=cartoon] .mode-card:focus-visible { outline: 3px solid var(--ink-gold); outline-offset: 4px; }
+[data-experience=cartoon] .mode-card:active, [data-experience=cartoon] .mode-card.is-pressed { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
+[data-experience=cartoon] .mode-card:active .mode-cta, [data-experience=cartoon] .mode-card.is-pressed .mode-cta { transform: none; box-shadow: 0 4px 0 var(--line); }
+@media (hover: hover) {
+  [data-experience=cartoon] .mode-card:hover { transform: translateY(-4px) rotate(-.8deg); border-color: var(--line); box-shadow: 0 10px 0 var(--line); }
+  [data-experience=cartoon] .mode-card:nth-child(even):hover { transform: translateY(-4px) rotate(.8deg); }
+  [data-experience=cartoon] .mode-card:hover .mode-art .art { transform: scale(1.14) rotate(-8deg); }
+  [data-experience=cartoon] .mode-card:hover:active { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
+}
+
+/* ---------- Buttons: chunky keys that squash ---------- */
+[data-experience=cartoon] .ui-button, [data-experience=cartoon] .ui-select { border: 3px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+[data-experience=cartoon] :is(.ui-button, .home-back, .home-action) { font-family: var(--display); font-weight: 800; letter-spacing: .01em; transition: transform .14s var(--squash), box-shadow .1s ease-out, background-color .16s ease-out; }
+[data-experience=cartoon] .ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button, .hud-action, .ui-button--primary, [aria-pressed="true"])), [data-experience=cartoon] .home-back { background-image: none; box-shadow: var(--key); text-shadow: none; }
+[data-experience=cartoon] .home-back { border: 3px solid var(--line); border-radius: 999px; background-color: var(--control); color: var(--ink); }
+[data-experience=cartoon] .home-links .home-back, [data-experience=cartoon] .career-nav .home-back { border-radius: 999px; box-shadow: var(--key); }
+[data-experience=cartoon] #resumeMatch { border-color: var(--line); background-color: var(--plate-fill); color: var(--ink-on-gold); }
+[data-experience=cartoon] .ui-button--primary:where(:not(.hud-action)), [data-experience=cartoon] .ui-button[aria-pressed="true"]:where(:not(.hud-action)), [data-experience=cartoon] .home-action {
+  border-color: var(--line);
+  background-color: var(--plate-fill);
+  background-image: none;
+  box-shadow: var(--key);
+  color: var(--ink-on-gold);
+}
+[data-experience=cartoon] .home-action { border: 3px solid var(--line); border-radius: 999px; color: var(--ink-on-gold); }
+[data-experience=cartoon] .ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):active:enabled,
+[data-experience=cartoon] .ui-button.is-pressed:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):enabled,
+[data-experience=cartoon] :is(.home-back, .home-action):is(:active, .is-pressed) { transform: translateY(3px) scale(.97); filter: none; box-shadow: var(--key-down); }
+[data-experience=cartoon] .settings-languages [aria-pressed="true"] { background-color: var(--plate-fill); color: var(--ink-on-gold); }
+[data-experience=cartoon] .install-help { border-radius: var(--panel-radius); }
+[data-experience=cartoon] .ui-select { background-color: var(--control); background-image: none; box-shadow: 0 3px 0 var(--line); font-weight: 700; }
+[data-experience=cartoon] .ui-check { font-weight: 700; }
+[data-experience=cartoon] .ui-check input { width: 28px; height: 28px; border: 3px solid var(--line); border-radius: 9px; background: var(--control); box-shadow: 0 3px 0 var(--line); }
+[data-experience=cartoon] .ui-check input:checked { background: var(--plate-fill); box-shadow: 0 3px 0 var(--line), inset 0 0 0 4px var(--control); }
+[data-experience=cartoon] .volume-row input[type="range"]::-webkit-slider-runnable-track { height: 14px; border: 3px solid var(--line); border-radius: 999px; background: var(--control); box-shadow: none; }
+[data-experience=cartoon] .volume-row input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -10px; border: 3px solid var(--line); background: var(--plate-fill); box-shadow: 0 3px 0 var(--line); }
+[data-experience=cartoon] .volume-row input[type="range"]::-moz-range-track { height: 8px; border: 3px solid var(--line); border-radius: 999px; background: var(--control); box-shadow: none; }
+[data-experience=cartoon] .volume-row input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid var(--line); background: var(--plate-fill); box-shadow: 0 3px 0 var(--line); }
+[data-experience=cartoon] .spin-switch::before { border: 3px solid var(--line); background: var(--control); box-shadow: none; }
+[data-experience=cartoon] .spin-switch span { border: 3px solid var(--line); background: var(--pane); box-shadow: none; }
+[data-experience=cartoon] .spin-switch[aria-checked="true"]::before { background: var(--plate-fill); }
+[data-experience=cartoon] .spin-switch[aria-checked="true"] span { background: var(--pane); }
+
+/* ---------- Selection screens: postcards pinned to the sky ---------- */
+[data-experience=cartoon] #setupStatus:not(:empty) { padding: 7px 16px; font-weight: 700; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .selection-card { --card-accent: var(--line); padding: 7px; border: 3px solid var(--line); border-radius: var(--panel-radius); transition: transform .18s var(--squash), box-shadow .16s ease-out; }
+[data-experience=cartoon] .selection-card:is(:hover, :focus-visible) { background-color: var(--pane); background-image: none; border-color: var(--line); }
+[data-experience=cartoon] button.selection-card:is(:active, .is-pressed) { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
+@media (hover: hover) {
+  [data-experience=cartoon] button.selection-card:hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 10px 0 var(--line); }
+  [data-experience=cartoon] button.selection-card:nth-child(even):hover { transform: translateY(-4px) rotate(.6deg); }
+  [data-experience=cartoon] button.selection-card:hover:active { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
+}
+[data-experience=cartoon] .selection-scene { border: 3px solid var(--line); border-radius: 15px; box-shadow: none; }
+[data-experience=cartoon] .selection-scene::after { background: none; box-shadow: none; }
+[data-experience=cartoon] .selection-title { font-weight: 900; letter-spacing: 0; text-transform: none; }
+[data-experience=cartoon] .selection-subtitle { color: var(--ink-gold); font-weight: 900; letter-spacing: .04em; }
+[data-experience=cartoon] .selection-detail { color: var(--ink-soft); font-weight: 600; }
+[data-experience=cartoon] .selection-action {
+  border: 3px solid var(--line);
+  border-radius: 999px;
+  background: var(--plate-fill);
+  box-shadow: 0 3px 0 var(--line);
+  color: var(--ink-on-gold);
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+/* The final is a prize ticket: sunshine paper with a candy-striped edge. */
+[data-experience=cartoon] .selection-card[data-final], [data-experience=cartoon] .selection-card[data-final]:is(:hover, :focus-visible) {
+  border-color: var(--line);
+  background-color: var(--pane);
+  background-image: linear-gradient(135deg, var(--pane-gold), var(--pane-gold));
+  background-size: auto;
+  box-shadow: 0 6px 0 var(--line), 0 0 0 4px var(--plate-fill), 0 10px 0 4px var(--line);
+}
+[data-experience=cartoon] .selection-card[data-final] .selection-title { color: var(--ink-gold); }
+[data-experience=cartoon] .selection-card[data-status="locked"] .selection-scene > :not(.lock-art) { filter: grayscale(1) brightness(.6); }
+[data-experience=cartoon] .selection-card[data-status] .selection-scene > svg.lock-art { filter: none; }
+[data-experience=cartoon] :is(.city-status, [data-status="locked"] .city-status, [data-status="completed"] .city-status) { padding: 4px 11px 4px 8px; border: 2px solid #ffffff; border-radius: 999px; background: var(--pane-badge); color: var(--ink-badge); font-weight: 900; letter-spacing: .04em; }
+[data-experience=cartoon] [data-status="completed"] .city-status { color: var(--ink-badge-good); }
+[data-experience=cartoon] .selection-number { border: 3px solid var(--ink-badge-gold); border-radius: 50%; background: var(--pane-badge); color: var(--ink-badge-gold); box-shadow: none; font-weight: 900; }
+[data-experience=cartoon] .selection-ribbon { border: 3px solid var(--line); border-radius: 999px; background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); box-shadow: 0 3px 0 var(--line); font-weight: 900; transform: rotate(-3deg); }
+
+/* ---------- Dialogs: speech bubbles ---------- */
+[data-experience=cartoon] .ui-dialog { border: 4px solid var(--line); border-radius: 28px; background-color: var(--pane-strong); box-shadow: 0 10px 0 var(--line); color: var(--ink); }
+[data-experience=cartoon] .ui-dialog::backdrop { background: rgba(27, 15, 82, .78); }
+[data-experience=cartoon] .ui-dialog h2, [data-experience=cartoon] .settings-heading h2 { font-family: var(--display); font-weight: 900; letter-spacing: -.01em; text-shadow: none; text-transform: none; }
+[data-experience=cartoon] .ui-dialog :is(h2, strong, label, h3) { color: var(--ink); }
+[data-experience=cartoon] .ui-dialog :is(p, small), [data-experience=cartoon] .ui-field, [data-experience=cartoon] .settings-note { color: var(--ink-soft); }
+[data-experience=cartoon] .ui-dialog legend, [data-experience=cartoon] .eyebrow, [data-experience=cartoon] .barcode-heading { color: var(--ink-gold); font-weight: 900; letter-spacing: .1em; }
+[data-experience=cartoon] .ui-dialog fieldset { border: 3px dashed var(--edge-soft); border-radius: 18px; background: var(--pane-inset); box-shadow: none; }
+[data-experience=cartoon] .ui-dialog-actions { border-top: 3px dashed var(--edge-soft); }
+[data-experience=cartoon] .modal-header { border-bottom: 3px dashed var(--edge-soft); }
+[data-experience=cartoon] .modal-header-avatar { border: 3px solid var(--line); background: var(--plate-fill); }
+[data-experience=cartoon] :is(.modal-close, .toast-dismiss) { border: 3px solid var(--line); border-radius: 50%; background-color: var(--control); color: var(--ink); }
+[data-experience=cartoon] .ball-on-detail-card, [data-experience=cartoon] #invite { border: 3px dashed var(--edge-soft); border-radius: 18px; }
+[data-experience=cartoon] .avatar-choice { border: 3px solid var(--line); background: var(--pane-inset); transition: transform .2s var(--squash), box-shadow .16s ease-out; }
+[data-experience=cartoon] .avatar-choice[aria-pressed="true"] { border-color: var(--line); box-shadow: 0 0 0 4px var(--plate-fill), 0 0 0 7px var(--line); }
+[data-experience=cartoon] .tone-label { font-weight: 900; letter-spacing: .06em; }
+[data-experience=cartoon] .tone-swatch::before { background: var(--tone); box-shadow: 0 0 0 3px var(--line); }
+[data-experience=cartoon] .tone-swatch[aria-pressed="true"]::before { transform: scale(1.12); box-shadow: 0 0 0 3px var(--line), 0 0 0 6px var(--plate-fill), 0 0 0 9px var(--line); }
+@media (hover: hover) { [data-experience=cartoon] .avatar-choice:hover { transform: translateY(-4px) scale(1.1) rotate(-4deg); } }
+/* Toon Town has one sky; the club's wallpaper picker stays in the club. */
+[data-experience=cartoon] .display-settings .ui-field:has(#openHomeBackground) { display: none; }
+/* The pause menu: a stack of fat keys with a sunshine dot on each. */
+[data-experience=cartoon] #mobileGameMenu .hud-action { border: 3px solid var(--line); border-radius: 18px; background-color: var(--control); background-image: none; box-shadow: var(--key); color: var(--ink); text-shadow: none; }
+[data-experience=cartoon] #mobileGameMenu .hud-action > svg { border: 3px solid var(--line); background: var(--plate-fill); box-shadow: none; color: var(--ink-on-gold); }
+[data-experience=cartoon] #mobileGameMenu .hud-label { font-weight: 900; letter-spacing: 0; }
+[data-experience=cartoon] #mobileGameMenu .hud-action::after { border-color: var(--ink); border-width: 3px 3px 0 0; }
+[data-experience=cartoon] #mobileGameMenu .hud-action:is([aria-pressed="true"], :hover:enabled) { border-color: var(--line); background-color: var(--hover); color: var(--ink); }
+[data-experience=cartoon] #mobileGameMenu .hud-action:is(:active, .is-pressed):enabled { transform: translateY(3px) scale(.98); box-shadow: var(--key-down); }
+
+/* ---------- Match HUD: a toy dashboard round the table ---------- */
+@media (min-width: 601px) {
+  [data-experience=cartoon] header.game-hud > :is(.game-heading, #score, nav) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
+  [data-experience=cartoon] header.game-hud .game-city, [data-experience=cartoon] .final-match .game-city { color: var(--ink-gold); font-weight: 900; text-shadow: none; }
+  [data-experience=cartoon] header.game-hud #score .player-score .player-name { font-weight: 900; letter-spacing: 0; }
+}
+[data-experience=cartoon] .final-match header.game-hud > .game-heading { border-color: var(--plate-fill); }
+[data-experience=cartoon] footer.game-hud, [data-experience=cartoon] .camera-zoom.game-hud { border: 3px solid var(--line); border-radius: 22px; }
+[data-experience=cartoon] header.game-hud #score .player-score, [data-experience=cartoon] .compact-hud header.game-hud #score .player-score {
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  background: var(--pane-strong);
+  box-shadow: none;
+  transition: transform .25s var(--squash), border-color .2s ease-out, box-shadow .2s ease-out;
+}
+/* The player at the table gets a sunshine outline and stands a little taller. */
+[data-experience=cartoon] header.game-hud #score .player-score.active, [data-experience=cartoon] .compact-hud header.game-hud #score .player-score.active {
+  border-color: var(--plate-fill);
+  background: linear-gradient(180deg, var(--pane-gold), var(--pane-gold)), var(--pane-strong);
+  box-shadow: 0 0 0 3px var(--line), 0 5px 0 3px var(--line);
+}
+[data-experience=cartoon] header.game-hud #score::after { width: 10px; height: 10px; border: 2px solid var(--line); border-radius: 50%; background: var(--plate-fill); transform: translate(-50%, -50%); }
+[data-experience=cartoon] .player-avatar { box-shadow: 0 0 0 2px var(--line); }
+[data-experience=cartoon] .ball-on:not([hidden]), [data-experience=cartoon] header.game-hud #shotClock:not([hidden]), [data-experience=cartoon] #shotClock:not([hidden]) { border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(180deg, var(--pane-gold), var(--pane-gold)), var(--pane-strong); font-weight: 900; }
+[data-experience=cartoon] header.game-hud #shotClock.urgent, [data-experience=cartoon] #shotClock.urgent { border-color: var(--ink-danger); background: var(--pane-strong); }
+[data-experience=cartoon] .game-hud .hud-action, [data-experience=cartoon] header.game-hud #openSettings { border: 3px solid var(--line); border-radius: 14px; background-color: var(--control); background-image: none; box-shadow: 0 3px 0 var(--line); color: var(--ink); transition: transform .14s var(--squash), box-shadow .1s ease-out, background-color .16s ease-out; }
+@media (hover: hover) { [data-experience=cartoon] .game-hud .hud-action:hover:enabled { border-color: var(--line); background-color: var(--hover); background-image: none; color: var(--ink); transform: translateY(-2px) rotate(-3deg); box-shadow: 0 5px 0 var(--line); } }
+@media (hover: none) { [data-experience=cartoon] .game-hud .hud-action:hover:enabled { border-color: var(--line); background-color: var(--control); background-image: none; color: var(--ink); } }
+[data-experience=cartoon] .game-hud .hud-action:is(:active, .is-pressed):enabled { transform: translateY(3px) scale(.95); box-shadow: 0 0 0 var(--line); }
+[data-experience=cartoon] .game-hud .hud-action[aria-pressed="true"], [data-experience=cartoon] .game-hud .hud-action[aria-pressed="true"]:hover:enabled { border-color: var(--line); background-color: var(--plate-fill); background-image: none; box-shadow: 0 3px 0 var(--line); color: var(--ink-on-gold); }
+[data-experience=cartoon] footer.game-hud #powerValue { font-weight: 900; }
+/* The power control: the cue lies in a grassy tray and the meter is a row of sweets. */
+[data-experience=cartoon] footer.game-hud #stroke { border: 3px solid var(--line); border-radius: 16px; background-color: var(--baize-deep); background-image: none; box-shadow: inset 0 4px 0 rgba(0, 0, 0, .22); }
+[data-experience=cartoon] footer.game-hud .power-track { height: 10px; border: 2px solid var(--line); border-radius: 999px; background: rgba(0, 0, 0, .45); box-shadow: none; }
+[data-experience=cartoon] footer.game-hud .power-track span { background: linear-gradient(90deg, #6fe08f, #ffd23f 55%, #ff5a6e); }
+[data-experience=cartoon] footer.game-hud #tip { border: 3px solid var(--line); outline: 0; box-shadow: 0 3px 0 var(--line); }
+[data-experience=cartoon] #panTable[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--plate-fill); }
+[data-experience=cartoon] #cameraZoom::-webkit-slider-thumb { background: var(--plate-fill); box-shadow: 0 0 0 3px var(--line); }
+[data-experience=cartoon] #cameraZoom::-moz-range-thumb { background: var(--plate-fill); box-shadow: 0 0 0 3px var(--line); }
+[data-experience=cartoon] #fineAim { border: 3px solid var(--line); border-radius: 14px; background: var(--pane-strong); box-shadow: none; }
+@media (max-width: 600px) {
+  [data-experience=cartoon] header.game-hud > #score { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
+  [data-experience=cartoon] .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
+  [data-experience=cartoon] header.game-hud #careerObjective { border-radius: 999px; }
+  [data-experience=cartoon] .compact-hud .game-hud .player-score, [data-experience=cartoon] .compact-hud .game-hud .player-score.active { border-radius: 14px; }
+  [data-experience=cartoon] .mobile-ball-on { border: 3px solid var(--line); border-radius: 14px; box-shadow: none; }
+  [data-experience=cartoon] .game-hud #mobileMenu { border: 3px solid var(--line); border-radius: 14px; background-color: var(--plate-fill); color: var(--ink-on-gold); }
+  [data-experience=cartoon] footer.game-hud, [data-experience=cartoon] .compact-hud footer.game-hud { border-radius: 20px; }
+  [data-experience=cartoon] .camera-zoom.game-hud { border: 3px solid var(--line); border-radius: 16px; box-shadow: none; }
+}
+
+/* ---------- Over the table ---------- */
+/* The table stands on the same sunburst as the lobby instead of the club's dark floor. */
+[data-experience=cartoon] #svgTable { background: radial-gradient(circle at 50% 50%, transparent 0 38%, var(--page) 96%), repeating-conic-gradient(from 0deg at 50% 50%, var(--page-glow) 0 9deg, var(--page) 9deg 18deg) var(--page); }
+html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page); }
+[data-experience=cartoon] #pocketPicker:not([hidden]), [data-experience=cartoon] :is(.fullscreen-notice, .shot-highlight, .game-status-toast):not([hidden]) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane-strong); }
+[data-experience=cartoon] .shot-highlight:not([hidden]) { border-color: var(--plate-fill); box-shadow: 0 0 0 3px var(--line), 0 6px 0 3px var(--line); }
+[data-experience=cartoon] .shot-highlight-art { filter: none; }
+[data-experience=cartoon] .shot-highlight-copy strong { font-weight: 900; letter-spacing: 0; text-shadow: none; text-transform: none; }
+/* Calls pop up like comic-book sound effects. */
+[data-experience=cartoon] .shot-callout:not([hidden]), [data-experience=cartoon] .shot-callout:not([data-tone="great"]) {
+  padding: 8px 24px;
+  border: 4px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--pane-strong);
+  background-image: none;
+  box-shadow: 0 6px 0 var(--line);
+  color: var(--ink-gold);
+  font-weight: 900;
+  text-shadow: none;
+}
+[data-experience=cartoon] .shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--line); background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); }
+[data-experience=cartoon] .shot-callout[data-tone="warn"]:not([data-tone="great"]) { border-color: var(--line); color: var(--ink-danger); }
+/* Match intro: a title card on a spinning sunburst. */
+[data-experience=cartoon] .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, rgba(67, 38, 184, .95), rgba(27, 15, 82, .97) 78%); color: var(--ink); }
+[data-experience=cartoon] .match-intro[data-kind="final"]:not([hidden]) { background: radial-gradient(ellipse at center, rgba(120, 16, 80, .96), rgba(27, 15, 82, .97) 76%); }
+[data-experience=cartoon] .intro-title, [data-experience=cartoon] .match-intro[data-kind="final"] .intro-title { font-weight: 900; letter-spacing: -.01em; text-shadow: 0 5px 0 var(--line); text-transform: none; }
+[data-experience=cartoon] .intro-eyebrow { font-weight: 900; letter-spacing: .16em; }
+[data-experience=cartoon] .intro-seat { border: 4px solid var(--line); box-shadow: 0 0 0 4px var(--plate-fill), 0 0 0 8px var(--line), 0 8px 0 8px var(--line); }
+[data-experience=cartoon] .intro-vs { width: 54px; height: 54px; border: 4px solid var(--line); background-color: var(--plate-fill); background-image: none; box-shadow: 0 4px 0 var(--line); color: var(--ink-on-gold); font-weight: 900; transform: rotate(-8deg); }
+[data-experience=cartoon] .intro-versus { border: 3px solid var(--line); border-radius: 999px; background: var(--pane-control); font-weight: 800; }
+[data-experience=cartoon] .intro-hint { font-weight: 800; }
+
+/* ---------- Result screen: a prize card ---------- */
+[data-experience=cartoon] .result-backdrop:not([hidden]) { background: rgba(27, 15, 82, .8); }
+[data-experience=cartoon] .game-notice:not([hidden]) { border: 4px solid var(--line); border-radius: 28px; background-color: var(--pane-strong); box-shadow: 0 10px 0 var(--line); }
+[data-experience=cartoon] .game-notice[data-outcome="win"]:not([hidden]) { border-color: var(--plate-fill); box-shadow: 0 0 0 4px var(--line), 0 10px 0 4px var(--line); }
+[data-experience=cartoon] .game-notice strong { font-weight: 900; text-shadow: none; }
+[data-experience=cartoon] .game-notice .eyebrow { font-weight: 900; }
+[data-experience=cartoon] .game-notice .ui-button { box-shadow: var(--key); }
+[data-experience=cartoon] .result-trophy svg, [data-experience=cartoon] .result-stars .star, [data-experience=cartoon] .result-crown { filter: none; }
+[data-experience=cartoon] .result-reward { border: 3px solid var(--line); border-radius: 999px; background: var(--pane-inset); box-shadow: none; font-weight: 900; }
+[data-experience=cartoon] .result-winner { border: 2px solid var(--line); border-radius: 999px; background: var(--plate-fill); color: var(--ink-on-gold); font-weight: 900; letter-spacing: .04em; }
+[data-experience=cartoon] .result-player .avatar-illustration { box-shadow: 0 0 0 3px var(--line); }
+[data-experience=cartoon] .result-player.is-winner .avatar-illustration { box-shadow: 0 0 0 4px var(--plate-fill), 0 0 0 7px var(--line); }
+[data-experience=cartoon] .is-winner .result-rays { background: repeating-conic-gradient(from 0deg, var(--plate-fill) 0 10deg, transparent 10deg 20deg); opacity: .55; }
+[data-experience=cartoon] .confetti-piece { width: 11px; height: 11px; border-radius: 50%; }
+[data-experience=cartoon] .confetti-piece.streamer { width: 8px; height: 22px; border-radius: 999px; }
+[data-experience=cartoon] .avatar-illustration { background: var(--plate-fill); }
+
+/* ---------- Motion: the whole town is made of rubber ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  [data-experience=cartoon] .screen:not([hidden]) { animation: toon-screen .4s var(--squash) backwards; }
+  [data-experience=cartoon] .screen:not([hidden]) .mode-card { animation: toon-pop .5s var(--squash) backwards; }
+  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(2) { animation-delay: .07s; }
+  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(3) { animation-delay: .14s; }
+  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(4) { animation-delay: .21s; }
+  [data-experience=cartoon] .mode-art .art { animation: toon-bob 2.6s ease-in-out infinite; }
+  [data-experience=cartoon] .mode-card:nth-child(2) .mode-art .art { animation-delay: -.6s; }
+  [data-experience=cartoon] .mode-card:nth-child(3) .mode-art .art { animation-delay: -1.2s; }
+  [data-experience=cartoon] .mode-card:nth-child(4) .mode-art .art { animation-delay: -1.8s; }
+  [data-experience=cartoon] .selection-card { animation-name: toon-pop; animation-duration: .42s; animation-timing-function: var(--squash); }
+  [data-experience=cartoon] .ui-dialog[open] { animation: toon-pop .32s var(--squash) backwards; }
+  [data-experience=cartoon] .shot-callout:not([hidden]) { animation: toon-boing .5s var(--squash) backwards; }
+  [data-experience=cartoon] .match-intro:not([hidden]) .intro-title { animation: toon-boing .6s var(--squash) .2s backwards; }
+  [data-experience=cartoon] header.game-hud #score .player-score.active { transform: translateY(-2px); }
+  [data-experience=cartoon] .home-kicker { animation: toon-wiggle 3.4s ease-in-out infinite; }
+}
+@keyframes toon-screen { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes toon-pop { from { opacity: 0; transform: scale(.7) rotate(-4deg); } }
+@keyframes toon-boing { 0% { opacity: 0; transform: scale(.3) rotate(-10deg); } 60% { opacity: 1; transform: scale(1.14) rotate(3deg); } }
+@keyframes toon-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
+@keyframes toon-wiggle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+
+/* ---------- Screen sizes ---------- */
+@media (max-width: 520px) {
+  [data-experience=cartoon] .home-games { border-radius: 22px; }
+  [data-experience=cartoon] .wallet-chip { padding-inline: 6px 10px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-experience=cartoon] .intro-vs { width: 40px; height: 40px; }
+}
+/* Low graphics and reduced motion: the stickers stop wobbling and the bubbles stop rising. */
+html[data-fx="low"][data-experience=cartoon] .home-lamp i { display: none; }
+html[data-fx="low"][data-experience=cartoon] .city-picker { background-image: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-experience=cartoon] :is(.mode-card, .selection-card, .ui-button, .home-back, .home-action, .hud-action, .avatar-choice) { transition: none; }
+  [data-experience=cartoon] .home-kicker { transform: none; }
+}

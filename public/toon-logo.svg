@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 72" role="img" aria-label="Cue Master · Toon Town">
+  <g transform="rotate(-6 36 36)">
+    <rect x="5" y="5" width="62" height="62" rx="20" fill="#ffd23f" stroke="#241663" stroke-width="4"/>
+    <circle cx="36" cy="37" r="21" fill="#33255c" stroke="#241663" stroke-width="3.5"/>
+    <circle cx="36" cy="28.5" r="8.5" fill="#fff" stroke="#241663" stroke-width="2"/>
+    <text x="36" y="32.6" text-anchor="middle" fill="#241663" font-family="system-ui,sans-serif" font-size="11.5" font-weight="900">8</text>
+    <ellipse cx="29.5" cy="42" rx="2.8" ry="3.6" fill="#fff"/><ellipse cx="42.5" cy="42" rx="2.8" ry="3.6" fill="#fff"/>
+    <circle cx="30.3" cy="42.8" r="1.4" fill="#241663"/><circle cx="43.3" cy="42.8" r="1.4" fill="#241663"/>
+    <path d="M30 49q6 5.5 12 0" fill="#ff5a6e" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M21.5 28a15 15 0 0 1 6-7" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <text x="82" y="41" fill="#241663" stroke="#241663" stroke-width="1.2" stroke-linejoin="round" font-family="ui-rounded,'SF Pro Rounded','Arial Rounded MT Bold','Nunito','Segoe UI',system-ui,sans-serif" font-size="35" font-weight="900" letter-spacing="-1">Cue Master</text>
+  <g transform="rotate(-2 140 57)">
+    <rect x="82" y="47" width="116" height="19" rx="9.5" fill="#ff5a8a" stroke="#241663" stroke-width="2.5"/>
+    <text x="140" y="60.6" text-anchor="middle" fill="#fff" font-family="ui-rounded,'SF Pro Rounded','Arial Rounded MT Bold','Nunito','Segoe UI',system-ui,sans-serif" font-size="11" font-weight="900" letter-spacing="2.2">TOON TOWN</text>
+  </g>
+  <path d="m222 50 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6-4.4-4.2 6-.8z" fill="#ffd23f" stroke="#241663" stroke-width="2.2" stroke-linejoin="round"/>
+</svg>

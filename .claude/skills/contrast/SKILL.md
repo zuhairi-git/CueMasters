@@ -35,6 +35,22 @@ A failure prints the theme, the ink, the pane stack, the place, the ratio and th
 broke it. Fix the tokens (darker pane, lighter/darker ink, weaker sheen or wash); never lower
 the threshold and never delete a pairing to get green.
 
+## Worlds
+
+The game has two worlds (see README → Worlds). The club's skin is `src/skin.css`; Toon Town lays
+`src/skin-cartoon.css` over it, and the world gate between them is `src/gate.css`. All three follow
+the same rules and are read by the same test:
+
+- Toon Town's `@tokens` blocks are `pop` (Candy Pop, `data-theme="ivory"`), `neon` (Neon Night,
+  `data-theme="club"`) and `toontable` (everything over the cloth). `pop` and `neon` state **every**
+  token, so nothing of the club shows through; the test fails if one is missing.
+- Every club pairing is re-run for Toon Town automatically (`toonPairs`), over its own backdrops:
+  `toonpage` (both tones of the sunburst, with and without a bubble) and `toonfelt` (every colour in
+  the cartoon world's finishes, plus white and black). Plates are poured from `--plate-fill`.
+- Text unique to Toon Town or the gate (match intro washes, the loader, each door) has its own
+  pairings in `toonPairs` and `gatePairs`. Add to those when you add text there.
+- A new cloth or rail colour in `src/world-cartoon.ts` is picked up by `toonfelt` on its own.
+
 ## Rules when changing anything visual
 
 1. **No literal text colours.** Use an existing `--ink-*` token. Need a new one? Add it to every

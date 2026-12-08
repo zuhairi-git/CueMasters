@@ -1,4 +1,5 @@
 import type { Game } from './circuit';
+import { worldKey } from './experience';
 import { rack } from './physics';
 
 export const challengeTiers = ['Rookie', 'Pro', 'Master'] as const;
@@ -91,7 +92,7 @@ export function challengeLayout(challenge: Challenge) {
   return balls;
 }
 
-const completionKey = (challenge: Challenge) => 'cue-master-challenge-' + challenge.game + '-' + challenge.id;
+const completionKey = (challenge: Challenge) => worldKey('cue-master-challenge-' + challenge.game + '-' + challenge.id);
 
 /** Best star rating earned so far: 0 when the challenge has not been cleared. */
 export function challengeStars(challenge: Challenge) {

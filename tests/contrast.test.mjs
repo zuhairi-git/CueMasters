@@ -1,4 +1,5 @@
-// Text contrast for the club skin (src/skin.css), checked without a browser.
+// Text contrast for every world's skin, checked without a browser: the club (src/skin.css),
+// Toon Town (src/skin-cartoon.css) and the world gate between them (src/gate.css).
 // Each pairing below is one place text is drawn: an ink token, the surface and
 // any washes under it, the lightest and darkest the surface's texture can make
 // it, and the brightest and darkest things that can sit behind it.
@@ -6,8 +7,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { loadSource } from './load-source.mjs';
 
-const css = await readFile(new URL('../src/skin.css', import.meta.url), 'utf8');
+const sheet = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8');
+const css = await sheet('skin.css');
+const toonCss = await sheet('skin-cartoon.css');
+const gateCss = await sheet('gate.css');
+const { cartoon } = await loadSource('world-cartoon');
 
 function parse(color) {
   const value = color.trim();
@@ -40,23 +46,39 @@ function ratio(first, second) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const blocks = {};
-for (const [, name, body] of css.matchAll(/\/\* @tokens (\w+) \*\/[^{]*\{([^}]*)\}/g)) {
-  blocks[name] = Object.fromEntries([...body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)]
-    .map(([, token, value]) => [token, value.trim()]));
+function tokenBlocks(source) {
+  const found = {};
+  for (const [, name, body] of source.matchAll(/\/\* @tokens (\w+) \*\/[^{]*\{([^}]*)\}/g)) {
+    found[name] = Object.fromEntries([...body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)]
+      .map(([, token, value]) => [token, value.trim()]));
+  }
+  return found;
 }
+const blocks = tokenBlocks(css);
+const toonBlocks = tokenBlocks(toonCss);
+const gateBlocks = tokenBlocks(gateCss);
 // Midnight, ivory and the table overlays only restate what differs from the default theme.
 const themes = {
   club: blocks.club,
   midnight: { ...blocks.club, ...blocks.midnight },
   ivory: { ...blocks.club, ...blocks.ivory },
   table: { ...blocks.club, ...blocks.table },
+  // Toon Town states every token in each of its themes; its table overlays restate what differs from Candy Pop.
+  pop: toonBlocks.pop,
+  neon: toonBlocks.neon,
+  toontable: { ...toonBlocks.pop, ...toonBlocks.toontable },
+  gate: gateBlocks.gate,
+  gatecartoon: gateBlocks.gatecartoon,
+  gatepremium: gateBlocks.gatepremium,
 };
 
 // What can end up behind a surface.
 const brightestPhoto = '#ffe9b8'; // lamp highlights in the lounge photographs
 const felt = ['#58b4e8', '#258bd0', '#199d85', '#b44876', '#851e39', '#a86d36', '#535f80', '#0b2233', '#1a2b40', '#080f1d'];
 const artwork = ['#ffffff', '#000000'];
+const coloursIn = value => typeof value === 'string' ? (/^#[0-9a-f]{6}$/i.test(value) ? [value] : [])
+  : value && typeof value === 'object' ? Object.values(value).flatMap(coloursIn) : [];
+const toonFelt = [...new Set([...coloursIn(cartoon.finishes), ...artwork])];
 const backdrops = {
   // Veiled photographs, plus the brightest point of the Emerald and Twilight glow backgrounds.
   photo: tokens => [over(tokens['--veil'], brightestPhoto), over(tokens['--veil'], '#000000'), '#2d6b54', '#46457a', '#071513', '#0e1024'],
@@ -64,6 +86,12 @@ const backdrops = {
   loader: () => ['#1a5a44', '#0f3d2e', '#071a14'],
   page: tokens => [tokens['--page'], tokens['--page-glow']],
   felt: () => felt,
+  // Toon Town's sky: both tones of the sunburst, with and without a bubble drifting across them.
+  toonpage: tokens => [tokens['--page'], tokens['--page-glow'], over(tokens['--bubble'], tokens['--page']), over(tokens['--bubble'], tokens['--page-glow'])],
+  // Every cloth, rail and fitting Toon Town can put on a table, plus pure white and black for good measure.
+  toonfelt: () => toonFelt,
+  toonloader: () => ['#4b2ec6', '#4326b8', over('#1d0f6b99', '#4326b8')],
+  gate: tokens => [tokens['--gate-toon'], tokens['--gate-club']],
   artwork: () => artwork,
   none: () => ['#000000'],
 };
@@ -83,6 +111,9 @@ const finishes = {
   // A photo backdrop under the lamp vignette, which only ever darkens.
   lamp: () => [[], ['rgba(0, 0, 0, .55)']],
   flat: () => [[]],
+  // The club's door on the world gate: the walnut tile and sheen, and the brass plate's highlight.
+  gatewood: () => [[], ['rgba(255, 255, 255, .07)', 'rgba(255, 240, 210, .07)'], ['rgba(0, 0, 0, .16)']],
+  gateplate: () => [[], ['rgba(255, 255, 255, .3)'], ['rgba(0, 0, 0, .14)']],
 };
 
 const pageThemes = ['club', 'midnight', 'ivory'];
@@ -129,6 +160,37 @@ const pairs = [
   { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
+// Toon Town wears the same components, so it is held to the same pairings: its two themes for the lobby,
+// its table set over the cloth. Its plates are poured from --plate-fill, and it has no textures to survive.
+const toonIntroWashes = ['rgba(67, 38, 184, .95)', 'rgba(27, 15, 82, .97)', 'rgba(120, 16, 80, .96)'];
+const toonBackdrop = { photo: 'toonpage', page: 'toonpage', felt: 'toonfelt' };
+const toonPairs = [
+  ...pairs.filter(pair => !/^(match intro|start-up)/.test(pair.where)).map(pair => ({
+    ...pair,
+    where: 'Toon Town: ' + pair.where,
+    themes: [...(pair.themes.includes('club') ? ['pop', 'neon'] : []), ...(pair.themes.includes('table') ? ['toontable'] : [])],
+    on: pair.on.map(surface => surface === '--ink-gold' && pair.ink === '--ink-on-gold' ? '--plate-fill' : surface),
+    over: [...new Set(pair.over.map(name => toonBackdrop[name] ?? name))],
+    finish: 'flat',
+  })),
+  ...toonIntroWashes.flatMap(wash => [
+    ...mainInks.map(ink => ({ where: 'Toon Town: match intro (' + wash + ')', themes: ['toontable'], ink, on: [wash], over: ['toonfelt'], finish: 'flat' })),
+    { where: 'Toon Town: match intro hint at the dimmest point of its pulse (' + wash + ')', themes: ['toontable'], ink: '--ink-soft', alpha: .85, on: [wash], over: ['toonfelt'], finish: 'flat' },
+    { where: 'Toon Town: match intro versus pill (' + wash + ')', themes: ['toontable'], ink: '--ink', on: [wash, '--pane-control'], over: ['toonfelt'], finish: 'flat' },
+  ]),
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'Toon Town: sunshine wash on the prize ticket and the player at the table', themes: ['pop', 'neon', 'toontable'], ink, on: ['--pane-strong', '--pane-gold'], over: ['none'], finish: 'flat' })),
+  { where: 'Toon Town: start-up screen label on the sunburst', themes: ['toontable'], ink: '#ffffff', on: [], over: ['toonloader'], finish: 'flat' },
+];
+// The world gate: its own lettering on both halves of the hallway, and each door in its own world's colours.
+const gatePairs = [
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'world gate heading and lead', themes: ['gate'], ink, on: [], over: ['gate'], finish: 'flat' })),
+  ...mainInks.map(ink => ({ where: 'Toon Town door', themes: ['gatecartoon'], ink, on: ['--pane'], over: ['none'], finish: 'flat' })),
+  { where: 'Toon Town door button', themes: ['gatecartoon'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
+  ...mainInks.map(ink => ({ where: 'Grand Club door', themes: ['gatepremium'], ink, on: ['--pane'], over: ['none'], finish: 'gatewood' })),
+  { where: 'Grand Club door button', themes: ['gatepremium'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'gateplate' },
+];
+const allPairs = [...pairs, ...toonPairs, ...gatePairs];
+
 function weakest(pair, tokens) {
   const colour = value => value.startsWith('--') ? tokens[value] : value;
   const behind = pair.over.flatMap(name => backdrops[name](tokens));
@@ -163,7 +225,7 @@ test('every theme defines the ink and pane tokens with literal colours', () => {
 
 test('text meets WCAG AA on every surface, in every theme, over the brightest and darkest backdrops', () => {
   const failures = [];
-  for (const pair of pairs) {
+  for (const pair of allPairs) {
     for (const name of pair.themes) {
       const { contrast, backdrop, surface } = weakest(pair, themes[name]);
       if (contrast < (pair.min ?? AA)) {
@@ -174,17 +236,42 @@ test('text meets WCAG AA on every surface, in every theme, over the brightest an
   assert.deepEqual(failures, []);
 });
 
-test('no ink token is left unchecked and the stylesheet never bypasses the tokens', () => {
-  const checked = new Set(pairs.map(pair => pair.ink));
-  const inks = new Set(Object.values(blocks).flatMap(tokens => Object.keys(tokens)).filter(token => token.startsWith('--ink')));
-  assert.deepEqual([...inks].filter(ink => !checked.has(ink)), [], 'every --ink-* token needs a pairing above');
+test('no ink token is left unchecked and no stylesheet bypasses the tokens', () => {
+  const sheets = [
+    { name: 'skin.css', source: css, defined: blocks, checkedBy: pairs },
+    { name: 'skin-cartoon.css', source: toonCss, defined: toonBlocks, checkedBy: toonPairs },
+    { name: 'gate.css', source: gateCss, defined: gateBlocks, checkedBy: gatePairs },
+  ];
+  for (const { name, source, defined, checkedBy } of sheets) {
+    const themed = new Set(Object.keys(defined));
+    const checked = new Set(checkedBy.filter(pair => pair.themes.some(theme => themed.has(theme))).map(pair => pair.ink));
+    const inks = new Set(Object.values(defined).flatMap(tokens => Object.keys(tokens)).filter(token => token.startsWith('--ink')));
+    assert.deepEqual([...inks].filter(ink => !checked.has(ink)), [], 'every --ink-* token in ' + name + ' needs a pairing above');
 
-  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const literal = [...rules.matchAll(/(?:^|[;{\s])color\s*:\s*([^;}]+)/g)].map(match => match[1].trim())
-    .filter(value => !/^(var\(--ink[\w-]*\)|inherit|color-mix\(in srgb, var\(--ink[\w-]*\) \d+%, transparent\))( !important)?$/.test(value));
-  assert.deepEqual(literal, [], 'text colours in skin.css must be --ink-* tokens');
-  const usedInks = new Set([...rules.matchAll(/color\s*:[^;}]*var\((--ink[\w-]*)\)/g)].map(match => match[1]));
-  assert.deepEqual([...usedInks].filter(ink => !inks.has(ink)), [], 'an undefined ink token is used');
+    const rules = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    const literal = [...rules.matchAll(/(?:^|[;{\s])color\s*:\s*([^;}]+)/g)].map(match => match[1].trim())
+      .filter(value => !/^(var\(--ink[\w-]*\)|inherit|color-mix\(in srgb, var\(--ink[\w-]*\) \d+%, transparent\))( !important)?$/.test(value));
+    assert.deepEqual(literal, [], 'text colours in ' + name + ' must be --ink-* tokens');
+    const usedInks = new Set([...rules.matchAll(/color\s*:[^;}]*var\((--ink[\w-]*)\)/g)].map(match => match[1]));
+    assert.deepEqual([...usedInks].filter(ink => !inks.has(ink)), [], 'an undefined ink token is used in ' + name);
+  }
+});
+
+test('each Toon Town theme states every token, so nothing of the club shows through', () => {
+  assert.deepEqual(Object.keys(toonBlocks).sort(), ['neon', 'pop', 'toontable']);
+  assert.deepEqual(Object.keys(gateBlocks).sort(), ['gate', 'gatecartoon', 'gatepremium']);
+  const clubTokens = [...new Set([...Object.keys(blocks.club), ...Object.keys(blocks.ivory), ...Object.keys(blocks.midnight)])];
+  for (const name of ['pop', 'neon']) {
+    assert.deepEqual(clubTokens.filter(token => !toonBlocks[name][token]), [], name + ' leaves these to the club');
+    assert.deepEqual(Object.keys(toonBlocks.pop).filter(token => !toonBlocks[name][token]), [], name + ' is missing tokens Candy Pop defines');
+  }
+  // Over the table the club pins --panel, --control and --hover per theme; Toon Town has to pin them again.
+  for (const token of [...Object.keys(blocks.table), '--plate-fill', '--surface']) {
+    assert.ok(toonBlocks.toontable[token], 'the Toon Town table set restates ' + token);
+  }
+  for (const tokens of [...Object.values(toonBlocks), ...Object.values(gateBlocks)]) {
+    for (const [token, value] of Object.entries(tokens)) assert.doesNotThrow(() => parse(value), token + ' must be a hex or rgba() literal');
+  }
 });
 
 test('a textured surface always states its own colour', () => {

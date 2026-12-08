@@ -4,6 +4,10 @@ import { ballMarkings } from './ball-markings';
 import { cushions, length, pocketMouthRadius, pockets, radius, width, type Ball } from './physics';
 
 import type { PocketDropPose } from './pocket-drop';
+import { world } from './worlds';
+
+// The room behind the table: the club's night-blue floor, or Toon Town's grape sky.
+const floor = world.art === 'toon' ? '#4326b8' : '#080f20';
 
 export const calledPocketColor = '#ffdc38';
 export const calledPocketBorderWidth = 0.018;
@@ -98,7 +102,7 @@ export class TvTable {
       ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
     };
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
-    ctx.fillStyle = '#080f20'; ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
+    ctx.fillStyle = floor; ctx.fillRect(0, 0, this.screenWidth, this.screenHeight);
     const { venue } = state;
     const [felt, cushion, wood] = tableFinish(state.tableStyle, state.snooker, venue);
     const trim = venue?.trim ?? '#c5ab79';

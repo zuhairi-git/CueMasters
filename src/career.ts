@@ -1,4 +1,6 @@
-import { cities, computerProgress, type City, type Game } from './circuit';
+import { cities, computerProgress, games, type City, type Game } from './circuit';
+import { experience, worldKey, type Experience } from './experience';
+import { world, type Final } from './worlds';
 import { difficulties } from './difficulty';
 import { t } from './i18n';
 import { cityFinishes } from './table-finishes';
@@ -18,13 +20,7 @@ export const careerStages = [
 ] as const;
 
 // Every city ends in its own final: a named champion, a series format and a house rule.
-export const cityFinals: Record<string, { title: string; champion: string; racks: number; breaks: 'you' | 'champion' | 'alternate'; twist: string }> = {
-  helsinki: { title: 'Harbor Cup Final', champion: 'Aino Virtanen', racks: 2, breaks: 'you', twist: 'You break every rack.' },
-  stockholm: { title: 'Amber Crown Final', champion: 'Elsa Lindqvist', racks: 2, breaks: 'champion', twist: 'The champion breaks every rack.' },
-  copenhagen: { title: 'Canal Masters Final', champion: 'Magnus Holm', racks: 2, breaks: 'alternate', twist: 'Breaks alternate, champion first.' },
-  berlin: { title: 'Iron Gate Final', champion: 'Lena Brandt', racks: 3, breaks: 'alternate', twist: 'A long race to three. Breaks alternate.' },
-  london: { title: 'London Championship', champion: 'Sir Edmund Clarke', racks: 3, breaks: 'alternate', twist: 'The grand final on the gold table.' },
-};
+export const cityFinals: Record<string, Final> = world.finals;
 export const sixRedCount = 6;
 
 export function careerOpening(city: City, stage: number, game: Game, round: number, random = Math.random) {
@@ -33,7 +29,7 @@ export function careerOpening(city: City, stage: number, game: Game, round: numb
   const { opening: [x, z] } = careerStages[stage];
   const final = careerStage(city, stage, game);
   const opener = !final.final ? careerStages[stage].opener
-    : final.breaks === 'you' ? 0 : final.breaks === 'champion' ? 1 : city.id === 'copenhagen' ? 1 : 0;
+    : final.breaks === 'you' ? 0 : final.breaks === 'champion' ? 1 : cityFinals[city.id].championOpens ? 1 : 0;
   if (final.sixRed) for (let index = sixRedCount + 1; index <= 15; index++) balls[index].pocketed = true;
   const openingX = round % 2 ? -x : x;
   Object.assign(balls[0], snooker ? { x: openingX * .48, z: -.755 + (z + .65) * .45 } : { x: openingX, z });
@@ -62,8 +58,8 @@ export function careerOpening(city: City, stage: number, game: Game, round: numb
 export function careerStage(city: City, index: number, game: Game = 'pool') {
   const final = index === careerStages.length - 1 ? cityFinals[city.id] : undefined;
   const snooker = game === 'snooker';
-  // Snooker finals are quick six-red frames until the full-frame London championship.
-  const sixRed = Boolean(final) && snooker && city.id !== 'london';
+  // Snooker finals are quick six-red frames until the full-frame grand final.
+  const sixRed = Boolean(final) && snooker && !final?.fullFrames;
   const racksToWin = final ? snooker ? 2 : final.racks : 1;
   return {
     ...careerStages[index],
@@ -104,17 +100,27 @@ export const careerBonus = { coins: 10, points: 25 };
 export const careerGoal = 'Win without scratching';
 
 const key = 'billiard-career-v1';
-const careerKey = (game: Game) => game === 'snooker' ? 'snooker-career-v1' : game === 'nineball' ? 'nineball-career-v1' : key;
+const careerKey = (game: Game, world: Experience = experience) => worldKey(game === 'snooker' ? 'snooker-career-v1' : game === 'nineball' ? 'nineball-career-v1' : key, world);
 
-export function careerProgress(game: Game = 'pool'): Career {
+export function careerProgress(game: Game = 'pool', world: Experience = experience): Career {
   try {
-    const saved = JSON.parse(localStorage.getItem(careerKey(game)) ?? 'null') as Career | null;
+    const saved = JSON.parse(localStorage.getItem(careerKey(game, world)) ?? 'null') as Career | null;
     if (saved?.clears && typeof saved.clears === 'object' && Array.isArray(saved.owned)
       && Number.isSafeInteger(saved.coins) && saved.coins >= 0
       && Number.isSafeInteger(saved.points) && saved.points >= 0
       && saved.owned.includes(saved.equipped)) return { ...saved, bonuses: saved.bonuses ?? {} };
   } catch {}
   return { clears: {}, bonuses: {}, coins: 0, points: 0, owned: ['Carbon Black'], equipped: 'Carbon Black' };
+}
+
+/** How far a player has come in a world, across all three games: what its door on the world gate shows. */
+export function worldStanding(world: Experience) {
+  const careers = games.map(game => careerProgress(game, world));
+  return {
+    cleared: careers.reduce((sum, career) => sum + Object.values(career.clears).reduce((games, city) => games + Object.keys(city).length, 0), 0),
+    coins: careers.reduce((sum, career) => sum + career.coins, 0),
+    rank: careerRank(Math.max(...careers.map(career => career.points))),
+  };
 }
 
 export function careerCue(game: Game = 'pool') {
