@@ -1,21 +1,110 @@
-export const radius = 0.035;
 export const width = 1.27;
 export const length = 2.54;
-// Pocket openings are sized against the ball: a pool corner mouth is two balls
-// wide, a snooker mouth is tighter and its drop is cut closer to the cushion nose.
+/** Every cushion nose overhangs the bed by this much, so the playing area is 1.26 m by 2.53 m. */
+export const noseInset = 0.005;
+const noseX = width / 2 - noseInset;
+const noseZ = length / 2 - noseInset;
+
+// The bed is shared, so each game is scaled onto it from its official table.
+//
+// Pool (WPA): a 2540 x 1270 mm playing surface, this bed to within a centimetre, with 57.15 mm
+// balls. Corner mouths are 4.5-4.625 in (2.00-2.06 balls) with facings cut at 142 degrees to
+// the cushion, side mouths 5-5.125 in (2.22-2.28 balls) at 104 degrees, and the slate shelf
+// runs 1-2.25 in (0.44-1.0 balls) into a corner and 0-0.375 in into a side pocket.
+//
+// Snooker (WPBSA): a 3569 x 1778 mm playing area, which is this bed's 2.008:1 nose to nose at
+// 1:1.411, with 52.5 mm balls. Pockets are cut to templates rather than published sizes: about
+// 3.5 in (1.69 balls) across the fall of a corner and 4.1 in (1.98 balls) across a middle pocket,
+// between cushions that curve into the pocket instead of ending in a point.
+//
+// Balls are larger than table scale so they can be read and aimed on a phone: pool at 1.22x
+// (the ball of a seven- to eight-foot table) and snooker at 1.40x, which keeps a snooker ball
+// three quarters the size of a pool ball. Everything about a pocket is measured in balls, so
+// its ratio to the ball stays the official one whatever the ball's size.
+//
+// Two allowances for play, found by rolling balls into every pocket at a range of angles and
+// speeds: a pool corner's shelf is a little under the WPA minimum so a slow ball that touches
+// a facing still drops, and the drop of a pool side pocket reaches 0.4 of a ball inside the
+// cushion line, because the whole drop has to fit within the rail behind it.
 export type TableGame = 'pool' | 'snooker';
-type TableSpec = { corner: number; side: number; cornerMouth: number; sideMouth: number; cornerOffset: number; sideOffset: number };
+type PocketSpec = {
+  /** Gap between the cushions where they stop turning into the pocket, in balls: the mouth in pool, the fall in snooker. */
+  opening: number;
+  /** Radius of the curve a cushion makes into the pocket, in balls. Pool cushions end in a point. */
+  jawRadius: number;
+  /** Angle between the cushion nose and the pocket facing, in degrees. */
+  facing: number;
+  /** Radius of the drop, in balls. */
+  hole: number;
+  /** Cloth between the line across the cushion ends and the lip of the drop, in balls. */
+  shelf: number;
+};
+type TableSpec = {
+  /** Ball radius in metres. */
+  ball: number;
+  corner: PocketSpec;
+  side: PocketSpec;
+};
+/** Metres on this bed per metre of a real snooker table. */
+export const snookerScale = (width - 2 * noseInset) / 1.778;
 export const tableSpecs: Record<TableGame, TableSpec> = {
-  pool: { corner: 0.106, side: 0.076, cornerMouth: 0.070, sideMouth: 0.064, cornerOffset: 0.010, sideOffset: 0.022 },
-  snooker: { corner: 0.094, side: 0.068, cornerMouth: 0.062, sideMouth: 0.058, cornerOffset: 0.006, sideOffset: 0.018 },
+  pool: {
+    ball: 0.035,
+    corner: { opening: 2.04, jawRadius: 0, facing: 142, hole: 1, shelf: 0.36 },
+    side: { opening: 2.25, jawRadius: 0, facing: 104, hole: 0.92, shelf: -0.4 },
+  },
+  snooker: {
+    ball: 0.02625 * 1.4 * snookerScale,
+    corner: { opening: 1.69, jawRadius: 1, facing: 135, hole: 0.9, shelf: 0.75 },
+    side: { opening: 1.98, jawRadius: 0.35, facing: 100, hole: 0.95, shelf: -0.05 },
+  },
 };
 export let tableGame: TableGame = 'pool';
 let spec = tableSpecs.pool;
-export let cornerOpening = spec.corner;
-export let sideOpening = spec.side;
+/** Ball radius of the game on the table. */
+export let radius = spec.ball;
+/** How far from the corner of the bed each cushion's straight nose stops. */
+export let cornerOpening = 0;
+/** Half the gap between the straight cushion noses either side of a middle pocket. */
+export let sideOpening = 0;
 export const pockets: { x: number; z: number }[] = [];
+/** The two jaws of each pocket, in the order of `pockets`: points from the end of a cushion nose into the drop. */
+export const pocketJaws: [number, number][][][] = [];
+/**
+ * Where to send a ball to pot it, in the order of `pockets`. Straight pool facings turn a ball
+ * in towards the middle of the drop, so that is the target. Curved snooker jaws do not: from an
+ * angle the middle of the drop lies behind the near jaw, so the target is the middle of the way in.
+ */
+export const pocketTargets: { x: number; z: number }[] = [];
 
-export const pocketMouthRadius = (pocket: { z: number }) => pocket.z === 0 ? spec.sideMouth : spec.cornerMouth;
+/** Radius of the drop a pocket shows on the table. */
+export const pocketMouthRadius = (pocket: { z: number }) => (pocket.z === 0 ? spec.side : spec.corner).hole * 2 * radius;
+
+/** Snooker's baulk line, the D and the six colour spots, measured from the cushion faces. */
+export const snookerMarks = (() => {
+  const baulk = -noseZ + 0.737 * snookerScale;
+  const d = 0.292 * snookerScale;
+  return {
+    baulk, d,
+    // Yellow, green, brown, blue, pink, black.
+    spots: [[d, baulk], [-d, baulk], [0, baulk], [0, 0], [0, noseZ / 2], [0, noseZ - 0.324 * snookerScale]] as [number, number][],
+  };
+})();
+/** Pool's head string and foot spot sit a quarter of the table from each end. */
+export const poolMarks = { headString: -noseZ / 2, footSpot: noseZ / 2 };
+
+/**
+ * Where the cue ball may go for the break: behind the head string in pool, inside the D in
+ * snooker. Moves a requested spot to the nearest place that is allowed.
+ */
+export function breakPlacement(x: number, z: number, snooker: boolean) {
+  if (!snooker) return { x, z: Math.min(z, poolMarks.headString) };
+  const { baulk, d } = snookerMarks;
+  z = Math.min(z, baulk);
+  const reach = Math.hypot(x, z - baulk);
+  if (reach <= d) return { x, z };
+  return { x: x * d / reach, z: baulk + (z - baulk) * d / reach };
+}
 
 function halfOverlapDistance(mouth: number) {
   // The overlap of the two discs is the sum of their circular segments.
@@ -54,13 +143,17 @@ export interface Ball {
 
 export function rack(snooker = false, random?: () => number): Ball[] {
   const make = (x: number, z: number): Ball => ({ x, z, vx: 0, vz: 0, pocketed: false, spinX: 0, spinZ: 0, sideSpin: 0 });
-  const balls = [make(0, -0.65)];
+  const ball = tableSpecs[snooker ? 'snooker' : 'pool'].ball;
+  const [yellow, green, brown, blue, pink, black] = snookerMarks.spots;
   // Leave room for millimetre-scale differences in how a new rack is set up.
-  const spacing = 2 * radius + (random ? 0.0025 : 0.0005);
+  const spacing = 2 * ball + (random ? 0.0025 : 0.0005);
+  // Pool racks with the apex ball on the foot spot; snooker's reds sit just behind the pink.
+  const apex = snooker ? pink[1] + 2 * ball + 0.002 : poolMarks.footSpot;
+  const balls = [snooker ? make(-0.56 * snookerMarks.d, snookerMarks.baulk - 0.03) : make(0, -0.65)];
   for (let row = 0; row < 5; row++) {
     for (let column = 0; column <= row; column++) {
       const jitter = () => random && row ? (random() - 0.5) * 0.0016 : 0;
-      balls.push(make((column - row / 2) * spacing + jitter(), 0.48 + row * spacing * Math.sqrt(3) / 2 + jitter()));
+      balls.push(make((column - row / 2) * spacing + jitter(), apex + row * spacing * Math.sqrt(3) / 2 + jitter()));
     }
   }
   if (!snooker) {
@@ -68,10 +161,7 @@ export function rack(snooker = false, random?: () => number): Ball[] {
     [balls[5], balls[8]] = [balls[8], balls[5]];
     [balls[7], balls[11]] = [balls[11], balls[7]];
   }
-  if (snooker) {
-    balls[0] = make(-0.12, -0.77);
-    balls.push(make(0.22, -0.74), make(-0.22, -0.74), make(0, -0.74), make(0, 0), make(0, 0.40), make(0, 1.05));
-  }
+  if (snooker) for (const [x, z] of [yellow, green, brown, blue, pink, black]) balls.push(make(x, z));
   return balls;
 }
 
@@ -82,12 +172,12 @@ export function rack(snooker = false, random?: () => number): Ball[] {
  */
 export function nineBallRack(random?: () => number): Ball[] {
   const balls = rack(false);
-  const spacing = 2 * radius + (random ? 0.0025 : 0.0005);
+  const spacing = 2 * tableSpecs.pool.ball + (random ? 0.0025 : 0.0005);
   const slots: [number, number][] = [];
   [1, 2, 3, 2, 1].forEach((count, row) => {
     for (let column = 0; column < count; column++) {
       const jitter = () => random && row ? (random() - 0.5) * 0.0016 : 0;
-      slots.push([(column - (count - 1) / 2) * spacing + jitter(), 0.48 + row * spacing * Math.sqrt(3) / 2 + jitter()]);
+      slots.push([(column - (count - 1) / 2) * spacing + jitter(), poolMarks.footSpot + row * spacing * Math.sqrt(3) / 2 + jitter()]);
     }
   });
   const others = [2, 3, 4, 5, 6, 7, 8];
@@ -119,37 +209,93 @@ type Sound = (kind: 'ball' | 'rail' | 'pocket', strength: number, ball?: Ball) =
 type Cushion = { ax: number; az: number; bx: number; bz: number; jaw?: boolean };
 // Match the six visible cushions, leaving actual openings at all six pockets.
 export const cushions: Cushion[] = [];
+
+/**
+ * One side of a pocket: from the end of a cushion's straight nose, round the curve of the jaw
+ * if it has one, then down the facing until it is level with the middle of the drop.
+ * `t` runs along the rail towards the pocket and `n` points out of the table.
+ */
+function buildJaw(ex: number, ez: number, tx: number, tz: number, nx: number, nz: number, pocket: PocketSpec, centre: { x: number; z: number }) {
+  const turn = (180 - pocket.facing) * Math.PI / 180;
+  const curve = pocket.jawRadius * 2 * radius;
+  const points: [number, number][] = [[ex, ez]];
+  if (curve > 0) {
+    const steps = Math.ceil(turn / (Math.PI / 15));
+    for (let i = 1; i <= steps; i++) {
+      const angle = turn * i / steps;
+      const out = curve * (1 - Math.cos(angle)), along = curve * Math.sin(angle);
+      points.push([ex + nx * out + tx * along, ez + nz * out + tz * along]);
+    }
+  }
+  const fx = tx * Math.cos(turn) + nx * Math.sin(turn), fz = tz * Math.cos(turn) + nz * Math.sin(turn);
+  const [lx, lz] = points[points.length - 1];
+  const reach = (centre.x - lx) * fx + (centre.z - lz) * fz;
+  if (reach > 1e-6) points.push([lx + fx * reach, lz + fz * reach]);
+  for (let i = 1; i < points.length; i++) {
+    cushions.push({ ax: points[i - 1][0], az: points[i - 1][1], bx: points[i][0], bz: points[i][1], jaw: true });
+  }
+  pocketJaws[pockets.indexOf(centre)].push(points);
+}
+
+/** Gap between the straight cushion noses for a pocket whose jaws curve in to its narrowest opening. */
+function mouthWidth(pocket: PocketSpec, betweenRails: number) {
+  const turn = (180 - pocket.facing) * Math.PI / 180;
+  // A curved jaw closes on the pocket until it runs parallel with the way in.
+  const closing = Math.min(turn, betweenRails / 2);
+  const narrowing = Math.sin(closing) * Math.sin(betweenRails / 2) - (1 - Math.cos(closing)) * Math.cos(betweenRails / 2);
+  return (pocket.opening + 2 * pocket.jawRadius * narrowing) * 2 * radius;
+}
+
 /** Rebuilds the pockets and cushions for a game. Both arrays are updated in place. */
 export function configureTable(game: TableGame) {
   tableGame = game;
   spec = tableSpecs[game];
-  cornerOpening = spec.corner;
-  sideOpening = spec.side;
-  sideDropDistance = halfOverlapDistance(spec.sideMouth);
-  cornerDropDistance = halfOverlapDistance(spec.cornerMouth);
+  radius = spec.ball;
+  const ball = 2 * radius;
+  // Cushions meet at a right angle across a corner and run straight past a middle pocket.
+  const cornerMouth = mouthWidth(spec.corner, Math.PI / 2);
+  const sideMouth = mouthWidth(spec.side, Math.PI);
+  cornerOpening = noseInset + cornerMouth / Math.SQRT2;
+  sideOpening = sideMouth / 2;
+  sideDropDistance = halfOverlapDistance(spec.side.hole * ball);
+  cornerDropDistance = halfOverlapDistance(spec.corner.hole * ball);
+  // The drop starts a shelf's depth behind the line across the cushion ends.
+  const cornerReach = ((spec.corner.shelf + spec.corner.hole) * ball - cornerMouth / 2) / Math.SQRT2;
+  const sideReach = (spec.side.shelf + spec.side.hole) * ball;
   pockets.length = 0;
   pockets.push(...[-1, 1].flatMap(side =>
     [-1, 0, 1].map(end => ({
-      x: side * (width / 2 + (end === 0 ? spec.sideOffset : spec.cornerOffset)),
-      z: end === 0 ? 0 : end * (length / 2 + spec.cornerOffset),
+      x: side * (noseX + (end === 0 ? sideReach : cornerReach)),
+      z: end === 0 ? 0 : end * (noseZ + cornerReach),
     }))
   ));
   cushions.length = 0;
-  const throat = spec.side * 0.53;
+  pocketJaws.length = 0;
+  pocketJaws.push(...pockets.map(() => []));
   for (const side of [-1, 1]) {
-    const x = side * (width / 2 - 0.005);
-    const z = side * (length / 2 - 0.005);
+    const x = side * noseX;
+    const z = side * noseZ;
     for (const end of [-1, 1]) {
       cushions.push({ ax: x, az: end * sideOpening, bx: x, bz: end * (length / 2 - cornerOpening) });
     }
     cushions.push({ ax: -width / 2 + cornerOpening, az: z, bx: width / 2 - cornerOpening, bz: z });
-    // Angled jaws funnel balls into the wells instead of leaving gaps into the room.
     for (const end of [-1, 1]) {
-      cushions.push({ ax: x, az: end * sideOpening, bx: side * (width / 2 + 0.064), bz: end * throat, jaw: true });
-      cushions.push({ ax: x, az: end * (length / 2 - cornerOpening), bx: side * (width / 2 + 0.056), bz: end * (length / 2 - 0.019), jaw: true });
-      cushions.push({ ax: side * (width / 2 - cornerOpening), az: end * (length / 2 - 0.005), bx: side * (width / 2 - 0.019), bz: end * (length / 2 + 0.056), jaw: true });
+      const corner = pockets[(side < 0 ? 0 : 3) + end + 1];
+      buildJaw(x, end * sideOpening, 0, -end, side, 0, spec.side, pockets[side < 0 ? 1 : 4]);
+      buildJaw(x, end * (length / 2 - cornerOpening), 0, end, side, 0, spec.corner, corner);
+      buildJaw(side * (width / 2 - cornerOpening), end * noseZ, side, 0, 0, end, spec.corner, corner);
     }
   }
+  pocketTargets.length = 0;
+  pocketTargets.push(...pockets.map((pocket, index) => {
+    const { jawRadius } = pocket.z === 0 ? spec.side : spec.corner;
+    if (!jawRadius) return { ...pocket };
+    const [[first], [second]] = pocketJaws[index];
+    const x = (first[0] + second[0]) / 2, z = (first[1] + second[1]) / 2;
+    // Curved jaws carry the way in a little past the line across the cushion ends.
+    const deeper = jawRadius * 0.25 * ball / Math.hypot(pocket.x - x, pocket.z - z);
+    return { x: x + (pocket.x - x) * deeper, z: z + (pocket.z - z) * deeper };
+  }));
 }
 configureTable('pool');
 

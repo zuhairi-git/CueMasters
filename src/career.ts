@@ -4,7 +4,7 @@ import { world, type Final } from './worlds';
 import { difficulties } from './difficulty';
 import { t } from './i18n';
 import { cityFinishes } from './table-finishes';
-import { nineBallRack, rack, radius } from './physics';
+import { nineBallRack, rack, snookerMarks, tableSpecs } from './physics';
 
 export const careerStages = [
   { title: 'Opening Match', rating: 0, opening: [0, -.65], opener: 0 },
@@ -32,10 +32,12 @@ export function careerOpening(city: City, stage: number, game: Game, round: numb
     : final.breaks === 'you' ? 0 : final.breaks === 'champion' ? 1 : cityFinals[city.id].championOpens ? 1 : 0;
   if (final.sixRed) for (let index = sixRedCount + 1; index <= 15; index++) balls[index].pocketed = true;
   const openingX = round % 2 ? -x : x;
-  Object.assign(balls[0], snooker ? { x: openingX * .48, z: -.755 + (z + .65) * .45 } : { x: openingX, z });
+  // Snooker opens from inside the D, just behind the baulk line.
+  Object.assign(balls[0], snooker ? { x: openingX * 2.18 * snookerMarks.d, z: snookerMarks.baulk - .015 + (z + .65) * .45 } : { x: openingX, z });
   // The cue ball never starts touching another ball: slide it along the baulk
   // side of the D until it has clear cloth around it.
   const cue = balls[0];
+  const radius = tableSpecs[snooker ? 'snooker' : 'pool'].ball;
   const clear = (cx: number) => balls.every((ball, index) => !index || ball.pocketed
     || Math.hypot(ball.x - cx, ball.z - cue.z) >= 2 * radius + 0.012);
   if (!clear(cue.x)) {

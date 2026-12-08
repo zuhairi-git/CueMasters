@@ -1,4 +1,4 @@
-import { length, width, radius, pockets, type Ball } from './physics';
+import { breakPlacement, length, width, radius, pockets, type Ball } from './physics';
 
 export type RemoteKey = 'left' | 'right' | 'up' | 'down' | 'ok' | 'back';
 export function remoteKey(key: string, code: number): RemoteKey | undefined {
@@ -7,13 +7,17 @@ export function remoteKey(key: string, code: number): RemoteKey | undefined {
 }
 
 // Screen directions follow the fitted overhead camera, including portrait screens.
-export function remotePlacement(balls: Ball[], placement: 'break' | 'foul', key: RemoteKey, alpha: number) {
+export function remotePlacement(balls: Ball[], placement: 'break' | 'foul', key: RemoteKey, alpha: number, snooker = false) {
   const horizontal = key === 'right' ? 1 : key === 'left' ? -1 : 0;
   const vertical = key === 'up' ? 1 : key === 'down' ? -1 : 0;
-  const x = Math.max(-width / 2 + radius, Math.min(width / 2 - radius,
-    balls[0].x + 0.025 * (-horizontal * Math.sin(alpha) - vertical * Math.cos(alpha))));
-  const z = Math.max(-length / 2 + radius, Math.min(placement === 'break' ? -length / 4 : length / 2 - radius,
-    balls[0].z + 0.025 * (horizontal * Math.cos(alpha) - vertical * Math.sin(alpha))));
+  const free = {
+    x: Math.max(-width / 2 + radius, Math.min(width / 2 - radius,
+      balls[0].x + 0.025 * (-horizontal * Math.sin(alpha) - vertical * Math.cos(alpha)))),
+    z: Math.max(-length / 2 + radius, Math.min(length / 2 - radius,
+      balls[0].z + 0.025 * (horizontal * Math.cos(alpha) - vertical * Math.sin(alpha)))),
+  };
+  // A break is taken from behind the head string, or from the D in snooker.
+  const { x, z } = placement === 'break' ? breakPlacement(free.x, free.z, snooker) : free;
   if (pockets.some(p => Math.hypot(p.x - x, p.z - z) < 0.085) ||
       balls.slice(1).some(b => !b.pocketed && Math.hypot(b.x - x, b.z - z) < 2 * radius + 0.001)) return;
   return { x, z };

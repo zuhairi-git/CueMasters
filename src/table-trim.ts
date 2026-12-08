@@ -1,7 +1,7 @@
 import { DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { cornerOpening, length, pocketMouthRadius, sideOpening, width } from './physics';
+import { cornerOpening, length, pocketMouthRadius, pockets, sideOpening, width } from './physics';
+import { outlineDistance, pocketOutline, type Point } from './pocket-outline';
 
-type Point = [number, number];
 type Pocket = { x: number; z: number };
 
 export const railDepth = 0.122;
@@ -59,20 +59,6 @@ export function buildStraightRail(scene: Scene, material: StandardMaterial, side
   return finish(mesh.convertToFlatShadedMesh(), material);
 }
 
-function distanceToEdge(hull: Point[], [dx, dz]: Point) {
-  for (let i = 0; i < hull.length; i++) {
-    const [x, z] = hull[i];
-    const [nextX, nextZ] = hull[(i + 1) % hull.length];
-    const ex = nextX - x, ez = nextZ - z;
-    const cross = dx * ez - dz * ex;
-    if (Math.abs(cross) < 1e-9) continue;
-    const fraction = (x * dz - z * dx) / cross;
-    const distance = (x * ez - z * ex) / cross;
-    if (fraction >= -1e-9 && fraction <= 1 + 1e-9 && distance > 0) return distance;
-  }
-  throw new Error('Pocket surround must enclose the pocket centre');
-}
-
 export function buildPocket(scene: Scene, pocket: Pocket, wood: StandardMaterial, plate: StandardMaterial, leather: StandardMaterial, liner: StandardMaterial) {
   const side = Math.sign(pocket.x);
   const end = Math.sign(pocket.z) || 1;
@@ -81,21 +67,15 @@ export function buildPocket(scene: Scene, pocket: Pocket, wood: StandardMaterial
   const innerX = width / 2 - Math.abs(pocket.x);
   const innerZ = length / 2 - Math.abs(pocket.z);
   const outerX = innerX + railDepth, outerZ = innerZ + railDepth;
-  // The diagonal jaw retreats into the mouth, leaving the approach from the bed open.
-  const hull: Point[] = middle
-    ? [[innerX, -sideOpening], [outerX, -sideOpening], [outerX, sideOpening], [innerX, sideOpening]]
-    : [
-        [innerX - cornerOpening, innerZ], [innerX - cornerOpening * .323, innerZ - cornerOpening * .177], [innerX - cornerOpening * .177, innerZ - cornerOpening * .323],
-        [innerX, innerZ - cornerOpening], [outerX, innerZ - cornerOpening],
-        [outerX, outerZ], [innerX - cornerOpening, outerZ],
-      ];
+  // The surround's inner edge follows the jaws, leaving the approach from the bed open.
+  const hull = pocketOutline(pockets.indexOf(pocket as typeof pockets[number]), railDepth, radius + 0.006);
   const angles = [
     ...Array.from({ length: 128 }, (_, i) => i * Math.PI / 64),
     ...hull.map(([x, z]) => (Math.atan2(z, x) + 2 * Math.PI) % (2 * Math.PI)),
   ].sort((a, b) => a - b);
   const rays = angles.map(angle => {
     const direction: Point = [Math.cos(angle), Math.sin(angle)];
-    return { direction, distance: distanceToEdge(hull, direction) };
+    return { direction, distance: outlineDistance(hull, direction) };
   });
   const at = (x: number, y: number, z: number) => new Vector3(pocket.x + side * x, y, pocket.z + end * z);
   function ring(y: number, inset: number, inside = false) {

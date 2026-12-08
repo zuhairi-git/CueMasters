@@ -1,10 +1,13 @@
-import { isMoving, length, pockets, radius, rollingDeceleration, shotSpeed, step, strikeBall, width, type Ball } from './physics';
+import { isMoving, length, pockets, pocketTargets, radius, rollingDeceleration, shotSpeed, step, strikeBall, tableSpecs, width, type Ball } from './physics';
 import type { Difficulty } from './difficulty';
 
 type Shot = { angle: number; power: number; pocket?: number };
 type Candidate = Shot & { cost: number; target: number };
 
 const value = (i: number) => i <= 15 ? 1 : i - 14;
+// Aim errors are tuned on a pool ball. A smaller ball leaves less room for error at the same
+// distance, so each opponent's hand is steadier by the same share and keeps its standard.
+const steadiness = () => radius / tableSpecs.pool.ball;
 
 function clearPath(balls: Ball[], ax: number, az: number, bx: number, bz: number, ignoreA: number, ignoreB: number) {
   const dx = bx - ax, dz = bz - az;
@@ -24,7 +27,8 @@ function potCandidates(balls: Ball[], legal: number[]) {
   const isColourAfterRed = snooker && legal.length > 1 && legal.some(i => i > 15);
   for (const index of legal) {
     const ball = balls[index];
-    for (const [pocketIndex, pocket] of pockets.entries()) {
+    // Aim for the way into each pocket rather than the middle of its drop.
+    for (const [pocketIndex, pocket] of pocketTargets.entries()) {
       const dx = pocket.x - ball.x, dz = pocket.z - ball.z;
       const distance = Math.hypot(dx, dz);
       if (!distance) continue;
@@ -120,7 +124,7 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
   if (difficulty === 'Beginner') {
     const candidates = potCandidates(balls, nearest.slice(0, 2));
     const shot = candidates[0] ?? direct;
-    const aimError = legal.length === 1 && shot.pocket !== undefined ? 0.038 * 0.65 : 0.038;
+    const aimError = (legal.length === 1 && shot.pocket !== undefined ? 0.038 * 0.65 : 0.038) * steadiness();
     return { angle: shot.angle + (random() * 2 - 1) * aimError, power: shot.power, pocket: shot.pocket };
   }
 
@@ -134,7 +138,7 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
         if (res.score > best) { best = res.score; shot = c; }
       }
     }
-    const aimError = legal.length === 1 && shot.pocket !== undefined ? 0.026 * 0.65 : 0.026;
+    const aimError = (legal.length === 1 && shot.pocket !== undefined ? 0.026 * 0.65 : 0.026) * steadiness();
     return { angle: shot.angle + (random() * 2 - 1) * aimError, power: shot.power, pocket: shot.pocket };
   }
 
@@ -175,7 +179,7 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
     }
   }
 
-  const error = difficulty === 'Medium' ? 0.007 : difficulty === 'Hard' ? 0.0018 : 0.000;
+  const error = (difficulty === 'Medium' ? 0.007 : difficulty === 'Hard' ? 0.0018 : 0.000) * steadiness();
   const aimError = legal.length === 1 && shot.pocket !== undefined ? error * 0.65 : error;
   return { angle: shot.angle + (random() * 2 - 1) * aimError, power: shot.power, pocket: shot.pocket };
 }

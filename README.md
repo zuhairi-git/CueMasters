@@ -85,8 +85,15 @@ To see a season out of its dates, set `localStorage['cue-master-season']` to its
   first attempt earns three stars, the second two, later attempts one; bank and kick shots allow
   five attempts. **Beat the Clock** and **Lightning Round** are timed clearances where misses only
   cost time and a scratch costs five seconds. Stars unlock the next tier and each new star pays coins.
-- Pockets are sized against the balls: a pool corner pocket is about two balls wide and snooker
-  pockets are tighter (about 1.8 balls). Geometry lives in `tableSpecs` in `src/physics.ts`.
+- Tables follow the official proportions of each game. Pool pockets are cut to the WPA ratios: corner
+  mouths 2.04 balls wide with 142° facings, side mouths 2.25 balls with 104° facings, and the rack on
+  the foot spot. Snooker uses the WPBSA table: a 3569 × 1778 mm playing area scaled onto the bed, the
+  baulk line, D and six spots in their measured places, smaller balls (three quarters of a pool ball)
+  and rounded jaws 1.69 balls across the fall of a corner and 1.98 across a middle pocket. Balls are
+  drawn larger than table scale (pool 1.22×, snooker 1.4×) so they stay readable on a phone; pocket
+  sizes are set in balls, so their ratio to the ball is the real one. Geometry lives in `tableSpecs`
+  in `src/physics.ts`, and `tests/physics.test.mjs` holds both the ratios and how the pockets play.
+- Snooker needs about twice the aiming precision of pool, so its fine-aim steps are finer.
 - In snooker and nine-ball the **Ball on** chip shows the next ball (red, any colour, or the
   specific colour in the closing sequence) and what follows it. The chip appears between the player
   cards on desktop.

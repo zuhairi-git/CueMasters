@@ -8,7 +8,7 @@ const {
 } = await loadSource('career');
 const { careerTable } = await loadSource('table-finishes');
 const { cities } = await loadSource('circuit');
-const { isMoving, length, radius, rack, shotSpeed, step, strikeBall } = await loadSource('physics');
+const { configureTable, isMoving, length, radius, rack, shotSpeed, snookerMarks, step, strikeBall, tableSpecs } = await loadSource('physics');
 const { challenges, challengeLayout, challengeCompleted, challengeStars, completeChallenge, gameStars, getChallenge, ratingFor, tierUnlocked } = await loadSource('challenges');
 const [helsinki, stockholm, copenhagen] = cities;
 
@@ -172,7 +172,7 @@ test('challenge balls do not overlap and the starter cue can complete the bank s
   for (const challenge of challenges) {
     const active = challengeLayout(challenge).filter(ball => !ball.pocketed);
     for (const [i, ball] of active.entries()) {
-      assert.ok(active.slice(i + 1).every(other => Math.hypot(ball.x - other.x, ball.z - other.z) >= radius * 2));
+      assert.ok(active.slice(i + 1).every(other => Math.hypot(ball.x - other.x, ball.z - other.z) >= tableSpecs[challenge.game === 'snooker' ? 'snooker' : 'pool'].ball * 2));
     }
   }
   const balls = challengeLayout(getChallenge('pool', 'bank'));
@@ -191,7 +191,8 @@ test('challenge balls do not overlap and the starter cue can complete the bank s
 });
 
 test('both kick pots are reachable with a cue-ball cushion contact before the red or solid', () => {
-  for (const [game, angle] of [['pool', 76.375 * Math.PI / 180], ['snooker', 103.75 * Math.PI / 180]]) {
+  for (const [game, angle] of [['pool', 76.375 * Math.PI / 180], ['snooker', 301.06 * Math.PI / 180]]) {
+    configureTable(game);
     const balls = challengeLayout(getChallenge(game, 'kick-pot'));
     let first;
     let kick = false;
@@ -208,6 +209,36 @@ test('both kick pots are reachable with a cue-ball cushion contact before the re
     assert.equal(balls[0].pocketed, false, game);
     assert.equal(balls[game === 'pool' ? 9 : 16].pocketed, false, game);
   }
+  configureTable('pool');
+});
+
+test('snooker pots, doubles and plants are solvable on the snooker table with room to aim', () => {
+  configureTable('snooker');
+  try {
+    // Angle from the +x axis in degrees, and power, for the middle of each shot's window.
+    for (const [id, middle, power] of [['red', 169.24, .6], ['bank', 168.28, .85], ['long-bank', 158.5, .85], ['combination', 125.36, .6]]) {
+      const challenge = getChallenge('snooker', id);
+      // A tenth of a degree either side still works: about two fine-aim steps.
+      for (const degrees of [middle - .1, middle, middle + .1]) {
+        const balls = challengeLayout(challenge);
+        const angle = degrees * Math.PI / 180;
+        let first, banked = false;
+        strikeBall(balls[0], Math.cos(angle), Math.sin(angle), shotSpeed(power));
+        for (let tick = 0; tick < 3000 && balls.some(isMoving); tick++) {
+          const contact = step(balls, 1 / 300, undefined, ball => { if (ball === balls[1]) banked = true; });
+          first ??= contact;
+        }
+        const message = id + ' at ' + degrees.toFixed(2);
+        assert.equal(first, challenge.kind === 'combo' ? 2 : 1, message);
+        assert.equal(balls[1].pocketed, true, message);
+        assert.equal(balls[0].pocketed, false, message);
+        if (challenge.kind === 'bank') assert.equal(banked, true, message);
+        if (challenge.kind === 'combo') assert.equal(balls[2].pocketed, false, message);
+      }
+    }
+  } finally {
+    configureTable('pool');
+  }
 });
 
 test('no career opening starts with the cue ball on another ball', () => {
@@ -217,9 +248,9 @@ test('no career opening starts with the cue ball on another ball', () => {
       const [cue, ...others] = balls;
       for (const ball of others) {
         if (ball.pocketed) continue;
-        assert.ok(Math.hypot(ball.x - cue.x, ball.z - cue.z) >= 2 * radius + 0.01, [game, city.id, stage, round].join(' '));
+        assert.ok(Math.hypot(ball.x - cue.x, ball.z - cue.z) >= 2 * tableSpecs[game].ball + 0.01, [game, city.id, stage, round].join(' '));
       }
-      if (game === 'snooker') assert.ok(cue.z <= -.74 && Math.hypot(cue.x, cue.z + .74) < .22);
+      if (game === 'snooker') assert.ok(cue.z <= snookerMarks.baulk && Math.hypot(cue.x, cue.z - snookerMarks.baulk) < snookerMarks.d - tableSpecs.snooker.ball, [city.id, stage, round].join(' '));
     }
   }
 });

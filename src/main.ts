@@ -38,10 +38,11 @@ import {
 import { furnishRoom, tableReflections } from './room';
 import { buildPocket, buildStraightRail, railBase, railDepth, railGrain, railTop } from './table-trim';
 import { paintCloth } from './cloth-texture';
+import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
 import { chooseShot } from './opponent';
 import { ShotHighlights, ShotRecording, type ShotHighlight } from './shot-highlights';
-import { configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, pocketMouthRadius, pockets, rack, radius, shotSpeed, sideOpening, step, strikeBall, tableGame, width } from './physics';
+import { breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
 
 // Pocket and cushion geometry differs per game, so settle it before any table is built.
 configureTable((launch.state?.snooker ?? ('game' in launch.mode && launch.mode.game === 'snooker')) ? 'snooker' : 'pool');
@@ -472,20 +473,15 @@ function buildTableGeometry() {
  for (const pocket of pockets) buildPocket(scene, pocket, wood, brass, leather, dark);
  // One continuous beveled cushion per rail, with mitered pocket approaches.
  for (const c of cushions.filter(c => !c.jaw)) {
-  const distance = Math.hypot(c.bx - c.ax, c.bz - c.az);
-  const tx = (c.bx - c.ax) / distance, tz = (c.bz - c.az) / distance;
-  const nx = c.ax === c.bx ? Math.sign(c.ax) : 0;
-  const nz = c.az === c.bz ? Math.sign(c.az) : 0;
-  const outline = [
-    [c.ax, 0.028, c.az], [c.bx, 0.028, c.bz],
-    [c.bx + nx * 0.055 + tx * 0.035, 0.063, c.bz + nz * 0.055 + tz * 0.035],
-    [c.ax + nx * 0.055 - tx * 0.035, 0.063, c.az + nz * 0.055 - tz * 0.035],
-  ];
+  // Nose at ball height, rising to the rail; the facings follow the jaws to the pocket lip.
+  const outline = cushionOutline(c, 0.055, 0.008).map(({ x, z, behind }) => [x, 0.028 + 0.035 * behind / 0.055, z]);
+  const count = outline.length;
   const positions = [...outline.flat(), ...outline.flatMap(([x, , z]) => [x, 0.005, z])];
-  const indices = [0, 1, 2, 0, 2, 3];
-  for (let i = 0; i < 4; i++) {
-    const next = (i + 1) % 4;
-    indices.push(i, i + 4, next + 4, i, next + 4, next);
+  const indices: number[] = [];
+  for (let i = 1; i < count - 1; i++) indices.push(0, i, i + 1);
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    indices.push(i, i + count, next + count, i, next + count, next);
   }
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, indices, normals);
@@ -662,12 +658,17 @@ hudToggle.onclick = () => {
   hudToggle.append(label);
   requestAnimationFrame(fitOverheadCamera);
 };
-const baulkPoints = [new Vector3(-width / 2, 0.002, -0.74), new Vector3(width / 2, 0.002, -0.74)];
+const baulkPoints = [-1, 1].map(side => new Vector3(side * (width / 2 - noseInset), 0.002, snookerMarks.baulk));
 const dPoints = Array.from({ length: 65 }, (_, i) => {
   const a = i * Math.PI / 64;
-  return new Vector3(Math.cos(a) * 0.22, 0.002, -0.74 - Math.sin(a) * 0.22);
+  return new Vector3(Math.cos(a) * snookerMarks.d, 0.002, snookerMarks.baulk - Math.sin(a) * snookerMarks.d);
 });
-const snookerLines = MeshBuilder.CreateLineSystem('snooker baulk and D', { lines: [baulkPoints, dPoints] }, scene);
+// A short cross marks each of the six colour spots.
+const spotPoints = snookerMarks.spots.flatMap(([x, z]) => [
+  [new Vector3(x - 0.006, 0.002, z), new Vector3(x + 0.006, 0.002, z)],
+  [new Vector3(x, 0.002, z - 0.006), new Vector3(x, 0.002, z + 0.006)],
+]);
+const snookerLines = MeshBuilder.CreateLineSystem('snooker baulk and D', { lines: [baulkPoints, dPoints, ...spotPoints] }, scene);
 snookerLines.color = Color3.FromHexString('#e7b5b0');
 snookerLines.alpha = 0.55;
 snookerLines.isPickable = false;
@@ -1483,6 +1484,14 @@ objectGuide.isPickable = false;
 const ghostBall = MeshBuilder.CreateTorus('predicted cue ball contact', {diameter: 2 * radius, thickness: 0.002, tessellation: 40}, scene);
 ghostBall.material = material('contact guide', '#83ded0');
 ghostBall.isPickable = false;
+// Ball meshes are built for the game the table opened with and scaled when it changes.
+const builtBallRadius = radius;
+function sizeBalls() {
+  const scale = radius / builtBallRadius;
+  for (const mesh of ballMeshes) mesh.scaling.setAll(scale);
+  for (const mesh of contacts) mesh.scaling.setAll(scale);
+  ghostBall.scaling.setAll(scale);
+}
 const pocketGuide = MeshBuilder.CreateTorus('lined up pocket', {diameter: 0.16, thickness: 0.004, tessellation: 48}, scene);
 pocketGuide.material = ghostBall.material;
 pocketGuide.isPickable = false;
@@ -1676,6 +1685,8 @@ function canFineAim() {
 function fineAimCoordinate(event: PointerEvent) {
   return window.matchMedia('(max-width: 600px)').matches ? event.clientX : event.clientY;
 }
+// A smaller ball leaves less room for error, so fine steps shrink with its cross-section.
+const fineAimScale = () => (radius / tableSpecs.pool.ball) ** 2;
 function adjustFineAim(degrees: number) {
   const angle = Math.atan2(aim.x, aim.z) + degrees * Math.PI / 180;
   aim.set(Math.sin(angle), 0, Math.cos(angle));
@@ -1691,7 +1702,7 @@ fineAim.onpointermove = event => {
   if (!fineAim.hasPointerCapture(event.pointerId) || aimPointer !== event.pointerId) return;
   const position = fineAimCoordinate(event);
   const direction = window.matchMedia('(max-width: 600px)').matches ? 1 : -1;
-  if (canFineAim()) adjustFineAim((position - fineAimPosition) * direction * 0.08);
+  if (canFineAim()) adjustFineAim((position - fineAimPosition) * direction * 0.08 * fineAimScale());
   fineAimPosition = position;
 };
 function endFineAim(event: PointerEvent) {
@@ -1704,7 +1715,7 @@ fineAim.onlostpointercapture = endFineAim;
 fineAim.onkeydown = event => {
   if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !canFineAim() || aimPointer !== undefined) return;
   event.preventDefault();
-  adjustFineAim((event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 0.02 : 0.1));
+  adjustFineAim((event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 0.02 : 0.1) * fineAimScale());
 };
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || tvEnabled || event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
@@ -1714,7 +1725,7 @@ document.addEventListener('keydown', event => {
   if (!direction) return;
   event.preventDefault();
   const fine = event.shiftKey || event.key === 'ArrowUp' || event.key === 'ArrowDown';
-  adjustFineAim(direction * (fine ? 0.1 : 1));
+  adjustFineAim(direction * (fine ? 0.1 * fineAimScale() : 1));
 });
 const callPocket = document.querySelector<HTMLElement>('#callPocket')!;
 const pocketPicker = document.querySelector<HTMLElement>('#pocketPicker')!;
@@ -1908,8 +1919,8 @@ function aimAtPointer(event: PointerEvent, starting = false) {
     if (starting) return;
     const xLimit = width / 2 - radius;
     const zLimit = length / 2 - radius;
-    const x = Math.max(-xLimit, Math.min(xLimit, hit.x));
-    const z = Math.max(-zLimit, Math.min(placement === "break" ? -length / 4 : zLimit, hit.z));
+    const free = { x: Math.max(-xLimit, Math.min(xLimit, hit.x)), z: Math.max(-zLimit, Math.min(zLimit, hit.z)) };
+    const { x, z } = placement === 'break' ? breakPlacement(free.x, free.z, snooker) : free;
     if (pockets.some(pocket => Math.hypot(pocket.x - x, pocket.z - z) < 0.085)) return;
     if (balls.slice(1).some(ball => !ball.pocketed && Math.hypot(ball.x - x, ball.z - z) < 2 * radius + 0.001)) return;
     Object.assign(balls[0], { x, z });
@@ -2394,6 +2405,7 @@ function applyTableFinish() {
   if (tableGame !== tableKind()) {
     configureTable(tableKind());
     buildTableGeometry();
+    sizeBalls();
   }
   const challenge = activeChallenge();
   venue = mode.kind === 'computer' ? careerTable(mode.city.id, mode.stage, snooker)
@@ -2595,7 +2607,7 @@ online.onInput = value => {
   if (placement) {
     const [x, z] = input.position;
     const legal = Math.abs(x) <= width / 2 - radius && Math.abs(z) <= length / 2 - radius &&
-      (placement !== 'break' || z <= -length / 4) &&
+      (placement !== 'break' || Math.hypot(breakPlacement(x, z, snooker).x - x, breakPlacement(x, z, snooker).z - z) < 1e-9) &&
       !pockets.some(p => Math.hypot(p.x - x, p.z - z) < 0.085) &&
       !balls.slice(1).some(b => !b.pocketed && Math.hypot(b.x - x, b.z - z) < 2 * radius + 0.001);
     if (legal) Object.assign(balls[0], { x, z });
@@ -2827,10 +2839,10 @@ document.addEventListener('keydown', event => {
   const stage = remote.stage;
   const needsPocket = needsCalledPocket();
   if (stage === 'place' && placement && ['left', 'right', 'up', 'down'].includes(key)) {
-    const position = remotePlacement(balls, placement, key, camera.alpha);
+    const position = remotePlacement(balls, placement, key, camera.alpha, snooker);
     if (position) Object.assign(balls[0], position);
   } else if (stage === 'aim' && ['left', 'right', 'up', 'down'].includes(key)) {
-    const angle = Math.atan2(aim.x, aim.z) + (key === 'left' ? -1 : key === 'right' ? 1 : key === 'up' ? -0.1 : 0.1) * Math.PI / 180;
+    const angle = Math.atan2(aim.x, aim.z) + (key === 'left' ? -1 : key === 'right' ? 1 : (key === 'up' ? -0.1 : 0.1) * fineAimScale()) * Math.PI / 180;
     aim.set(Math.sin(angle), 0, Math.cos(angle));
   } else if (stage === 'pocket' && ['left', 'right', 'up', 'down'].includes(key)) {
     calledPocket = ((calledPocket ?? 0) + (key === 'left' || key === 'up' ? 5 : 1)) % 6;
@@ -3085,6 +3097,7 @@ engine.runRenderLoop(() => {
         if (guide.pocket) {
           pocketGuide.isVisible = true;
           pocketGuide.position.set(guide.pocket.x, 0.035, guide.pocket.z);
+          pocketGuide.scaling.setAll((pocketMouthRadius(guide.pocket) + 0.01) / 0.08);
         }
       }
     }

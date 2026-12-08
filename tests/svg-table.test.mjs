@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadSource } from './load-source.mjs';
 const { careerTable, challengeTable, championshipInlays, railSights } = await loadSource('table-finishes');
 const { SvgTable, svgViewport } = await loadSource('svg-table');
-const { width, length, pockets, configureTable } = await loadSource('physics');
+const { width, length, pockets, cushions, pocketJaws, snookerMarks, poolMarks, configureTable } = await loadSource('physics');
 
 test('all six pocket rims and openings render above the overhead table materials', () => {
   const table = { innerHTML: '' };
@@ -87,6 +87,40 @@ test('rails, cushions and their shadows are shaded square to each rail, without 
     }
     assert.equal([...art.matchAll(/fill="url\(#sv-cushion-[lrtb]\)"/g)].length, 6);
     assert.equal([...art.matchAll(/fill="url\(#sv-cap\)"/g)].length, pockets.length);
+  }
+});
+
+test('drawn cushions end where the collision jaws begin, with cloth through every mouth', () => {
+  const table = { innerHTML: '' };
+  const renderer = Object.assign(Object.create(SvgTable.prototype), { table });
+  for (const game of ['snooker', 'pool']) {
+    configureTable(game);
+    renderer.artwork({ snooker: game === 'snooker', tableStyle: 'Club Green', balls: [] });
+    const art = table.innerHTML;
+    const points = d => d.slice(1, -1).split('L').map(pair => pair.split(' ').map(Number));
+    const drawn = [...art.matchAll(/<path d="(M[^"]*Z)" fill="url\(#sv-cushion-/g)].map(match => points(match[1]));
+    const noses = cushions.filter(cushion => !cushion.jaw);
+    assert.equal(drawn.length, noses.length);
+    drawn.forEach((outline, i) => {
+      // The nose stops at the cushion's real end rather than running on to the pocket.
+      const c = noses[i];
+      assert.ok(Math.hypot(outline[0][0] - c.ax * 1000, outline[0][1] + c.az * 1000) < 0.1);
+      assert.ok(Math.hypot(outline[1][0] - c.bx * 1000, outline[1][1] + c.bz * 1000) < 0.1);
+      assert.ok(outline.length >= 6);
+    });
+    // One patch of cloth per pocket, from one cushion end to the other by way of the jaws.
+    const mouths = [...art.matchAll(/<path d="(M[^"]*Z)" fill="#[0-9a-f]{6}"\/>/g)].map(match => points(match[1]));
+    assert.equal(mouths.length, pockets.length);
+    mouths.forEach((mouth, i) => {
+      const ends = pocketJaws[i].map(jaw => [Math.round(jaw[0][0] * 1000), Math.round(-jaw[0][1] * 1000)]);
+      assert.deepEqual([mouth[0], mouth.at(-1)], ends);
+    });
+    // Each game is marked out where its rules measure from.
+    if (game === 'snooker') {
+      const baulk = Math.round(-snookerMarks.baulk * 1000), d = Math.round(snookerMarks.d * 1000);
+      assert.ok(art.includes(' M' + -d + ' ' + baulk + ' A' + d + ' ' + d + ' '));
+      for (const [x, z] of snookerMarks.spots) assert.ok(art.includes('<circle cx="' + Math.round(x * 1000) + '" cy="' + Math.round(-z * 1000) + '" r="4"'));
+    } else assert.ok(art.includes('<circle cy="' + Math.round(-poolMarks.footSpot * 1000) + '" r="7"'));
   }
 });
 

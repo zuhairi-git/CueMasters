@@ -3,8 +3,9 @@ import { championshipInlays, mix, overheadFelt, railSights, shade, tableFinish }
 import { ballArtwork, flat, stroke } from './svg-ball';
 import { world } from './worlds';
 import { ballMarkings } from './ball-markings';
+import { cushionOutline, pocketMouth } from './pocket-outline';
 import { traceShot } from './aim-guide';
-import { cushions, width, length, radius, pockets, pocketMouthRadius, type BallOrientation } from './physics';
+import { cushions, width, length, radius, pockets, pocketMouthRadius, noseInset, poolMarks, snookerMarks, type BallOrientation } from './physics';
 import { calledPocketBorderWidth, calledPocketColor, type TableState } from './tv-table';
 
 const ns = 'http://www.w3.org/2000/svg';
@@ -59,6 +60,8 @@ const tint = (color: string, share: number) => mix(color, '#ffffff', share);
 // Frame, in table millimetres: the outer edge, its corner radius and the line where wood meets cushion cloth.
 const frameX = 775, frameY = 1410, frameRadius = 105, cushionDepth = 65;
 const cornerCap = 152, sideCap = 128;
+// Ball artwork is drawn 35 mm in radius and scaled to the ball of the game on the table.
+const ballArt = 35;
 
 export function svgViewport(w: number, h: number, top: number, bottom: number, zoom = 1) {
   const landscape = w > h;
@@ -139,7 +142,7 @@ export class SvgTable {
     const accent = venue?.accent ?? '#c4aa77';
     const felt = overheadFelt(state.tableStyle, state.snooker, venue);
     const trim = venue?.trim ?? '#b7a27e';
-    const noseX = Math.round(width * 500 - 5), noseY = Math.round(length * 500 - 5);
+    const noseX = Math.round((width / 2 - noseInset) * 1000), noseY = Math.round((length / 2 - noseInset) * 1000);
     const backX = noseX + cushionDepth, backY = noseY + cushionDepth;
     const cloth = mix(felt, cushionColor, .45);
     // A rail from above: rolled outer edge, lacquer highlight on the crown, shade where the cloth tucks in.
@@ -197,6 +200,9 @@ export class SvgTable {
       for (let y = -1143; y < 1270; y += 127) grid += `M-635 ${y}H635`;
       stripes = `<path d="${grid}" fill="none" stroke="#fff" stroke-opacity="${dress.strength}" stroke-width="2"/>`;
     }
+    // The cloth runs on through each pocket's mouth, between the facings, as far as the drop.
+    const mouths = pockets.map((_, index) =>
+      '<path d="M' + pocketMouth(index).map(([x, z]) => Math.round(x * 1000) + ' ' + Math.round(-z * 1000)).join('L') + 'Z" fill="' + felt + '"/>').join('');
     const strip = flat?.inlay === 'strip';
     let s = toon ? `<defs>${defs}</defs>
       <rect x="${-frameX}" y="${24 - frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="#000" opacity=".28" transform="translate(14 0)"/>
@@ -205,7 +211,7 @@ export class SvgTable {
       <rect x="${17 - frameX}" y="${17 - frameY}" width="${2 * frameX - 34}" height="${2 * frameY - 34}" rx="${r - 17}" fill="none" stroke="${accent}" stroke-width="${venue?.championship ? 9 : strip ? 4 : 5}" stroke-dasharray="${venue?.championship || strip ? 'none' : '1 22'}" stroke-linecap="round"/>
       <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="none" stroke="${toonLine}" stroke-width="${stroke(9)}"/>
       <g clip-path="url(#sv-frame)">${castings}</g>
-      <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>
+      <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>${mouths}
       ${stripes}${shadows}` : `<defs>${defs}</defs>
       <rect x="${-frameX - 18}" y="${-frameY - 18}" width="${2 * frameX + 36}" height="${2 * frameY + 36}" rx="${r + 18}" fill="#000" opacity=".16"/>
       <rect x="${-frameX - 9}" y="${-frameY - 9}" width="${2 * frameX + 18}" height="${2 * frameY + 18}" rx="${r + 9}" fill="#000" opacity=".22"/>
@@ -214,7 +220,7 @@ export class SvgTable {
       <rect x="${17 - frameX}" y="${17 - frameY}" width="${2 * frameX - 34}" height="${2 * frameY - 34}" rx="${r - 17}" fill="none" stroke="${accent}" stroke-opacity=".9" stroke-width="${venue?.championship ? 6 : 3}"/>
       <rect x="${-frameX}" y="${-frameY}" width="${2 * frameX}" height="${2 * frameY}" rx="${r}" fill="url(#sv-lamp)" stroke="${shade(wood, .3)}" stroke-width="2.5"/>
       <g clip-path="url(#sv-frame)">${castings}</g>
-      <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>
+      <rect x="-659" y="-1294" width="1318" height="2588" fill="${felt}"/>${mouths}
       <rect x="-635" y="-1270" width="1270" height="2540" fill="url(#sv-felt)"/>
       <rect x="-635" y="-1270" width="1270" height="2540" fill="url(#sv-fibre)"/>
       ${falls}${shadows}`;
@@ -222,35 +228,11 @@ export class SvgTable {
       s += '<path d="' + d + '" fill="url(#sv-cushion-' + id + ')" ' + (toon ? 'stroke="' + toonLine + '" stroke-width="' + stroke(5) + '" stroke-linejoin="round"/>'
         : 'stroke="' + shade(cloth, .45) + '" stroke-opacity=".55" stroke-width="1"/>');
     };
-    // Each jaw follows the collision approach, then curves along the pocket lip.
+    // Each cushion ends in a facing that follows its collision jaw as far as the pocket lip.
     for (const c of cushions.filter(c => !c.jaw)) {
-      const a = {x:c.ax*1000,y:-c.az*1000}, b = {x:c.bx*1000,y:-c.bz*1000};
-      const distance = Math.hypot(b.x-a.x,b.y-a.y);
-      const t = {x:(b.x-a.x)/distance,y:(b.y-a.y)/distance};
-      const n = c.ax === c.bx ? {x:Math.sign(c.ax),y:0} : {x:0,y:-Math.sign(c.az)};
-      const end = (v: typeof a, first: boolean) => {
-        const jaw = cushions.find(j => j.jaw && Math.abs(j.ax*1000-v.x)<.01 && Math.abs(-j.az*1000-v.y)<.01)!;
-        const p = pockets.reduce((best,p) => Math.hypot(p.x-jaw.bx,p.z-jaw.bz)<Math.hypot(best.x-jaw.bx,best.z-jaw.bz)?p:best);
-        const center = {x:p.x*1000,y:-p.z*1000}, r = pocketMouthRadius(p) * 1000 + 3;
-        const sideRail = c.ax === c.bx;
-        const inwardX = -Math.sign(p.x);
-        const inwardY = p.z === 0 ? Math.sign(v.y) : Math.sign(p.z);
-        // Extend the nose around the rim, rather than ending at its first tangent.
-        const angle = p.z === 0 ? Math.acos(.4) : sideRail ? Math.PI / 2 : Math.PI / 5;
-        const tip={x:center.x+inwardX*r*Math.cos(angle),y:center.y+inwardY*r*Math.sin(angle)};
-        const control=sideRail ? {x:v.x,y:tip.y} : {x:tip.x,y:v.y};
-        const q={x:v.x+n.x*cushionDepth,y:v.y+n.y*cushionDepth};
-        const px=q.x-center.x,py=q.y-center.y;
-        const dot=px*t.x+py*t.y;
-        const root=Math.sqrt(Math.max(0,dot*dot-px*px-py*py+r*r));
-        const u=-dot+(first?root:-root);
-        return {tip,control,outer:{x:q.x+t.x*u,y:q.y+t.y*u},r};
-      };
-      const start=end(a,true), finish=end(b,false);
-      const sweep=t.x*n.y-t.y*n.x<0?1:0;
-      cushion('M'+start.tip.x+' '+start.tip.y+' Q'+start.control.x+' '+start.control.y+' '+a.x+' '+a.y+' L'+b.x+' '+b.y+' Q'+finish.control.x+' '+finish.control.y+' '+finish.tip.x+' '+finish.tip.y+
-        ' A'+finish.r+' '+finish.r+' 0 0 '+sweep+' '+finish.outer.x+' '+finish.outer.y+
-        ' L'+start.outer.x+' '+start.outer.y+' A'+start.r+' '+start.r+' 0 0 '+sweep+' '+start.tip.x+' '+start.tip.y+' Z', n.x ? n.x < 0 ? 'l' : 'r' : n.y < 0 ? 't' : 'b');
+      const outline = cushionOutline(c, cushionDepth / 1000, .003);
+      cushion('M' + outline.map(({ x, z }) => Math.round(x * 10000) / 10 + ' ' + Math.round(-z * 10000) / 10).join('L') + 'Z',
+        c.ax === c.bx ? c.ax < 0 ? 'l' : 'r' : c.az > 0 ? 't' : 'b');
     }
     if (venue?.championship) {
       for (const { x, z, width, depth, diamond } of championshipInlays) {
@@ -269,10 +251,16 @@ export class SvgTable {
         : diamond ? `<path d="M${cx} ${cy - h} l${w} ${h} ${-w} ${h} ${-w} ${-h}Z" ${inlaid}/>`
         : `<rect x="${cx - w}" y="${cy - h}" width="${w * 2}" height="${h * 2}" rx="1.5" ${inlaid}/>`;
     }
-    if (state.snooker) s += '<path d="M-635 740H635 M-220 740 A220 220 0 0 0 220 740" fill="none" stroke="' + (toon ? '#fff" stroke-opacity=".6" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/>' : '#f6dfcd" stroke-opacity=".45" stroke-width="2"/>');
+    const baulk = Math.round(-snookerMarks.baulk * 1000), d = Math.round(snookerMarks.d * 1000);
+    const head = Math.round(-poolMarks.headString * 1000), foot = Math.round(-poolMarks.footSpot * 1000);
+    if (state.snooker) {
+      s += '<path d="M' + -noseX + ' ' + baulk + 'H' + noseX + ' M' + -d + ' ' + baulk + ' A' + d + ' ' + d + ' 0 0 0 ' + d + ' ' + baulk + '" fill="none" stroke="' + (toon ? '#fff" stroke-opacity=".6" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/>' : '#f6dfcd" stroke-opacity=".45" stroke-width="2"/>');
+      // The six colour spots, so a respotted colour has somewhere to go back to.
+      for (const [x, z] of snookerMarks.spots) s += '<circle cx="' + Math.round(x * 1000) + '" cy="' + Math.round(-z * 1000) + '" r="' + (toon ? 6 : 4) + '" fill="' + (toon ? '#fff" opacity=".5"/>' : '#000" opacity=".3"/>');
+    }
     // Head string, and the worn foot spot the rack is set on.
-    else s += toon ? '<path d="M-635 635H635" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/><circle cy="-480" r="11" fill="#fff" opacity=".5"/>'
-      : '<path d="M-635 635H635" stroke="#fff" stroke-opacity=".12" stroke-width="2"/><circle cy="-480" r="7" fill="#000" opacity=".26"/>';
+    else s += toon ? '<path d="M' + -noseX + ' ' + head + 'H' + noseX + '" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-dasharray="20 16" stroke-linecap="round"/><circle cy="' + foot + '" r="11" fill="#fff" opacity=".5"/>'
+      : '<path d="M' + -noseX + ' ' + head + 'H' + noseX + '" stroke="#fff" stroke-opacity=".12" stroke-width="2"/><circle cy="' + foot + '" r="7" fill="#000" opacity=".26"/>';
     // Paint the complete pocket over the cushion ends so the rim stays continuous.
     s += '<g class="sv-pockets">';
     for (const p of pockets) {
@@ -297,13 +285,13 @@ export class SvgTable {
       g.style.display = b.pocketed && !drop ? 'none' : '';
       g.style.opacity = drop ? String(drop.opacity) : '';
       const x = drop?.x ?? b.x, z = drop?.z ?? b.z;
-      g.setAttribute('transform', 'translate(' + x * 1000 + ' ' + (-z * 1000) + ')' +
-        (drop ? ' scale(' + drop.scale + ')' : ''));
+      g.setAttribute('transform', 'translate(' + x * 1000 + ' ' + (-z * 1000) + ') scale(' +
+        +(radius * 1000 / ballArt * (drop?.scale ?? 1)).toFixed(4) + ')');
       const orientation = b.orientation ?? null;
       if ((b.pocketed && !drop) || state.snooker && i > 0 || this.orientations[i] === orientation) return;
       this.orientations[i] = orientation;
       const { mark, caps } = ballMarkings(b.orientation, i > 8, i === 0);
-      const size = radius * 1000;
+      const size = ballArt;
       mark[4] *= size;
       mark[5] *= size;
       g.querySelector('.sv-ball-mark')?.setAttribute('transform', 'matrix(' + mark.join(' ') + ')');
@@ -321,7 +309,7 @@ export class SvgTable {
     if (!state.rolling && !state.finished && state.guides) {
       const g = traceShot(state.balls,state.aim.x,state.aim.z);
       guides += line(b,g.impact,flat ? flat.guides[0] : '#fff4df');
-      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,flat ? flat.guides[1] : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="35" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="' + stroke(4) + '" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
+      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,flat ? flat.guides[1] : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="'+radius*1000+'" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="' + stroke(4) + '" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
     }
     if (state.callEligible) pockets.forEach((p, i) => {
       const called = state.calledPocket === i;

@@ -1,7 +1,8 @@
 import { traceShot } from './aim-guide';
 import { championshipInlays, mix, railSights, shade, tableFinish, type CareerTable } from './table-finishes';
 import { ballMarkings } from './ball-markings';
-import { cushions, length, pocketMouthRadius, pockets, radius, width, type Ball } from './physics';
+import { pocketMouth } from './pocket-outline';
+import { cushions, length, noseInset, pocketMouthRadius, pockets, poolMarks, radius, snookerMarks, width, type Ball } from './physics';
 
 import type { PocketDropPose } from './pocket-drop';
 import { world } from './worlds';
@@ -15,7 +16,7 @@ export const calledPocketBorderWidth = 0.018;
 const tint = (color: string, share: number) => mix(color, '#ffffff', share);
 // The frame matches the overhead SVG table: outer edge, corner radius and where wood meets cushion cloth.
 const frameX = width / 2 + 0.14, frameZ = length / 2 + 0.14, frameRadius = 0.105;
-const noseX = width / 2 - 0.005, noseZ = length / 2 - 0.005, cushionDepth = 0.065;
+const noseX = width / 2 - noseInset, noseZ = length / 2 - noseInset, cushionDepth = 0.065;
 
 export function tvViewport(screenWidth: number, screenHeight: number, top: number, bottom: number) {
   const landscape = screenWidth > screenHeight;
@@ -154,7 +155,14 @@ export class TvTable {
     cushionBand(0.42, 0.76, tint(cloth, 0.05));
     cushionBand(0.76, 0.93, tint(cloth, 0.15));
     cushionBand(0.93, 1, tint(cloth, 0.3));
-    for (const c of cushions) if (c.jaw) line(c.ax, c.az, c.bx, c.bz, tint(cloth, 0.05), 0.022);
+    // The cloth runs on through each pocket's mouth; the facings either side are lit like the nose.
+    pockets.forEach((_, index) => {
+      ctx.beginPath();
+      pocketMouth(index).forEach(([x, z], i) => { const p = point(x, z); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+      ctx.closePath();
+      ctx.fillStyle = felt; ctx.fill();
+    });
+    for (const c of cushions) if (c.jaw) line(c.ax, c.az, c.bx, c.bz, tint(cloth, 0.3), 0.006);
     // The plain table keeps round sights; venues draw their own rail motif.
     const sights = venue ? railSights(venue.motif, 0.731, 1.362) : railSights('diamond', 0.731, 1.362).map(piece => ({ ...piece, diamond: false, round: true }));
     const sight = venue?.accent ?? '#e8dfc9';
@@ -171,12 +179,16 @@ export class TvTable {
       ctx.restore();
     }
     ctx.globalAlpha = 0.3;
-    const baulk = state.snooker ? -0.74 : -length / 4;
-    line(-width / 2, baulk, width / 2, baulk, '#e8dfc9', 0.003);
-    if (state.snooker) for (let i = 0; i < 64; i++) {
-      const a = i * Math.PI / 64, b = (i + 1) * Math.PI / 64;
-      line(Math.cos(a) * 0.22, baulk - Math.sin(a) * 0.22, Math.cos(b) * 0.22, baulk - Math.sin(b) * 0.22, '#e8dfc9', 0.003);
-    }
+    const baulk = state.snooker ? snookerMarks.baulk : poolMarks.headString;
+    line(-noseX, baulk, noseX, baulk, '#e8dfc9', 0.003);
+    if (state.snooker) {
+      const d = snookerMarks.d;
+      for (let i = 0; i < 64; i++) {
+        const a = i * Math.PI / 64, b = (i + 1) * Math.PI / 64;
+        line(Math.cos(a) * d, baulk - Math.sin(a) * d, Math.cos(b) * d, baulk - Math.sin(b) * d, '#e8dfc9', 0.003);
+      }
+      for (const [x, z] of snookerMarks.spots) circle(x, z, 0.004, '#e8dfc9');
+    } else circle(0, poolMarks.footSpot, 0.006, '#e8dfc9');
     ctx.globalAlpha = 1;
     for (let i = 0; i < pockets.length; i++) {
       const p = pockets[i];
@@ -206,11 +218,11 @@ export class TvTable {
         if (guide.objectStart && guide.objectEnd) {
           line(guide.objectStart.x, guide.objectStart.z, guide.objectEnd.x, guide.objectEnd.z, '#ffe3a1', 0.004);
           circle(guide.impact.x, guide.impact.z, radius, '#ffffff22', '#ffffff99');
-          if (guide.pocket) circle(guide.pocket.x, guide.pocket.z, 0.08, '#ffe3a133', '#ffe3a1');
+          if (guide.pocket) circle(guide.pocket.x, guide.pocket.z, pocketMouthRadius(guide.pocket) + 0.012, '#ffe3a133', '#ffe3a1');
         }
         ctx.setLineDash([]);
       }
-      const gap = 0.05 + state.pull * 0.10;
+      const gap = radius + 0.015 + state.pull * 0.10;
       const shaft = state.cueStyle === 'Carbon Black' ? '#525762' : state.cueStyle === 'Rosewood' ? '#a95d45' : '#cb9358';
       line(cue.x - state.aim.x * (gap + 0.50), cue.z - state.aim.z * (gap + 0.50), cue.x - state.aim.x * gap, cue.z - state.aim.z * gap, shaft, 0.012);
     }

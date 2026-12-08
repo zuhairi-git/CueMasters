@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSource } from './load-source.mjs';
 const { RemoteShot, remoteKey, remotePlacement } = await loadSource('tv-controls');
-const { rack, radius, width, length } = await loadSource('physics');
+const { breakPlacement, poolMarks, rack, radius, snookerMarks, width, length } = await loadSource('physics');
 
 test('remote supports directional, OK and common TV Back keys', () => {
   assert.equal(remoteKey('ArrowLeft', 0), 'left');
@@ -53,5 +53,16 @@ test('remote placement respects cushions and the break head string', () => {
   const next = remotePlacement(balls, 'break', 'right', -Math.PI / 2);
   assert.ok(next.x <= width / 2 - radius);
   const forward = remotePlacement(balls, 'break', 'up', -Math.PI / 2);
-  assert.ok(forward.z <= -length / 4);
+  assert.ok(forward.z <= poolMarks.headString);
+});
+test('a snooker break-off is placed inside the D', () => {
+  const balls = rack(true).slice(0, 1);
+  for (const key of ['up', 'down', 'left', 'right']) for (let press = 0; press < 40; press++) {
+    const next = remotePlacement(balls, 'break', key, -Math.PI / 2, true);
+    if (next) Object.assign(balls[0], next);
+    assert.ok(balls[0].z <= snookerMarks.baulk + 1e-9 && Math.hypot(balls[0].x, balls[0].z - snookerMarks.baulk) <= snookerMarks.d + 1e-9, key);
+  }
+  // Pool keeps the whole area behind its head string.
+  assert.deepEqual(breakPlacement(0.5, 0, false), { x: 0.5, z: poolMarks.headString });
+  assert.deepEqual(breakPlacement(0.05, -0.8, true), { x: 0.05, z: -0.8 });
 });
