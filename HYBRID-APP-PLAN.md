@@ -68,5 +68,5 @@ release option uses these settings.
 
 The workflow uploads artifacts to the workflow run. Submit signed artifacts
 through App Store Connect and Google Play Console after beta approval. Confirm the
-provisional app ID `com.cuemasters.game` before first store registration,
+app ID `mini.worlld.cuemasters` before first store registration,
 then keep it stable between releases so app updates retain local storage.

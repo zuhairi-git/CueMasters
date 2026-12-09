@@ -8,5 +8,10 @@ src-tauri/gen/schemas
 src-tauri/gen/*-links.json
 .env*.local
 
+# Android release signing (never commit the upload key or its passwords)
+*.jks
+*.keystore
+keystore.properties
+
 .billiard-circuit.json
 .billiard-circuit.json.tmp
