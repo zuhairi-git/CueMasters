@@ -81,7 +81,8 @@ export function weeklyProgress(date = new Date()) {
 export function applyMatch(summary: MatchSummary, date = new Date()) {
   const goals = weeklyGoals(date);
   const before = loadWeek(weekKey(date));
-  const state: WeeklyState = structuredClone(before);
+  // A JSON copy: the build targets older TV browsers that have no structuredClone.
+  const state: WeeklyState = JSON.parse(JSON.stringify(before));
   for (const goal of goals) {
     const value = Math.max(0, goal.metric(summary) || 0);
     if (goal.kind === 'sum') state.progress[goal.id] = (state.progress[goal.id] ?? 0) + value;

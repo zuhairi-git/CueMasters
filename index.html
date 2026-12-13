@@ -377,12 +377,24 @@
       <div class="home-header">
         <button class="brand-home" id="mainScreenLogo" type="button" aria-label="Cue Master home" title="Return to game modes"><img class="brand-logo city-picker-brand" src="/billiard-logo.svg" width="300" height="72" alt=""></button>
         <div id="homeWallet" class="home-wallet" aria-label="Your progress"></div>
+        <button class="wallet-chip level-chip" id="homeLevel" type="button" hidden></button>
         <button class="avatar-choice home-avatar" id="openAppSettings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="appSettings"></button>
       </div>
       <div id="homeModes" class="screen">
         <p class="home-kicker">8-Ball · 9-Ball · Snooker</p>
         <h1 id="cityPickerTitle">Choose your game</h1>
         <p class="home-tagline">Climb five cities, take each champion's title and master every trick shot.</p>
+        <section class="home-today" aria-labelledby="todayTitle">
+          <h2 class="lobby-sr" id="todayTitle">Today</h2>
+          <button class="home-back" id="resumeMatch" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Resume saved game</span></button>
+          <button class="home-action quick-play" id="quickPlay" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span class="quick-copy"><strong>Quick Play</strong><small id="quickPlayDetail"></small></span></button>
+          <div class="lobby-panel today-card daily-card">
+            <button class="daily-play" id="dailyPlay" type="button"></button>
+            <button class="home-back daily-share" id="dailyShare" type="button" hidden>Share</button>
+            <p class="daily-note" id="dailyNote" role="status"></p>
+          </div>
+          <div class="lobby-panel today-card streak-card" id="streakCard"></div>
+        </section>
         <div class="home-games" role="group" aria-label="Game type">
           <button class="home-back" type="button" data-game="pool" aria-pressed="true"><span class="game-ball" aria-hidden="true"></span><span class="game-name">8-Ball</span></button>
           <button class="home-back" type="button" data-game="nineball" aria-pressed="false"><span class="game-ball" aria-hidden="true"></span><span class="game-name">9-Ball</span></button>
@@ -421,8 +433,11 @@
             </span>
           </button>
         </div>
+        <section class="lobby-panel week-card" aria-labelledby="weekTitle">
+          <div class="week-head"><h2 id="weekTitle">This week</h2><span class="week-reset">Resets Monday</span></div>
+          <ul class="week-goals" id="weekGoals"></ul>
+        </section>
         <div class="home-links">
-          <button class="home-back" id="resumeMatch" type="button" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span>Resume saved game</span></button>
           <button class="home-back" id="casualOnline" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-qr"/></svg><span>Play with an invite</span></button>
           <button class="home-back world-switch" id="switchWorld" type="button" aria-haspopup="dialog" aria-controls="worldGate"><svg class="world-switch__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#241663"/><path d="M12 2a10 10 0 0 0 0 20z" fill="#ffd23f"/><path d="M12 2a10 10 0 0 1 0 20z" fill="#1f6a50"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.2" fill="#fff9ea"/><text x="12" y="14.6" text-anchor="middle" fill="#141a22" font-family="Arial,sans-serif" font-size="7" font-weight="700">8</text></svg><span>Switch world</span></button>
           <button class="home-back install-app" id="installApp" type="button" aria-controls="installHelp" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span>Install Cue Master</span></button>
@@ -530,9 +545,11 @@
       <small id="noticeDetail"></small>
       <dl id="noticeStats" class="result-stats" hidden></dl>
     </div>
+    <section id="noticeProgress" class="result-progress" aria-label="Cue Level progress" hidden></section>
     <button class="ui-button ui-button--primary" id="noticeRematch" type="button" hidden>Play again</button><button class="ui-button ui-button--primary" id="noticeCircuit" type="button" hidden>Return to cities</button><button class="ui-button" id="noticeRetry" type="button" hidden>Try again</button>
     <button class="ui-button" id="noticeNext" type="button" hidden>Next game</button>
     <button class="ui-button" id="noticeShop" type="button" hidden>Equipment shop</button>
+    <button class="ui-button" id="noticeShare" type="button" hidden>Share result</button>
   </section>
   <div class="call-pocket" id="callPocket" hidden>
     <button class="ui-button" id="openPocketPicker" type="button" aria-controls="pocketPicker" aria-expanded="false">Call pocket</button>

@@ -170,7 +170,7 @@
 [data-experience=arena] .home-tagline, [data-experience=arena] .tier-heading span { color: var(--ink-soft); }
 
 /* ---------- Panels ---------- */
-[data-experience=arena] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
+[data-experience=arena] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
 .game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 1px solid var(--edge-soft);
@@ -182,6 +182,11 @@
 [data-experience=arena] .city-picker-brand { border-color: #101825; border-radius: 4px; box-shadow: 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop); }
 [data-experience=arena] .home-avatar.avatar-choice { border-radius: 4px; background: var(--brass); box-shadow: 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop); }
 [data-experience=arena] .wallet-chip, [data-experience=arena] #setupStatus:not(:empty) { border-radius: var(--radius); }
+/* Cue Level, Today and the Trophy Room: squared broadcast plates and italic headlines. */
+[data-experience=arena] :is(.level-number, .daily-new) { border-radius: 4px; background-image: none; }
+[data-experience=arena] .lobby-bar { border-radius: 2px; }
+[data-experience=arena] :is(.week-head h2, .trophy-level h3, .quick-copy strong, .daily-eyebrow) { font-style: italic; }
+[data-experience=arena] .tier-mark { border-radius: 4px; }
 [data-experience=arena] .wallet-chip { padding-left: 13px; }
 [data-experience=arena] .wallet-chip .art, [data-experience=arena] .game-ball { filter: none; }
 /* The kicker is the "live" caption: a red light and a slate tag. */
@@ -272,4 +277,8 @@
 [data-experience=arena] .game-notice strong { text-shadow: none; }
 [data-experience=arena] .result-reward, [data-experience=arena] .result-winner { border-radius: var(--radius); }
 [data-experience=arena] .result-winner { font-style: italic; }
+/* Cue Level progress: squared broadcast plates, the level-up set like a score caption. */
+[data-experience=arena] :is(.result-xp-lines, .result-level-up, .result-badge) { border-radius: var(--radius); }
+[data-experience=arena] .result-level-bar { border-radius: 2px; }
+[data-experience=arena] .result-level-up:not([hidden]) { font-style: italic; }
 [data-experience=arena] .avatar-illustration { background: var(--control); }

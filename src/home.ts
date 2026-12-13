@@ -13,6 +13,13 @@ import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
 import { world } from './worlds';
+import { maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
+import { accoladeProgress } from './achievements';
+import { dailyFor, dailyNumber, dailyState, shareText } from './daily';
+import { weeklyProgress } from './weekly';
+import { dailyInProgress, dayDate, quickDifficulty, validDaily } from './today';
+import { localDay } from './seeded';
+import { hudLayout } from './layout';
 
 // Each world's illustrations are their own download: a postcard per town, and any emblems that
 // replace the ones in the page's sprite.
@@ -98,6 +105,93 @@ function sectionHeading(title: string, note: string, locked = false) {
   return heading;
 }
 
+// A thin bar for XP, goals and accolades; the numbers beside it carry the meaning.
+const lobbyBar = (fraction: number) =>
+  `<span class="lobby-bar" aria-hidden="true"><i style="--fill:${Math.round(Math.max(0, Math.min(1, fraction || 0)) * 100)}%"></i></span>`;
+const formatNumber = (value: number) => value.toLocaleString(document.documentElement.lang || 'en');
+const days = (count: number) => count === 1 ? t('1 day') : t('{count} days', { count: formatNumber(count) });
+// Records never set read as a dash, not a zero that looks like a result.
+const record = (value: number) => value ? formatNumber(value) : '—';
+const potShare = (pots: number, shots: number) => shots ? t('{percent}%', { percent: Math.min(100, Math.round(100 * pots / shots)) }) : '—';
+
+/** A small table that stays inside a 360px phone: a row heading per game and short number columns. */
+function statTable(caption: string, columns: string[], rows: [string, ...string[]][]) {
+  const table = document.createElement('table');
+  table.className = 'trophy-table';
+  table.innerHTML = `<caption class="lobby-sr">${caption}</caption><thead><tr><th scope="col">${t('Game')}</th>${
+    columns.map(column => `<th scope="col">${column}</th>`).join('')}</tr></thead><tbody>${
+    rows.map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  return table;
+}
+
+function panel(className: string, markup: string, tag = 'section') {
+  const element = document.createElement(tag);
+  element.className = 'lobby-panel ' + className;
+  element.innerHTML = markup;
+  return element;
+}
+
+function tablePanel(table: HTMLTableElement) {
+  const element = panel('trophy-stats', '');
+  element.append(table);
+  return element;
+}
+
+/** The Trophy Room's cards: level and streak, records, lifetime stats, collection and accolades. */
+function trophyRoom(snapshot: ProfileSnapshot) {
+  const { level, into, needed, title } = snapshot.level;
+  const { current, longest, chalk } = snapshot.streak;
+  const games = statGames.map(game => [game, t(gameLabel(game))] as const);
+  const accolades = accoladeProgress(snapshot);
+  const tiers = accolades.reduce((sum, entry) => sum + entry.tiers.filter(target => entry.value >= target).length, 0);
+  const tierName = (tier: string) => tier === 'gold' ? t('Gold') : tier === 'silver' ? t('Silver') : t('Bronze');
+  const lifetime = (stats: ProfileSnapshot['totals']) =>
+    [formatNumber(stats.matches), formatNumber(stats.wins), potShare(stats.pots, stats.shots), formatNumber(stats.fouls)];
+  return [
+    panel('trophy-level', `<span class="level-number" aria-hidden="true">${level}</span>
+      <div class="trophy-level-copy">
+        <h3>${t('Level {level}', { level })} · ${t(title)}</h3>
+        ${lobbyBar(into / needed)}
+        <span class="trophy-xp">${t('XP {into}/{needed}', { into: formatNumber(into), needed: formatNumber(needed) })}</span>
+      </div>
+      <dl class="trophy-facts">
+        <div><dt>${t('Streak')}</dt><dd>${days(current)}</dd></div>
+        <div><dt>${t('Chalk saved')}</dt><dd>${formatNumber(chalk)}</dd></div>
+        <div><dt>${t('Longest streak')}</dt><dd>${days(longest)}</dd></div>
+      </dl>`),
+    sectionHeading(t('Records'), ''),
+    panel('trophy-records', `<dl class="trophy-facts">
+        <div><dt>${t('Best run')}</dt><dd>${record(snapshot.records.bestRun)}</dd></div>
+        <div><dt>${t('Best snooker break')}</dt><dd>${record(snapshot.games.snooker.bestBreak)}</dd></div>
+        <div><dt>${t('Best Pocket Rush score')}</dt><dd>${record(snapshot.records.bestRush)}</dd></div>
+      </dl>`),
+    sectionHeading(t('Lifetime stats'), t('Every game in this world')),
+    tablePanel(statTable(t('Lifetime stats'), [t('Matches'), t('Wins'), t('Pot %'), t('Fouls')], [
+      ...games.map(([game, name]) => [name, ...lifetime(snapshot.games[game])] as [string, ...string[]]),
+      [t('All games'), ...lifetime(snapshot.totals)],
+    ])),
+    sectionHeading(t('Collection'), ''),
+    tablePanel(statTable(t('Collection'), [t('City titles'), t('Challenge stars')], games.map(([game, name]) => {
+      const progress = careerProgress(game);
+      const total = challenges.filter(challenge => challenge.game === game).length * maxStars;
+      return [name, cities.filter(city => cityTrophy(city, progress)).length + '/' + cities.length, total ? gameStars(game) + '/' + total : '—'];
+    }))),
+    sectionHeading(t('Accolades'), t('{count} of {total} tiers earned', { count: tiers, total: accolades.length * 3 })),
+    ...accolades.map(entry => {
+      const card = panel('accolade', `<span class="tier-mark" aria-hidden="true"></span>
+        <span class="accolade-copy">
+          <strong class="accolade-title">${entry.hidden ? t('Hidden accolade') : t(entry.title)}</strong>
+          ${entry.tier ? `<span class="accolade-tier">${tierName(entry.tier)}</span>` : ''}
+          <span class="accolade-text">${t(entry.description, { target: formatNumber(entry.target) })}</span>
+          ${entry.hidden ? '' : lobbyBar(entry.fraction) + `<span class="accolade-count">${entry.next === null ? t('Completed')
+            : formatNumber(entry.value) + '/' + formatNumber(entry.next)}</span>`}
+        </span>`, 'article');
+      card.dataset.tier = entry.tier ?? 'none';
+      return card;
+    }),
+  ];
+}
+
 function selectionCard(options: { title: string; subtitle: string; detail: string; artwork: string; status?: string; action?: string; play?: () => void; stars?: number; final?: boolean; ribbon?: string; number?: number; accent?: string }) {
   const card = options.play ? document.createElement('button') : document.createElement('article');
   card.className = 'selection-card';
@@ -177,8 +271,9 @@ function savedSession(game: Game): typeof launch | undefined {
     const mode = saved.mode;
     if (game === 'pool' && mode?.kind === 'casual') return { mode, state: saved.state };
     if (mode?.kind === 'training' && ['solo', 'computer'].includes(mode.opponent) && difficulties.includes(mode.difficulty)) {
-      return { mode: { ...mode, game }, state: saved.state };
+      return { mode: { kind: 'training', game, opponent: mode.opponent, difficulty: mode.difficulty, ...(mode.quick === true ? { quick: true } : {}) }, state: saved.state };
     }
+    if (mode?.kind === 'daily' && validDaily(mode.date, game)) return { mode: { kind: 'daily', game, date: mode.date }, state: saved.state };
     if (mode?.kind === 'challenge' && getChallenge(game, mode.challenge)) {
       return { mode: { kind: 'challenge', game, challenge: mode.challenge }, state: saved.state };
     }
@@ -195,10 +290,12 @@ function savedSession(game: Game): typeof launch | undefined {
 }
 
 export function labelGame(mode: Mode) {
-  const city = t('city' in mode ? mode.city.name : mode.kind === 'training' ? 'Training' : 'Invite play')
-    + (mode.kind === 'training' && mode.game === 'nineball' ? ' · ' + t('9-Ball') : '');
-  const name = mode.kind === 'computer' ? city + ' · ' + t(careerStage(mode.city, mode.stage, mode.game).title)
-    : mode.kind === 'challenge' ? t(getChallenge(mode.game, mode.challenge)!.title) : city;
+  const name = mode.kind === 'computer' ? t(mode.city.name) + ' · ' + t(careerStage(mode.city, mode.stage, mode.game).title)
+    : mode.kind === 'online' ? t(mode.city.name)
+    : mode.kind === 'challenge' ? t(getChallenge(mode.game, mode.challenge)!.title)
+    : mode.kind === 'daily' ? t('Daily Table #{number}', { number: dailyNumber(dayDate(mode.date) ?? new Date()) })
+    : mode.kind === 'training' ? (mode.quick ? t('Quick Play') : t('Training')) + (mode.game === 'nineball' ? ' · ' + t('9-Ball') : '')
+    : t('Invite play');
   document.querySelector<HTMLElement>('#gameCity')!.textContent = name;
   document.querySelector<HTMLElement>('#gameMenuContext')!.textContent = name;
   document.querySelector<HTMLElement>('#gameMenuTitle')!.textContent = t('Game menu');
@@ -217,7 +314,13 @@ export async function chooseGame() {
   const back = document.querySelector<HTMLButtonElement>('#modeBack')!;
   const shop = document.querySelector<HTMLButtonElement>('#careerShop')!;
   const resume = document.querySelector<HTMLButtonElement>('#resumeMatch')!;
+  const levelChip = document.querySelector<HTMLButtonElement>('#homeLevel')!;
+  const quickPlay = document.querySelector<HTMLButtonElement>('#quickPlay')!;
+  const dailyPlay = document.querySelector<HTMLButtonElement>('#dailyPlay')!;
+  const dailyShare = document.querySelector<HTMLButtonElement>('#dailyShare')!;
+  const dailyNote = document.querySelector<HTMLElement>('#dailyNote')!;
   const url = new URL(location.href);
+  hudLayout(); // stamps html[data-layout] for the lobby too
   try {
     const art = await worldArt[experience]();
     cityArt = art.cityArt;
@@ -231,6 +334,12 @@ export async function chooseGame() {
     ? (pageInHistory()?.view === 'match' && saved?.mode.kind === 'casual' ? saved : { mode: { kind: 'casual' } })
     : page.view === 'match' ? saved : undefined;
   for (const param of ['circuit', 'game', 'careerCity', 'careerShop']) url.searchParams.delete(param);
+  // The lobby redraws its own words when the language changes, and its day when the app comes back.
+  let refreshLobby: (() => void) | undefined;
+  const relabel = new MutationObserver(() => refreshLobby?.());
+  relabel.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  const refreshToday = () => { if (!document.hidden) refreshLobby?.(); };
+  document.addEventListener('visibilitychange', refreshToday);
   if (match) launch = match;
   else launch = await new Promise<typeof launch>(resolve => {
     url.searchParams.delete('table');
@@ -238,7 +347,7 @@ export async function chooseGame() {
     let request: AbortController | undefined;
     let previousButton: HTMLButtonElement | undefined;
     type Setup = Circuit | 'training' | 'challenges';
-    let view: Setup | 'difficulty' | 'stages' | 'shop' | undefined;
+    let view: Setup | 'difficulty' | 'stages' | 'shop' | 'profile' | undefined;
     let selectedCity: typeof cities[number] | undefined;
     const start = (mode: Mode) => resolve({ mode });
     const gameName = () => t(gameLabel(game));
@@ -275,6 +384,106 @@ export async function chooseGame() {
       const session = savedSession(game);
       resume.hidden = !session;
       resume.onclick = session ? () => resolve(session) : null;
+      renderToday();
+    };
+
+    /** The header's Cue Level, Quick Play, the Daily Table, the streak and this week's goals. */
+    function renderToday() {
+      const now = new Date();
+      const snapshot = profileSnapshot(now);
+      const { level, into, needed, title } = snapshot.level;
+      levelChip.hidden = false;
+      levelChip.setAttribute('aria-label', t('Level {level}, {title}. Open Trophy Room', { level, title: t(title) }));
+      levelChip.innerHTML = `<span class="level-number" aria-hidden="true">${level}</span><span class="wallet-copy" aria-hidden="true"><strong>${t(title)}</strong>${lobbyBar(into / needed)}</span>`;
+
+      const difficulty = quickDifficulty(snapshot, game);
+      document.querySelector<HTMLElement>('#quickPlayDetail')!.textContent = gameName() + ' · ' + t('vs {difficulty}', { difficulty: t(difficulty) });
+      quickPlay.onclick = () => start({ kind: 'training', game, opponent: 'computer', difficulty, quick: true });
+
+      // The first attempt of the day is the official result; afterwards the table is practice.
+      const daily = dailyFor(now);
+      const played = dailyState(now);
+      const unfinished = savedSession(daily.game);
+      const resumeDaily = dailyInProgress(unfinished, daily.date) ? unfinished : undefined;
+      dailyPlay.innerHTML = `<span class="daily-eyebrow">${t('Daily Table #{number}', { number: daily.number })}</span>
+        <strong class="daily-title">${t(daily.title)}</strong>
+        <span class="daily-meta">${t(gameLabel(daily.game))} · ${t(daily.tier)}</span>
+        <span class="daily-status">${played.played ? starRow(played.official) : `<span class="daily-new">${t('New')}</span>`}
+          <span class="daily-action">${resumeDaily ? t('Resume') : played.played ? t('Practice') : t('Play')}${icon('next')}</span></span>`;
+      // A lobby left open past midnight shows the new day's table before it starts anything.
+      const sameDay = () => localDay() === daily.date || (refreshLobby?.(), false);
+      dailyPlay.onclick = () => {
+        if (!sameDay()) return;
+        if (resumeDaily) resolve(resumeDaily);
+        else start({ kind: 'daily', game: daily.game, date: daily.date });
+      };
+      dailyShare.hidden = !played.played;
+      dailyShare.setAttribute('aria-label', t('Share result'));
+      dailyNote.textContent = '';
+      dailyShare.onclick = () => { if (sameDay()) void shareDaily(now, played.official); };
+
+      // A streak of 0 is an invitation, never a reproach.
+      const { current, longest, chalk } = snapshot.streak;
+      const chalkMarks = Array.from({ length: maxChalk }, (_, place) => `<i class="chalk"${place < chalk ? ' data-held' : ''}></i>`).join('');
+      document.querySelector<HTMLElement>('#streakCard')!.innerHTML = current
+        ? `<strong class="streak-count">${t('{count}-day streak', { count: current })}</strong>
+          <span class="streak-chalk"><span class="chalk-marks" aria-hidden="true">${chalkMarks}</span>${chalk === 1 ? t('1 chalk saved') : t('{count} chalk saved', { count: chalk })}</span>
+          <small class="streak-best">${longest === 1 ? t('Longest streak: 1 day') : t('Longest streak: {count} days', { count: longest })}</small>`
+        : `<strong class="streak-count">${t('Start a streak today')}</strong>
+          <small class="streak-best">${longest ? t('Any finished match counts. Your best is {count}.', { count: days(longest) }) : t('Any finished match counts.')}</small>`;
+
+      document.querySelector<HTMLElement>('#weekGoals')!.replaceChildren(...weeklyProgress(now).map(goal => {
+        const item = document.createElement('li');
+        item.className = 'week-goal';
+        if (goal.completed) item.dataset.done = 'true';
+        item.innerHTML = `<span class="goal-label">${goal.completed ? icon('check') : ''}${t(goal.label, { target: formatNumber(goal.target) })}</span>
+          <span class="goal-count">${goal.completed ? `<span class="lobby-sr">${t('Completed')}: </span>` : ''}${t('{progress}/{target}', { progress: formatNumber(goal.progress), target: formatNumber(goal.target) })}</span>
+          ${lobbyBar(goal.progress / goal.target)}`;
+        return item;
+      }));
+    }
+
+    /** The share sheet where there is one, the clipboard where there is not. */
+    async function shareDaily(date: Date, stars: number) {
+      const text = shareText(date, stars, t(world.name), t);
+      dailyNote.textContent = '';
+      try {
+        if (navigator.share) {
+          try { await navigator.share({ text }); return; }
+          catch (error) { if ((error as DOMException)?.name === 'AbortError') return; }
+        }
+        await navigator.clipboard.writeText(text);
+        dailyNote.textContent = t('Result copied. Paste it anywhere to share.');
+      } catch {
+        dailyNote.textContent = t('Could not share the result. Try again.');
+      }
+    }
+
+    function showProfile(focus = true) {
+      request?.abort();
+      view = 'profile';
+      savePage({ game, view });
+      picker.dataset.backgroundScreen = 'other';
+      selectedCity = undefined;
+      shop.hidden = true;
+      modes.hidden = true;
+      setup.hidden = false;
+      setBack('← Game modes');
+      title.textContent = t('Trophy Room');
+      const snapshot = profileSnapshot();
+      status.textContent = t('Level {level}', { level: snapshot.level.level }) + ' · ' + t(snapshot.level.title)
+        + ' · ' + t('{xp} XP in total', { xp: formatNumber(snapshot.xp) });
+      list.dataset.layout = 'profile';
+      list.replaceChildren(...trophyRoom(snapshot));
+      if (focus) back.focus();
+    }
+    refreshLobby = () => {
+      updateGame();
+      if (view === 'profile') showProfile(false);
+    };
+    levelChip.onclick = () => {
+      if (!view) previousButton = levelChip;
+      showProfile();
     };
     for (const button of gameButtons) button.onclick = () => {
       game = isGame(button.dataset.game) ? button.dataset.game : 'pool';
@@ -534,7 +743,10 @@ export async function chooseGame() {
     };
     const setupView = page.view === 'stages' || page.view === 'shop' ? 'computer'
       : page.view === 'difficulty' ? 'training' : page.view;
-    if (setupView !== 'home' && setupView !== 'match') {
+    if (setupView === 'profile') {
+      previousButton = levelChip;
+      showProfile();
+    } else if (setupView !== 'home' && setupView !== 'match') {
       previousButton = buttons.find(button => button.dataset.mode === setupView);
       void showSetup(setupView);
       const city = cities.find(entry => entry.id === page.city);
@@ -556,9 +768,15 @@ export async function chooseGame() {
         if (view) { event.preventDefault(); back.click(); }
         return;
       }
-      const controls = [homeLogo, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
+      const controls = [homeLogo, levelChip, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
         .filter(control => control.getClientRects().length);
       event.preventDefault();
+      // The Trophy Room is a page to read: up and down scroll it until it ends, then move between keys.
+      if (view === 'profile' && (key === 'up' || key === 'down')) {
+        const before = picker.scrollTop;
+        picker.scrollTop += (key === 'up' ? -.6 : .6) * picker.clientHeight;
+        if (picker.scrollTop !== before) return;
+      }
       if (key === 'ok') {
         if (!event.repeat && active instanceof HTMLButtonElement) active.click();
       } else {
@@ -569,6 +787,8 @@ export async function chooseGame() {
     };
   });
   picker.onkeydown = null;
+  relabel.disconnect();
+  document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {
     savePage({ game, view: 'match', panel: page.panel === 'game-settings' ? page.panel : undefined }, url);
   }

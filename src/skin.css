@@ -195,7 +195,7 @@ svg.ico { display: block; flex: none; width: 18px; height: 18px; }
 svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
 
 /* One recipe for every panel: a slab of wood with a brass edge that stands off the surface behind it. */
-.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
+.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
 .game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud {
   background-color: var(--pane);
@@ -551,6 +551,132 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .tier-heading span, [data-theme="ivory"] .tier-heading span { color: var(--ink-soft); }
 .tier-heading[data-locked] { opacity: 1; }
 
+/* ---------- Cue Level, Today, This week and the Trophy Room ---------- */
+/* Every card here is a .lobby-panel, so each world dresses it with its own panel recipe. */
+.lobby-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.lobby-panel { border-color: var(--brass-lo); border-radius: 10px; }
+/* A groove in the panel, filled with the gold ink from the left. */
+.lobby-bar { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--pane-inset); box-shadow: var(--well); }
+.lobby-bar i { display: block; width: var(--fill, 0%); height: 100%; border-radius: inherit; background: var(--ink-gold); }
+/* The level is struck on a small brass coin. */
+.level-number { display: grid; place-items: center; flex: none; width: 32px; aspect-ratio: 1; border: 1px solid var(--brass-lo); border-radius: 50%; background-color: var(--plate-fill); background-image: var(--plate); color: var(--ink-on-gold); font: 800 .95rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.level-chip { gap: 9px; max-width: 100%; padding: 5px 14px 5px 6px; font: inherit; text-align: left; cursor: pointer; transition: transform .1s ease-out, border-color .16s ease-out; }
+.level-chip .wallet-copy { gap: 5px; min-width: 72px; }
+.level-chip:active { transform: translateY(2px); }
+@media (hover: hover) { .level-chip:hover { border-color: var(--ink-gold); background-color: var(--pane); background-image: linear-gradient(var(--pane-control), var(--pane-control)), var(--sheen), var(--wood); background-size: auto, auto, 512px 512px; } }
+
+/* Today: Resume when there is a match to go back to, then Quick Play, the Daily Table and the streak. */
+.home-today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; max-width: 980px; margin: 0 auto clamp(12px, 2.2vh, 22px); }
+.home-today #resumeMatch { grid-column: 1 / -1; width: 100%; }
+.quick-play { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 10px 18px; border-radius: 10px; font: inherit; text-align: left; cursor: pointer; }
+.quick-play .ico { width: 22px; height: 22px; }
+.quick-copy { display: grid; gap: 2px; min-width: 0; }
+.quick-copy strong { color: var(--ink-on-gold); font: 800 1.15rem/1.1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.quick-copy small { color: var(--ink-on-gold); font: 700 .78rem var(--display); letter-spacing: .06em; }
+.today-card { min-width: 0; }
+.daily-card { display: flex; flex-direction: column; }
+.daily-play { display: grid; flex: 1; align-content: start; gap: 3px; width: 100%; min-height: 44px; margin: 0; padding: 10px 12px; border: 0; border-radius: inherit; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.city-picker .daily-play:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .daily-play:hover { background: var(--pane-control); } }
+.daily-eyebrow { color: var(--ink-gold); font: 700 .66rem var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.daily-title { overflow: hidden; color: var(--ink); font: 700 .98rem/1.2 var(--display); text-overflow: ellipsis; }
+.daily-meta { color: var(--ink-soft); font-size: .78rem; }
+.daily-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 4px; }
+.daily-status .star-row .star { width: 18px; height: 18px; }
+.daily-new { padding: 2px 8px; border: 1px solid var(--brass-lo); border-radius: 4px; background-color: var(--plate-fill); background-image: var(--plate); color: var(--ink-on-gold); font: 800 .64rem var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.daily-action { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-gold); font: 700 .72rem var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.daily-action .ico { width: 11px; height: 11px; }
+.home-back.daily-share { align-self: flex-start; min-height: 36px; margin: 0 12px 10px; padding: 4px 14px; font-size: .8rem; }
+.daily-note { margin: 0 12px 10px; color: var(--ink-soft); font-size: .76rem; }
+.daily-note:empty { display: none; }
+.streak-card { display: grid; align-content: center; gap: 5px; padding: 10px 12px; }
+.streak-count { color: var(--ink-gold); font: 800 1.05rem/1.15 var(--display); letter-spacing: .03em; }
+.streak-chalk { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: .82rem; }
+.chalk-marks { display: inline-flex; gap: 3px; }
+/* Chalk cubes are marks beside the count, never the count itself. */
+.chalk { width: 10px; height: 10px; border: 1px solid var(--edge-soft); border-radius: 2px; background: var(--pane-inset); }
+.chalk[data-held] { border-color: var(--edge); background: var(--ink-link); }
+.streak-best { color: var(--ink-soft); font-size: .76rem; line-height: 1.3; }
+
+/* This week: three goals and their bars. It resets on Monday; nothing counts down. */
+.week-card { max-width: 980px; margin: clamp(12px, 2vh, 20px) auto 0; padding: 12px 14px 14px; }
+.week-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 10px; }
+.week-head h2 { margin: 0; color: var(--ink-gold); font: 800 .82rem var(--display); letter-spacing: .16em; text-transform: uppercase; }
+.week-reset { color: var(--ink-soft); font-size: .76rem; }
+.week-goals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; margin: 0; padding: 0; list-style: none; }
+.week-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 8px; }
+.goal-label { display: flex; align-items: baseline; gap: 6px; color: var(--ink); font-size: .84rem; line-height: 1.3; }
+.goal-label .ico { align-self: center; width: 14px; height: 14px; color: var(--ink-good); }
+.goal-count { color: var(--ink-soft); font: 700 .78rem var(--display); font-variant-numeric: tabular-nums; }
+.week-goal .lobby-bar { grid-column: 1 / -1; }
+.week-goal[data-done] .goal-count { color: var(--ink-good); }
+.week-goal[data-done] .lobby-bar i { background: var(--ink-good); }
+
+/* The Trophy Room: wide cards for the level, records and tables, then a grid of accolades. */
+.city-list[data-layout="profile"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; max-width: 980px; }
+.city-list[data-layout="profile"] > .lobby-panel:not(.accolade) { grid-column: 1 / -1; }
+.city-list[data-layout="profile"] > .tier-heading { margin-top: 10px; }
+.trophy-level { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px; }
+.trophy-level .level-number { width: 60px; font-size: 1.6rem; }
+.trophy-level-copy { display: grid; flex: 1 1 200px; gap: 7px; min-width: 0; }
+.trophy-level h3 { margin: 0; color: var(--ink); font: 800 1.15rem/1.2 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.trophy-level .lobby-bar { height: 10px; border-radius: 5px; }
+.trophy-xp { color: var(--ink-soft); font: 700 .8rem var(--display); font-variant-numeric: tabular-nums; }
+.trophy-facts { display: grid; flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.trophy-facts div { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: 8px; background: var(--pane-inset); box-shadow: var(--well); }
+.trophy-facts dt { color: var(--ink-soft); font: 700 .62rem/1.25 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.trophy-facts dd { margin: 0; color: var(--ink-gold); font: 800 1.1rem var(--display); font-variant-numeric: tabular-nums; }
+.trophy-records { padding: 10px; }
+.trophy-stats { padding: 4px 10px; overflow-x: auto; }
+.trophy-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.trophy-table th, .trophy-table td { padding: 8px 4px; text-align: right; }
+.trophy-table :is(th, td):first-child { padding-left: 0; text-align: left; }
+.trophy-table :is(th, td):last-child { padding-right: 0; }
+.trophy-table thead th { border-bottom: 1px solid var(--edge-soft); color: var(--ink-soft); font: 700 .62rem/1.2 var(--display); letter-spacing: .06em; text-transform: uppercase; vertical-align: bottom; }
+.trophy-table tbody th { color: var(--ink); font: 700 .84rem var(--display); white-space: nowrap; }
+.trophy-table td { color: var(--ink); font-size: .9rem; white-space: nowrap; }
+.trophy-table tbody tr + tr > * { border-top: 1px solid var(--edge-soft); }
+.accolade { display: flex; align-items: flex-start; gap: 12px; padding: 12px; }
+/* Tier colours are marks beside the tier's name; an accolade not yet started shows an empty setting. */
+.tier-mark { flex: none; width: 34px; aspect-ratio: 1; border: 2px dashed var(--edge-soft); border-radius: 50%; }
+.accolade[data-tier="bronze"] { --medal: #b47a48; }
+.accolade[data-tier="silver"] { --medal: #b8c0ca; }
+.accolade[data-tier="gold"] { --medal: #ddb44c; }
+.accolade:not([data-tier="none"]) .tier-mark { border: 2px solid var(--brass-lo); background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--medal) 45%, #fff8e8), var(--medal) 46%, color-mix(in srgb, var(--medal) 62%, #20160c)); box-shadow: 0 2px 0 var(--drop); }
+.accolade-copy { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.accolade-title { color: var(--ink); font: 800 .95rem/1.2 var(--display); letter-spacing: .03em; }
+.accolade-tier { color: var(--ink-gold); font: 700 .62rem var(--display); letter-spacing: .14em; text-transform: uppercase; }
+.accolade-text { color: var(--ink-soft); font-size: .82rem; line-height: 1.35; }
+.accolade .lobby-bar { margin-top: 3px; }
+.accolade-count { justify-self: end; color: var(--ink-soft); font: 700 .74rem var(--display); font-variant-numeric: tabular-nums; }
+
+/* Phones held upright: the brand lines give their room to Today; Quick Play spans the strip. */
+@media (max-width: 600px) {
+  #homeModes > :is(.home-kicker, .home-tagline) { display: none; }
+  .city-picker #homeModes h1 { margin-bottom: 12px; font-size: clamp(1.5rem, 7vw, 2rem); }
+  .home-today { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .home-today .quick-play { grid-column: 1 / -1; min-height: 56px; }
+  .week-card { padding: 10px 12px 12px; }
+  .week-goals { grid-template-columns: 1fr; gap: 9px; }
+  .trophy-facts dd { font-size: 1rem; }
+}
+/* Phones held sideways: Today is one low row, under Resume when there is a match to go back to. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-today { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
+  .home-today .quick-play { grid-column: auto; min-height: 52px; padding: 6px 12px; }
+  .week-goals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .quick-copy strong { font-size: .98rem; }
+  .daily-play { padding: 6px 10px; gap: 1px; }
+  .daily-meta { display: none; }
+  .streak-card { padding: 6px 10px; gap: 3px; }
+  .week-card { margin-top: 10px; padding: 8px 12px 10px; }
+  .week-head { margin-bottom: 6px; }
+}
+@media (pointer: coarse) {
+  .home-back.daily-share { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .level-chip, .level-chip:active { transition: none; transform: none; } }
+
 /* ---------- Dialogs: cards laid on the table ---------- */
 .ui-dialog { border-color: var(--brass-lo); border-radius: 12px; background-color: var(--pane-strong); box-shadow: var(--rim), 0 3px 0 var(--drop), 0 34px 80px rgba(0, 0, 0, .6); color: var(--ink); }
 .ui-dialog::backdrop { background: rgba(4, 8, 6, .8); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -898,10 +1024,41 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 .result-stats div { display: grid; gap: 1px; min-width: 0; }
 .result-stats dt { overflow: hidden; color: var(--ink-soft); font-size: .62rem; letter-spacing: .08em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .result-stats dd { margin: 0; color: var(--ink); font: 800 1.05rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+/* Cue Level progress (result-card.ts): the XP lines in the same recessed well as the stats, rolling
+   into a brass level bar; then a brass level-up plate, small chips for what the match unlocked, and
+   the streak. Built from the card's own tokens, so every world's skin dresses it. */
+.result-progress:not([hidden]) { display: grid; gap: 6px; min-width: 0; }
+.result-level { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 10px; text-align: start; }
+.result-level-name { overflow: hidden; color: var(--ink); font: 800 .85rem/1.2 var(--display); letter-spacing: .03em; text-overflow: ellipsis; white-space: nowrap; }
+.result-xp-total { color: var(--ink-gold); font: 800 1rem/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.result-level-bar { grid-column: 1 / -1; display: block; height: 8px; overflow: hidden; border: 1px solid var(--edge-soft); border-radius: 999px; background: var(--pane-inset); box-shadow: var(--well); }
+.result-level-fill { display: block; height: 100%; border-radius: inherit; background-color: var(--plate-fill); background-image: var(--plate); transform: scaleX(0); transform-origin: left center; }
+.result-xp-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; margin: 0; padding: 5px 9px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); list-style: none; text-align: start; }
+.result-xp-lines li { display: flex; justify-content: space-between; gap: 6px; min-width: 0; font-size: .74rem; line-height: 1.4; }
+.result-xp-lines span { overflow: hidden; color: var(--ink-soft); text-overflow: ellipsis; white-space: nowrap; }
+.result-xp-lines .result-xp-amount { flex: none; overflow: visible; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.result-level-up:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; margin: 0; padding: 5px 12px; border: 1px solid var(--brass-lo); border-radius: 6px; background-color: var(--plate-fill); background-image: var(--plate); box-shadow: 0 2px 0 var(--drop); color: var(--ink-on-gold); font: 800 .82rem/1.25 var(--display); }
+.game-notice .result-level-up strong { color: inherit; font: inherit; letter-spacing: .02em; text-shadow: none; text-transform: none; }
+.result-level-coins { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.result-badges:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.result-badge { max-width: 100%; overflow: hidden; padding: 2px 9px; border: 1px solid var(--edge-soft); border-radius: 999px; background: var(--pane-inset); color: var(--ink); font-size: .72rem; font-weight: 700; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.result-badge:is([data-kind="best"], [data-kind="gold"]) { border-color: var(--brass-lo); color: var(--ink-gold); }
+.result-badge-more { color: var(--ink-soft); }
+.result-streak:not([hidden]) { margin: 0; color: var(--ink-gold); font: 700 .78rem/1.3 var(--display); letter-spacing: .02em; }
+@media (prefers-reduced-motion: no-preference) {
+  .result-progress.is-playing .result-xp-lines li { animation: xp-line-in .3s ease-out calc(.38s + var(--i, 0) * .11s) both; }
+  .result-progress.is-fresh :is(.result-level-up, .result-badges):not([hidden]) { animation: winner-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+}
+@keyframes xp-line-in { from { opacity: 0; transform: translateY(4px); } }
+/* Low graphics: flat brass, no sheen. */
+html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image: none; }
 @media (max-height: 500px) {
   .result-stats:not([hidden]) { padding: 3px 4px; }
   .result-stats dd { font-size: .9rem; }
   .result-cheer:not([hidden]) { font-size: .85rem; }
+  .result-progress:not([hidden]) { gap: 4px; }
+  .result-xp-lines { padding: 3px 8px; }
+  .result-xp-lines li { font-size: .68rem; line-height: 1.3; }
 }
 /* Phones held sideways: the players stand beside the result, so the card fits the short screen. */
 :root[data-layout="phone-landscape"] .game-notice:not([hidden]) {
@@ -917,6 +1074,11 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 :root[data-layout="phone-landscape"] .game-notice > .ui-button { margin-top: 6px; }
 :root[data-layout="phone-landscape"] .game-notice .result-summary { gap: 4px; }
 :root[data-layout="phone-landscape"] #noticeTitle { font-size: 1.35rem; }
+/* With progress to show, it stands under the players, so the short card grows sideways, not down. */
+:root[data-layout="phone-landscape"] .game-notice.has-progress > .result-players { grid-row: 1; }
+:root[data-layout="phone-landscape"] .game-notice.has-progress > .result-progress { grid-column: 1; grid-row: 2 / span 7; align-self: start; }
+:root:is([data-layout="phone-landscape"], [data-layout="phone-portrait"]) .result-xp-lines { grid-template-columns: minmax(0, 1fr); }
+:root[data-layout="phone-landscape"] .result-level-up:not([hidden]) { padding: 3px 8px; font-size: .74rem; }
 .result-reward .art { width: 28px; height: 28px; }
 .result-player { color: var(--ink); }
 .result-winner { border-radius: 4px; background: var(--plate-fill); color: var(--ink-on-gold); font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
@@ -1078,8 +1240,8 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 /* ---------- Preferences ---------- */
 /* Low graphics drops the textures and the drifting dust. */
 html[data-fx="low"] .home-lamp i { display: none; }
-html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .home-games, .home-back, .ui-button, .ui-dialog, footer.game-hud, .camera-zoom.game-hud, .hud-action, .game-notice, .shot-callout) { background-image: none; }
+html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel, .lobby-bar, .daily-new, .level-number, .home-games, .home-back, .ui-button, .ui-dialog, footer.game-hud, .camera-zoom.game-hud, .hud-action, .game-notice, .shot-callout) { background-image: none; }
 @media (prefers-reduced-motion: reduce) {
-  .mode-card, .selection-card, .wallet-chip, .hud-action, .avatar-choice, .tone-swatch::before, .mode-art .art, .game-ball, .mode-cta, .ui-button, .home-back { transition: none; }
+  .mode-card, .selection-card, .wallet-chip, .hud-action, .avatar-choice, .tone-swatch::before, .mode-art .art, .game-ball, .mode-cta, .ui-button, .home-back, .quick-play, .daily-play { transition: none; }
   .mode-card, .selection-card, .hud-action { transform: none; }
 }

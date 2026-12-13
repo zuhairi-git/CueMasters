@@ -27,6 +27,8 @@ test('each page and its game or city survive in local storage', () => {
     { game: 'snooker', view: 'computer' },
     { game: 'snooker', view: 'stages', city: 'helsinki' },
     { game: 'pool', view: 'shop', city: 'stockholm' },
+    { game: 'nineball', view: 'profile' },
+    { game: 'snooker', view: 'profile', panel: 'app-settings' },
     { game: 'snooker', view: 'match', panel: 'game-settings' },
   ]) {
     savePage(page);
@@ -52,6 +54,10 @@ test('explicit home and career destinations override the saved page and invalid 
   resetStorage();
   localStorage.setItem('cue-master-page', '{"game":"snooker","view":"online"}');
   assert.equal(savedPage(), undefined);
+  localStorage.setItem('cue-master-page', '{"game":"pool","view":"profile","city":"helsinki"}');
+  assert.equal(savedPage(), undefined, 'the Trophy Room belongs to no city');
+  localStorage.setItem('cue-master-page', '{"game":"pool","view":"trophies"}');
+  assert.equal(savedPage(), undefined);
   localStorage.setItem('cue-master-page', '{');
   assert.equal(savedPage(), undefined);
   savePage({ game: 'pool', view: 'match' });
@@ -60,5 +66,6 @@ test('explicit home and career destinations override the saved page and invalid 
   assert.deepEqual(destination('?game=snooker&circuit=computer&careerCity=helsinki&careerShop=1'),
     { game: 'snooker', view: 'shop', city: 'helsinki' });
   assert.deepEqual(destination('?circuit=challenges'), { game: 'pool', view: 'challenges' });
+  assert.deepEqual(destination('?game=snooker&circuit=profile'), { game: 'snooker', view: 'profile' });
   assert.deepEqual(destination('?game=snooker&table=3d'), { game: 'snooker', view: 'match' });
 });

@@ -188,7 +188,7 @@
 [data-experience=cartoon] .city-picker .home-backdrop ~ .city-picker-content .tier-heading span, [data-experience=cartoon] .tier-heading span { color: var(--ink-soft); font-weight: 700; }
 
 /* ---------- Sticker paper: one recipe for every panel ---------- */
-[data-experience=cartoon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
+[data-experience=cartoon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
 .game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 3px solid var(--line);
@@ -206,6 +206,13 @@
 [data-experience=cartoon] .wallet-chip .art { filter: none; }
 [data-experience=cartoon] .wallet-chip strong { font-weight: 900; letter-spacing: 0; }
 [data-experience=cartoon] .wallet-chip small { font-weight: 800; letter-spacing: .08em; }
+/* Cue Level, Today, This week and the Trophy Room: inked outlines and round ends. */
+[data-experience=cartoon] :is(.level-number, .daily-new) { border: 2px solid var(--line); background-image: none; }
+[data-experience=cartoon] .daily-new { border-radius: 999px; }
+[data-experience=cartoon] .lobby-bar { height: 10px; border: 2px solid var(--line); border-radius: 999px; box-shadow: none; }
+[data-experience=cartoon] :is(.daily-eyebrow, .daily-title, .streak-count, .week-head h2, .accolade-title, .trophy-level h3, .quick-copy strong) { font-weight: 900; letter-spacing: .02em; }
+[data-experience=cartoon] :is(.trophy-facts div, .chalk) { border: 2px solid var(--line); box-shadow: none; }
+[data-experience=cartoon] .accolade:not([data-tier="none"]) .tier-mark { border: 3px solid var(--line); background: var(--medal); box-shadow: 0 3px 0 var(--line); }
 [data-experience=cartoon] .home-kicker, [data-experience=cartoon][data-theme=ivory] .home-backdrop[data-background] ~ .city-picker-content .home-kicker {
   padding: 6px 16px;
   border: 3px solid var(--line);
@@ -456,6 +463,12 @@ html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page)
 [data-experience=cartoon] .result-reward { border: 3px solid var(--line); border-radius: 999px; background: var(--pane-inset); box-shadow: none; font-weight: 900; }
 [data-experience=cartoon] .result-winner { border: 2px solid var(--line); border-radius: 999px; background: var(--plate-fill); color: var(--ink-on-gold); font-weight: 900; letter-spacing: .04em; }
 [data-experience=cartoon] .result-player .avatar-illustration { box-shadow: 0 0 0 3px var(--line); }
+/* Cue Level progress: inked outlines and round ends, like the coins-won pill. */
+[data-experience=cartoon] .result-xp-lines { border: 3px solid var(--line); border-radius: 16px; box-shadow: none; }
+[data-experience=cartoon] .result-level-bar { height: 12px; border: 3px solid var(--line); box-shadow: none; }
+[data-experience=cartoon] .result-level-up:not([hidden]) { border: 3px solid var(--line); border-radius: 999px; box-shadow: 0 4px 0 var(--line); font-weight: 900; }
+[data-experience=cartoon] .result-badge { border: 2px solid var(--line); font-weight: 800; }
+[data-experience=cartoon] :is(.result-level-name, .result-xp-total, .result-streak) { font-weight: 900; }
 [data-experience=cartoon] .result-player.is-winner .avatar-illustration { box-shadow: 0 0 0 4px var(--plate-fill), 0 0 0 7px var(--line); }
 [data-experience=cartoon] .is-winner .result-rays { background: repeating-conic-gradient(from 0deg, var(--plate-fill) 0 10deg, transparent 10deg 20deg); opacity: .55; }
 [data-experience=cartoon] .confetti-piece { width: 11px; height: 11px; border-radius: 50%; }

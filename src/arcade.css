@@ -74,11 +74,12 @@
 /* ---------- Home ---------- */
 .city-picker-content { max-width: 1180px; padding-block: clamp(4px, 4vh, 48px); }
 .home-header {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "logo wallet avatar";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "logo wallet level avatar";
   margin-bottom: clamp(14px, 3vh, 30px);
 }
 .home-header > .brand-home { grid-area: logo; }
+.home-header > .level-chip { grid-area: level; }
 .home-header > .home-avatar { grid-area: avatar; }
 .home-wallet { grid-area: wallet; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
 .home-wallet:empty { display: none; }
@@ -439,7 +440,8 @@ button.selection-card:active { transform: scale(.985); }
 /* ---------- Devices ---------- */
 /* Phones */
 @media (max-width: 680px) {
-  .home-header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "logo avatar" "wallet wallet"; gap: 10px; }
+  .home-header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo level avatar" "wallet wallet wallet"; gap: 10px; }
+  .home-header > .level-chip { justify-self: end; }
   .home-wallet { justify-content: stretch; }
   .wallet-chip { flex: 1; min-width: 0; padding: 5px 8px; }
   .mode-card { padding: 14px; gap: 6px 14px; border-radius: 18px; }

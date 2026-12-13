@@ -1,0 +1,63 @@
+// The lobby's Cue Level chip, Today strip, This week card and Trophy Room: built from the shared panel
+// recipe so every world dresses them, reachable by the TV remote and a full finger wide on touch screens.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const read = name => readFile(new URL('../' + name, import.meta.url), 'utf8');
+const html = await read('index.html');
+const skin = await read('src/skin.css');
+const worlds = { cartoon: await read('src/skin-cartoon.css'), neon: await read('src/skin-neon.css'), arena: await read('src/skin-arena.css') };
+const home = await read('src/home.ts');
+
+/** The markup between an element's opening tag and the matching close of the same tag name. */
+function inside(id) {
+  const open = html.match(new RegExp(`<(\\w+)[^>]*id="${id}"`));
+  assert.ok(open, id);
+  const tag = open[1];
+  let depth = 0;
+  const pattern = new RegExp(`<${tag}\\b|</${tag}>`, 'g');
+  pattern.lastIndex = open.index;
+  for (let match; (match = pattern.exec(html));) {
+    depth += match[0].startsWith('</') ? -1 : 1;
+    if (!depth) return html.slice(open.index, match.index);
+  }
+  assert.fail('unclosed ' + id);
+}
+
+test('the lobby cards wear each world\'s panel recipe and drop textures on low graphics', () => {
+  assert.match(skin, /One recipe for every panel[^\n]*\n[^{]*\.lobby-panel/);
+  for (const [name, sheet] of Object.entries(worlds)) {
+    assert.match(sheet, new RegExp(`\\[data-experience=${name}\\] :is\\([^{]*\\.lobby-panel`), name);
+  }
+  assert.match(skin, /html\[data-fx="low"\] :is\([^)]*\.lobby-panel/);
+});
+
+test('every new lobby button joins the TV focus loop', () => {
+  // The remote walks the logo, the level chip, settings and every button of the screen on show.
+  assert.match(inside('cityPicker'), /id="homeLevel"/);
+  assert.match(home, /\[homeLogo, levelChip, settingsAvatar, \.\.\.\(view \? setup : modes\)\.querySelectorAll\('button'\)\]/);
+  const modes = inside('homeModes');
+  for (const id of ['resumeMatch', 'quickPlay', 'dailyPlay', 'dailyShare']) assert.match(modes, new RegExp(`<button[^>]*id="${id}"`), id);
+  assert.match(modes, /id="weekGoals"/);
+});
+
+test('the Daily Table share key is a full finger wide on touch screens', () => {
+  const coarse = [...skin.matchAll(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/g)].map(match => match[1]).join('\n');
+  assert.match(coarse, /\.daily-share \{ min-height: 44px; \}/);
+  // Quick Play and the level chip are taller than a finger in every layout.
+  assert.match(skin, /\.quick-play \{[^}]*min-height: 64px/);
+  assert.match(skin, /\.home-today \.quick-play \{[^}]*min-height: (5[2-9]|6\d)px/);
+});
+
+test('Neon Arcade keeps its medals muted and its glow on the --halo token', () => {
+  const lobby = worlds.neon.split('\n').filter(line => /level-number|lobby-bar|accolade|tier-mark/.test(line)).join('\n');
+  for (const colour of lobby.match(/#[0-9a-f]{6}/gi) ?? []) {
+    const [r, g, b] = [1, 3, 5].map(at => parseInt(colour.slice(at, at + 2), 16));
+    assert.ok(Math.max(r, g, b) > 4 && Math.min(r, g, b) < 251, colour + ' is neither black nor white');
+    assert.ok(!(Math.max(r, g, b) > 200 && Math.min(r, g, b) < 40), colour + ' is cut with grey');
+  }
+  assert.doesNotMatch(lobby, /animation|rgba\(\s*\d+,\s*\d+,\s*\d+,\s*\.[1-9]\d*\)\s*,\s*0 0/);
+  // A glow is an outer shadow with blur and no offset; insets are rings, not light.
+  for (const glow of lobby.matchAll(/(?:^|[,:]\s*)0 0 [1-9]\d*px (var\(--[\w-]+\)|[^;,]+)/gm)) assert.equal(glow[1].trim(), 'var(--halo)');
+});

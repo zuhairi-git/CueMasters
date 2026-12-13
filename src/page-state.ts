@@ -1,7 +1,7 @@
 import { isGame, type Game } from './circuit';
 import { worldKey } from './experience';
 
-const views = ['home', 'training', 'difficulty', 'challenges', 'online', 'computer', 'stages', 'shop', 'match'] as const;
+const views = ['home', 'training', 'difficulty', 'challenges', 'online', 'computer', 'stages', 'shop', 'profile', 'match'] as const;
 export type PageView = typeof views[number];
 export type Page = {
   game: Game;
@@ -60,6 +60,7 @@ export function linkedPage(url: URL, preferredGame: Game): Page | undefined {
     if (city) return { game, view: 'stages', city };
     return { game, view: 'computer' };
   }
+  if (circuit === 'profile') return { game, view: 'profile' };
   if (circuit === 'challenges' && game !== 'nineball' || circuit === 'online' && game === 'pool') return { game, view: circuit };
   if (requestedGame || circuit) return { game, view: 'home' };
 }

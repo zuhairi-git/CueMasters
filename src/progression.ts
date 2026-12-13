@@ -247,7 +247,8 @@ export function recordMatch(summary: MatchSummary, now = new Date(), options: { 
   if (newDaily) profile.lastDaily = today;
   addMatch(stats, summary, newDaily);
   const streak = advanceStreak(profile.streak, today);
-  const weekly = applyMatch(summary, now);
+  // The weekly stars goal counts stars added to a best, so replaying a cleared table earns nothing.
+  const weekly = applyMatch(options.newStars === undefined ? summary : { ...summary, stars: options.newStars }, now);
   xp.lines.push(...weekly.xp);
   xp.total += weekly.xp.reduce((sum, line) => sum + line.amount, 0);
   const bonusChalk = Math.min(weekly.chalk, maxChalk - profile.streak.chalk);

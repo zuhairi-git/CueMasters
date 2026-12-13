@@ -31,7 +31,10 @@ import { worldKey } from './experience';
 import { world } from './worlds';
 import { difficulties, type Difficulty } from './difficulty';
 import { buildMatchSummary, cloneMatchStats, closeVisit, createMatchStats, currentVisit, lossLine, potPercent, recordShot, snookersNeeded, type Seat } from './match-stats';
-import type { MatchSummary } from './progression';
+import { profileSnapshot, recordMatch, type MatchSummary } from './progression';
+import { dailyFor, dailyState, recordDaily, shareText } from './daily';
+import { dayAt } from './result-progress';
+import { showProgression, type Progression } from './result-card';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
 import { constrainOrbit } from './camera-bounds';
@@ -685,8 +688,22 @@ snookerLines.isPickable = false;
 snookerLines.setEnabled(false);
 let mode = launch.mode;
 let venue: CareerTable | undefined;
-const isTournament = () => 'city' in mode || mode.kind === 'challenge';
-const activeChallenge = () => mode.kind === 'challenge' ? getChallenge(mode.game, mode.challenge) : undefined;
+/** Challenges and the Daily Table play by the same rules: a set layout, attempts or a clock, and stars. */
+const challengeMode = () => mode.kind === 'challenge' || mode.kind === 'daily';
+const isTournament = () => 'city' in mode || challengeMode();
+// The Daily Table is the challenge of its date, laid out in that day's mirror image. A stored date
+// that is not today still plays its own table: a session saved before midnight resumes as that day's.
+let dailyCache: { date: string; table: ReturnType<typeof dailyFor>; challenge: NonNullable<ReturnType<typeof getChallenge>> } | undefined;
+function dailyTable() {
+  if (mode.kind !== 'daily') return;
+  if (dailyCache?.date !== mode.date) {
+    const table = dailyFor(dayAt(mode.date) ?? new Date());
+    const base = getChallenge(table.game, table.challengeId);
+    dailyCache = base && { date: mode.date, table, challenge: { ...base, layout: table.layout } };
+  }
+  return dailyCache;
+}
+const activeChallenge = () => mode.kind === 'challenge' ? getChallenge(mode.game, mode.challenge) : dailyTable()?.challenge;
 const currentGame = (): Game => snooker ? 'snooker' : nineBall ? 'nineball' : 'pool';
 const tableKind = () => snooker ? 'snooker' : 'pool';
 let difficulty: Difficulty = mode.kind === 'computer' ? careerDifficulty(mode.city, mode.stage) : mode.kind === 'training' ? mode.difficulty : 'Medium';
@@ -696,7 +713,7 @@ let careerBanked = false;
 let careerClean = true;
 let careerRacks: [number, number] = [0, 0];
 let versusComputer = mode.kind === 'computer' || mode.kind === 'training' && mode.opponent === 'computer';
-const online = new OnlineGame(mode.kind === 'computer' || mode.kind === 'challenge' || snooker || nineBall);
+const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || snooker || nineBall);
 let onlineMode = mode.kind === 'online';
 let awaitingOnline = onlineMode && (!launch.state || launch.awaitingOnline === true);
 let circuitMessage = '';
@@ -1272,7 +1289,7 @@ function showScore() {
     return item;
   });
   if (hudLayout() !== 'wide') {
-    if (mode.kind === 'challenge') {
+    if (challengeMode()) {
       score.replaceChildren(seats[0], mobileBallOn);
     } else {
       score.replaceChildren(seats[0], mobileBallOn, seats[1]);
@@ -1326,19 +1343,55 @@ function respot(index: number) {
 let challengeTime = 0;
 let challengeClockRunning = false;
 let challengeRating = 0;
-function challengeResult(challenge: NonNullable<ReturnType<typeof activeChallenge>>) {
+// The stars this attempt added to the player's best (the match's XP counts only those), and whether a
+// Daily Table attempt was the day's official one. Both are saved with a finished match.
+let starsGained = 0;
+let dailyOfficial = false;
+type ActiveChallenge = NonNullable<ReturnType<typeof activeChallenge>>;
+const clearRating = (challenge: ActiveChallenge) => ratingFor(challenge, careerAttempts, (challenge.timeLimit ?? 0) - challengeTime);
+const starLine = (rating: number) => t(rating === 3 ? 'Perfect! Three stars.' : rating === 2 ? 'Two stars. One more for a perfect clear.' : 'One star. Clear it sooner for more.');
+/** The calendar day of the Daily Table being played, at local noon. */
+const dailyDay = () => dayAt(dailyTable()?.table.date) ?? new Date();
+function challengeResult(challenge: ActiveChallenge) {
   challengeRating = 0;
+  starsGained = 0;
+  if (mode.kind === 'daily') return dailyResult(challenge);
   if (winner !== 0) {
     return t(challenge.timeLimit ? 'Out of time. Try again or return to challenges.' : 'Try again or return to challenges.');
   }
   const before = challengeStars(challenge);
-  challengeRating = ratingFor(challenge, careerAttempts, (challenge.timeLimit ?? 0) - challengeTime);
+  challengeRating = clearRating(challenge);
+  starsGained = Math.max(0, challengeRating - before);
   if (!completeChallenge(challenge, challengeRating)) return t('Challenge completed. Progress could not be saved.');
-  const gained = Math.max(0, challengeRating - before);
+  const gained = starsGained;
   if (gained) awardCoins(gained * starReward, challenge.game);
-  const rating = t(challengeRating === 3 ? 'Perfect! Three stars.' : challengeRating === 2 ? 'Two stars. One more for a perfect clear.' : 'One star. Clear it sooner for more.');
-  return rating + (gained ? ' ' + t('+{coins} coins', { coins: gained * starReward }) : '');
+  return starLine(challengeRating) + (gained ? ' ' + t('+{coins} coins', { coins: gained * starReward }) : '');
 }
+/**
+ * Records a finished Daily Table attempt, once (a restored result is shown with dailyLine). The day's
+ * first attempt is official; replays only raise the practice best. No coins: the reward is XP.
+ */
+function dailyResult(challenge: ActiveChallenge) {
+  challengeRating = winner === 0 ? clearRating(challenge) : 0;
+  const day = dailyDay();
+  const before = dailyState(day).best;
+  const result = recordDaily(day, challengeRating);
+  starsGained = Math.max(0, result.best - before);
+  dailyOfficial = result.official;
+  return dailyLine();
+}
+/**
+ * Ending a started Daily Table attempt that has no result yet counts it as failed, so quitting a bad
+ * start and playing again cannot replace the day's official result.
+ */
+function abandonDaily() {
+  if (mode.kind !== 'daily' || finished) return;
+  const started = matchStats.seats[0].shots > 0 || careerAttempts > 0 || challengeTime > 0 || rolling || strike > 0;
+  const day = dailyDay();
+  if (started && !dailyState(day).played) recordDaily(day, 0);
+}
+const dailyLine = () => [challengeRating ? starLine(challengeRating) : '',
+  t(dailyOfficial ? 'Official result' : 'Practice — your official result stands')].filter(Boolean).join(' ');
 
 function failTimedChallenge() {
   const challenge = activeChallenge();
@@ -1976,7 +2029,8 @@ function showReadyStatus() {
     return;
   }
   if (finished) {
-    setStatus(challenge ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
+    setStatus(mode.kind === 'daily' ? t(winner === 0 ? 'Table cleared' : 'Not this time')
+      : challenge ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
       : winner !== undefined
       ? t(wonByForfeit ? '{player} wins by forfeit!' : '{player} wins!', { player: playerName(winner) })
       : scores[0] === scores[1] ? t('Match drawn.') : t('{player} wins!', { player: playerName(scores[0] > scores[1] ? 0 : 1) }));
@@ -2384,7 +2438,7 @@ function resetMatch(continueCareer = false) {
   challengeTime = 0;
   challengeClockRunning = false;
   potStreak = 0;
-  if (!continueCareer) { challengeRating = 0; showMatchIntro(); }
+  if (!continueCareer) { challengeRating = starsGained = 0; dailyOfficial = false; showMatchIntro(); }
   turn = opening?.opener ?? 0;
   scores = [0, 0];
   groups = preset ? ['Solids', 'Stripes'] : [null, null];
@@ -2446,7 +2500,9 @@ function showMatchIntro() {
     text('.intro-versus', stage.champion ? t('You vs {champion}', { champion: stage.champion }) : t('You vs Computer') + ' · ' + t(difficulty));
     text('.intro-detail', [t(stage.objective), stage.twist ? t(stage.twist) : ''].filter(Boolean).join(' '));
   } else if (challenge) {
-    text('.intro-eyebrow', t('{tier} challenge', { tier: t(challenge.tier) }));
+    const daily = dailyTable()?.table;
+    text('.intro-eyebrow', daily ? t('Daily Table #{number}', { number: daily.number }) + ' · ' + t(daily.tier)
+      : t('{tier} challenge', { tier: t(challenge.tier) }));
     text('.intro-title', t(challenge.title));
     text('.intro-versus', challenge.timeLimit ? t('{seconds} seconds on the clock', { seconds: challenge.timeLimit }) : t('First-try clear earns three stars'));
     text('.intro-detail', t(challenge.objective));
@@ -2484,7 +2540,9 @@ async function startSettingsMatch() {
   nineBall = select('game').value === 'nineball';
   versusComputer = select('opponent').value === 'computer';
   difficulty = select('difficulty').value as Difficulty;
-  mode = { kind: 'training', game: currentGame(), opponent: versusComputer ? 'computer' : 'solo', difficulty };
+  // Quick Play stays Quick Play when its settings change, so its matches are still counted as quick.
+  const quick = mode.kind === 'training' && mode.quick && versusComputer;
+  mode = { kind: 'training', game: currentGame(), opponent: versusComputer ? 'computer' : 'solo', difficulty, ...(quick ? { quick } : {}) };
   labelGame(mode);
   resetMatch();
   saveGame();
@@ -2578,7 +2636,10 @@ async function leaveGame({ openShop = false, keepMatch = false, mainScreen = fal
   try {
     await online.leave(onlineMode && !awaitingOnline && !wonByForfeit);
     if (keepMatch) saveGame();
-    else clearSession(currentGame());
+    else {
+      abandonDaily();
+      clearSession(currentGame());
+    }
     returningHome = true;
     const home = new URL(location.href);
     home.searchParams.delete('join');
@@ -2622,9 +2683,25 @@ function restartCareerStage(stage: number) {
 }
 document.querySelector<HTMLButtonElement>('#noticeRetry')!.onclick = () => {
   if (mode.kind === 'computer' && winner !== 0) restartCareerStage(mode.stage);
-  if (mode.kind === 'challenge') { circuitMessage = ''; resetMatch(); saveGame(); }
+  if (challengeMode()) { circuitMessage = ''; resetMatch(); saveGame(); }
 };
 document.querySelector<HTMLButtonElement>('#noticeNext')!.onclick = () => restartCareerStage(nextCareerStage());
+/** The spoiler-free Daily Table line with the day's official stars: the share sheet, else the clipboard. */
+async function shareDaily() {
+  if (mode.kind !== 'daily') return;
+  const day = dailyDay();
+  const text = shareText(day, dailyState(day).official, t(world.name), t);
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; }
+    // Closing the share sheet is the player's choice; any other refusal falls back to copying.
+    catch (error) { if (error instanceof DOMException && error.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus(t('Result copied'));
+  } catch { setStatus(t('Could not copy the result.')); }
+}
+document.querySelector<HTMLButtonElement>('#noticeShare')!.onclick = () => { void shareDaily(); };
 document.querySelector<HTMLButtonElement>('#openSettings')!.onclick = () => {
   select('game').value = currentGame();
   select('opponent').value = versusComputer ? 'computer' : 'solo';
@@ -2730,7 +2807,8 @@ function gameState(): SavedGame {
     ...(onlineMode && onlineHighlight ? { highlight: onlineHighlight } : {}),
     matchId, stats: matchStats.game === currentGame() ? matchStats : createMatchStats(currentGame()),
     ...(mode.kind === 'computer' ? { careerClean, careerRacks }
-      : mode.kind === 'challenge' ? { careerAttempts, careerBanked, challengeTime } : {}) };
+      : challengeMode() ? { careerAttempts, careerBanked, challengeTime,
+        ...(finished ? { newStars: starsGained } : {}), ...(finished && mode.kind === 'daily' ? { dailyOfficial } : {}) } : {}) };
 }
 function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = false) {
   if (!animatePockets) {
@@ -2940,7 +3018,15 @@ if (launch.state) {
   applyGame(launch.state);
   if (mode.kind === 'computer' && finished) recordComputerResult();
   const challenge = activeChallenge();
-  if (challenge && finished) circuitMessage = challengeResult(challenge);
+  if (challenge && finished) {
+    // A Daily Table result was recorded when it finished; recording it again would count a replay.
+    if (mode.kind === 'daily') {
+      challengeRating = winner === 0 ? clearRating(challenge) : 0;
+      dailyOfficial = launch.state.dailyOfficial === true;
+      circuitMessage = dailyLine();
+    } else circuitMessage = challengeResult(challenge);
+    starsGained = launch.state.newStars ?? 0;
+  }
 } else resetMatch();
 function showCareerProfile() {
   const { points } = careerProgress(currentGame());
@@ -3209,6 +3295,8 @@ let networkElapsed = 0, saveElapsed = 0;
 let noticeKey = '';
 let coinsBeforeMatch = careerProgress(currentGame()).coins;
 let coinsShown = 0;
+let progression: Progression | undefined;
+let progressionKey = '';
 const notice = document.querySelector<HTMLElement>('#gameNotice')!;
 const resultBackdrop = document.querySelector<HTMLElement>('#resultBackdrop')!;
 const resultPlayers = document.querySelector<HTMLElement>('#resultPlayers')!;
@@ -3223,8 +3311,9 @@ function celebrateWin() {
 function summaryMode(): MatchSummary['mode'] {
   switch (mode.kind) {
     case 'computer': return 'career';
-    case 'training': return 'training';
+    case 'training': return mode.quick ? 'quick' : 'training';
     case 'challenge': return 'challenge';
+    case 'daily': return 'daily';
     case 'online': return 'online';
     default: return onlineMode ? 'online' : 'casual';
   }
@@ -3237,12 +3326,12 @@ function summaryMode(): MatchSummary['mode'] {
 function currentMatchSummary(): MatchSummary | undefined {
   if (!finished) return;
   const seat = localSeat();
-  const hotSeat = !onlineMode && !versusComputer && mode.kind !== 'challenge';
+  const hotSeat = !onlineMode && !versusComputer && !challengeMode();
   const computer = versusComputer && !onlineMode;
   return buildMatchSummary(matchStats, {
     matchId, game: currentGame(), mode: summaryMode(), won: hotSeat ? null : winner === seat, vsComputer: computer, seat,
     ...(computer ? { difficulty: difficulties.indexOf(difficulty) } : {}),
-    ...(mode.kind === 'challenge' ? { stars: winner === 0 ? challengeRating : 0 } : {}),
+    ...(challengeMode() ? { stars: winner === 0 ? challengeRating : 0 } : {}),
   });
 }
 /**
@@ -3257,10 +3346,20 @@ function onMatchFinished() {
   finishedMatchId = matchId;
   closeVisit(matchStats);
   const summary = currentMatchSummary();
-  // ── NEXT PHASE HOOK ──────────────────────────────────────────────────────────────────────────
-  // recordMatch(summary) from ./progression goes here, and its XP lines, level, new bests, accolades
-  // and weekly goals join the result card (brief 3.6). Nothing is recorded yet.
-  void summary;
+  progression = undefined;
+  if (!summary) return;
+  let record: ReturnType<typeof recordMatch>;
+  // Challenges and the Daily Table earn star XP only for stars that raised the player's best.
+  try { record = recordMatch(summary, new Date(), challengeMode() ? { newStars: starsGained } : {}); }
+  catch (error) { console.warn('CueMasters could not record this match.', error); return; }
+  // A restored match that was already counted (same matchId) pays nothing and shows no progress.
+  if (record.duplicate) return;
+  if (record.coins > 0) {
+    awardCoins(record.coins, summary.game);
+    // Level-up coins are announced with the level-up, not in the match's coins-won roll.
+    coinsBeforeMatch += record.coins;
+  }
+  progression = { matchId, record, xpAfter: profileSnapshot().xp };
 }
 /** Balls the seat still needed to win when the match ended, where that is a fair measure. */
 function ballsLeftFor(seat: number) {
@@ -3297,7 +3396,7 @@ function updateGameNotice() {
   const kind = finished ? 'win' : '';
   const winningPlayer = winner ?? (scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1);
   // A loss the player takes alone: to the computer, or a failed challenge.
-  const humanLost = kind === 'win' && (versusComputer && !onlineMode || mode.kind === 'challenge') && winner !== undefined && winner !== 0;
+  const humanLost = kind === 'win' && (versusComputer && !onlineMode || challengeMode()) && winner !== undefined && winner !== 0;
   const names = [playerName(0), playerName(1)];
   const avatars = [seatAvatar(0), seatAvatar(1)];
   const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage, matchId]);
@@ -3305,6 +3404,12 @@ function updateGameNotice() {
   noticeKey = key;
   resultBackdrop.hidden = notice.hidden = !kind;
   document.body.classList.toggle('results-visible', Boolean(kind));
+  // The progression section plays once per match; other redraws of the card leave it running.
+  const progressKey = kind && progression ? progression.matchId + document.documentElement.lang : '';
+  if (progressKey !== progressionKey) {
+    progressionKey = progressKey;
+    showProgression(progressKey ? progression : undefined);
+  }
   if (kind === 'win') {
     resultPlayers.replaceChildren(...names.map((name, seat) => {
       const player = document.createElement('div');
@@ -3351,10 +3456,14 @@ function updateGameNotice() {
   const rematch = document.querySelector<HTMLButtonElement>('#noticeRematch')!;
   const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
   circuitButton.hidden = kind !== 'win' || !isTournament();
-  circuitButton.textContent = t(mode.kind === 'challenge' ? 'Return to challenges' : mode.kind === 'computer' && careerCityStatus(mode.city, careerProgress(mode.game), mode.game) !== 'Completed' ? 'Return to games' : 'Return to cities');
+  circuitButton.textContent = t(mode.kind === 'challenge' ? 'Return to challenges' : mode.kind === 'daily' ? 'Return to games' : mode.kind === 'computer' && careerCityStatus(mode.city, careerProgress(mode.game), mode.game) !== 'Completed' ? 'Return to games' : 'Return to cities');
   const retry = document.querySelector<HTMLButtonElement>('#noticeRetry')!;
-  retry.hidden = kind !== 'win' || (mode.kind !== 'computer' && mode.kind !== 'challenge') || (mode.kind === 'computer' && winner === 0);
-  retry.textContent = t(mode.kind === 'challenge' && winner === 0 ? 'Replay' : 'Try again');
+  retry.hidden = kind !== 'win' || (mode.kind !== 'computer' && !challengeMode()) || (mode.kind === 'computer' && winner === 0);
+  // Another go at the Daily Table is practice: the day's first result stands.
+  retry.textContent = t(mode.kind === 'daily' ? 'Play again' : mode.kind === 'challenge' && winner === 0 ? 'Replay' : 'Try again');
+  const share = document.querySelector<HTMLButtonElement>('#noticeShare')!;
+  share.hidden = kind !== 'win' || mode.kind !== 'daily';
+  share.textContent = t('Share result');
   document.querySelector<HTMLButtonElement>('#noticeNext')!.hidden = kind !== 'win' || nextCareerStage() < 0;
   const progress = kind === 'win' && mode.kind === 'computer' && winner === 0 ? careerProgress(mode.game) : undefined;
   document.querySelector<HTMLButtonElement>('#noticeShop')!.hidden = !progress ||
@@ -3362,7 +3471,8 @@ function updateGameNotice() {
   rematch.hidden = isTournament() || kind !== 'win' || wonByForfeit || onlineMode && online.seat !== 0;
   rematch.disabled = onlineMode && !online.active;
   const activeNow = activeChallenge();
-  const rating = kind === 'win' && activeNow && winner === 0 ? challengeRating || challengeStars(activeNow) : 0;
+  // The Daily Table shows this attempt's stars; a challenge falls back to its best once restored.
+  const rating = kind === 'win' && activeNow && winner === 0 ? challengeRating || (mode.kind === 'daily' ? 0 : challengeStars(activeNow)) : 0;
   const stars = document.querySelector<HTMLElement>('#noticeStars')!;
   stars.hidden = !rating;
   stars.innerHTML = [1, 2, 3].map(place => star(place <= rating)).join('');
@@ -3370,7 +3480,7 @@ function updateGameNotice() {
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
   notice.dataset.outcome = !kind ? '' : isTournament() || humanLost ? winner === 0 ? 'win' : 'loss' : 'win';
-  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career')
+  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career')
     : winningPlayer === undefined ? t('HONOURS EVEN') : humanLost ? t('GOOD GAME') : t('VICTORY');
   const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
   cheer.hidden = !humanLost;
@@ -3378,8 +3488,9 @@ function updateGameNotice() {
     const line = lossLine(matchStats.seats[localSeat()], { snooker, ballsLeft: ballsLeftFor(localSeat()) });
     cheer.textContent = t(line.message, line.values);
   }
-  showResultStats(kind === 'win' && (versusComputer || onlineMode || mode.kind === 'challenge'));
-  document.querySelector<HTMLElement>('#noticeTitle')!.textContent = mode.kind === 'challenge' ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
+  showResultStats(kind === 'win' && (versusComputer || onlineMode || challengeMode()));
+  document.querySelector<HTMLElement>('#noticeTitle')!.textContent = mode.kind === 'daily' ? t(winner === 0 ? 'Table cleared' : 'Not this time')
+    : mode.kind === 'challenge' ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
     : mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game).final && winner !== undefined
       ? winner === 0 ? t('Champion of {city}!', { city: t(mode.city.name) }) : t('{champion} keeps the title', { champion: playerName(1) })
       : t(winner === undefined ? 'Match drawn' : winner === 0 ? 'Game cleared' : 'Game failed')

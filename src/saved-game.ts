@@ -15,6 +15,9 @@ export interface SavedGame {
   careerAttempts?: number;
   challengeTime?: number;
   careerBanked?: boolean;
+  /** A finished challenge or Daily Table: the stars it added to the player's best, and whether it was the day's official attempt. */
+  newStars?: number;
+  dailyOfficial?: boolean;
   careerClean?: boolean;
   careerRacks?: [number, number];
   forfeit?: { peerName: string; result: string };
@@ -33,6 +36,8 @@ export function validGame(value: unknown): value is SavedGame {
     && (s.nineBall === undefined || typeof s.nineBall === 'boolean' && !(s.nineBall && s.snooker))
     && (s.careerAttempts === undefined || Number.isInteger(s.careerAttempts) && s.careerAttempts >= 0 && s.careerAttempts <= 5)
     && (s.careerBanked === undefined || typeof s.careerBanked === 'boolean')
+    && (s.newStars === undefined || Number.isInteger(s.newStars) && s.newStars >= 0 && s.newStars <= 3)
+    && (s.dailyOfficial === undefined || typeof s.dailyOfficial === 'boolean')
     && (s.careerClean === undefined || typeof s.careerClean === 'boolean')
     && (s.careerRacks === undefined || Array.isArray(s.careerRacks) && s.careerRacks.length === 2
       && s.careerRacks.every(wins => Number.isInteger(wins) && wins >= 0 && wins <= 2) && s.careerRacks[0] + s.careerRacks[1] <= 3)

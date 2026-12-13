@@ -143,6 +143,14 @@ const pairs = [
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'titles and tier headings on the cloth floor', themes: pageThemes, ink, on: [], over: ['page'], finish: 'weave' })),
   { where: 'headline and tagline on a veiled photo', themes: pageThemes, ink: '--ink-photo', on: [], over: ['photo'], finish: 'lamp' },
   ...['--ink-badge', '--ink-badge-good', '--ink-badge-gold'].map(ink => ({ where: 'status badges and stage numbers over artwork', themes: pageThemes, ink, on: ['--pane-badge'], over: ['artwork'], finish: 'flat' })),
+  // Cue Level chip, Today strip, This week and the Trophy Room: every card is a .lobby-panel on --pane.
+  ...[...mainInks, '--ink-good'].map(ink => ({ where: 'level chip, Daily Table, streak, This week and Trophy Room cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'hovered level chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'Trophy Room fact wells (streak, chalk, records)', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere })),
+  { where: 'Quick Play plate', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
+  { where: 'level coin and the Daily Table "New" tag', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
+  // Bars are not text: the fill only has to stand 3:1 off its groove (WCAG 1.4.11). Goals turn --ink-good when done.
+  ...['--ink-gold', '--ink-good'].map(ink => ({ where: 'XP, goal and accolade bar fill against its groove', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere, min: 3 })),
   // Keys and brass plates, on every screen
   ...['--panel', '--control', '--hover'].flatMap(surface => mainInks.map(ink => (
     { where: 'wooden keys, selects, pause menu rows and rail keys (' + surface + ')', themes: [...pageThemes, 'table'], ink, on: [surface], over: ['none'] }))),
@@ -169,6 +177,13 @@ const pairs = [
   { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
   { where: 'encouraging line on a lost result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'] },
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'match stats row on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
+  // Cue Level progress on the result card: level name, XP total and streak on the card; XP lines and the
+  // badge chips in their recessed wells (also while the winning card's band of light crosses them); the
+  // brass level-up plate (Neon Arcade outlines it instead, in --ink-gold on a well).
+  ...mainInks.map(ink => ({ where: 'level name, XP total and streak on the result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
+  ...mainInks.map(ink => ({ where: 'XP lines and badge chips on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
+  ...mainInks.map(ink => ({ where: 'XP lines and badge chips under the band of light', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
+  { where: 'level-up plate on the result card', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
   // Phones in both orientations: the turn-your-phone hint over the middle of the table, and the
   // "Release to cancel" chip laid over the cue tray while a pull is too short to shoot.
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'turn-your-phone hint over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
