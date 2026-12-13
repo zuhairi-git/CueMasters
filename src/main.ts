@@ -171,7 +171,8 @@ let panDrag: { canvas: HTMLCanvasElement; id: number; x: number; y: number } | u
 function zoomFov() { return 2 * Math.atan(Math.tan(1.1 / 2) / cameraZoom); }
 function showZoom() {
   zoomSlider.value = String(cameraZoom);
-  zoomSlider.setAttribute('aria-valuetext', t('{zoom} times zoom', { zoom: cameraZoom.toFixed(1) }));
+  const zoom = cameraZoom.toLocaleString(document.documentElement.lang || 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  zoomSlider.setAttribute('aria-valuetext', t('{zoom} times zoom', { zoom }));
   zoomFit.textContent = cameraZoom.toFixed(1) + '×';
 }
 function setCameraZoom(value: number) {
@@ -1277,7 +1278,6 @@ function showScore() {
     item.type = 'button';
     item.setAttribute('aria-haspopup', 'dialog');
     item.setAttribute('aria-controls', 'playerDetails');
-    item.setAttribute('aria-label', t('{player}, view player details', { player: playerName(seat) }));
     item.onclick = () => { detailsSeat = seat; renderPlayerDetails(); playerDetails.showModal(); };
     item.className = 'player-score' + (turn === seat && !finished ? ' active' : '');
     if (turn === seat) item.setAttribute('aria-current', 'true');
@@ -1328,18 +1328,23 @@ function showScore() {
       tray.textContent = t('Best: {score}', { score: formatScore(Math.max(rush.score, profileSnapshot().records.bestRush)) });
     }
     item.append(marker, name, detail, tray);
+    let run: HTMLElement | undefined;
     if (turn === seat && !finished) {
       const turnBadge = document.createElement('span');
       turnBadge.className = 'player-turn';
       turnBadge.textContent = t('Playing');
       turnBadge.setAttribute('aria-label', t('Current player'));
       item.append(turnBadge);
-      const run = runChip(seat);
+      run = runChip(seat);
       if (run) {
         item.classList.add('has-run');
         item.append(run);
       }
     }
+    // The button's name replaces its content, so it speaks the plate's score, best and run as well.
+    const plate = [playerName(seat), detail.textContent, rush ? tray.textContent : '',
+      ...[...run?.children ?? []].map(part => part.textContent)].filter(Boolean).join(' · ');
+    item.setAttribute('aria-label', t('{player}, view player details', { player: plate }));
     return item;
   });
   // Pocket Rush has one player: the second plate carries the rack and the lives left.
@@ -1512,8 +1517,14 @@ function continueCareerSeries(roundWinner?: number) {
 }
 
 // ---- Match stats and the feel of a visit ----
+/**
+ * The seat an online match restored from this device's save was played from, until pairing says
+ * again: online.seat is only known once the server pairs the players.
+ */
+let savedSeat: Seat | undefined;
+const onlineSeat = () => online.seat ?? savedSeat;
 /** The seat the person at this device plays: their online seat, else seat 0. */
-const localSeat = (): Seat => onlineMode && online.seat === 1 ? 1 : 0;
+const localSeat = (): Seat => onlineMode && onlineSeat() === 1 ? 1 : 0;
 /** Whether a person at this device plays a seat (both seats in hot-seat play). */
 const humanSeat = (seat: number) => onlineMode ? seat === online.seat : !versusComputer || seat === 0;
 /** Balls a seat still needed before the shot that just settled, read from the table as it was. */
@@ -2135,8 +2146,12 @@ lockButton.onclick = toggleAimLock;
 function showReadyStatus() {
   const objective = document.querySelector<HTMLElement>('#careerObjective')!;
   const challenge = activeChallenge();
-  objective.hidden = (mode.kind !== 'computer' && !challenge) || finished;
-  if (challenge && !finished) {
+  objective.hidden = (mode.kind !== 'computer' && !challenge && !rush) || finished;
+  if (rush && !finished) {
+    // The match intro times out, so Pocket Rush keeps its rules on the HUD for the whole run.
+    objective.textContent = [t('Three lives · pockets up to ×5'), t('Pockets turn clockwise after every pot'),
+      t('A miss or a scratch costs a life')].join(' · ');
+  } else if (challenge && !finished) {
     objective.textContent = t(challenge.objective) + (challenge.timeLimit ? ''
       : ' · ' + t('Attempts left: {count}', { count: challenge.attempts - careerAttempts })
         + ' · ' + t('{count} of 3 stars', { count: ratingFor(challenge, careerAttempts + 1) }));
@@ -2649,7 +2664,8 @@ function showMatchIntro() {
     text('.intro-detail', t('Pot balls in a row to grow your run. Pockets pay ×1 to ×5 and turn clockwise after every pot; a miss or a scratch costs a life.'));
   }
   matchIntro.hidden = false;
-  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : 2800);
+  // Pocket Rush's intro carries its rules, so it stays up long enough to read them (a tap still skips it).
+  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : rushMode() ? 9000 : 2800);
 }
 matchIntro.onclick = () => { window.clearTimeout(introTimer); matchIntro.hidden = true; };
 function needsRerackConfirmation() {
@@ -2667,8 +2683,17 @@ function confirmNewGame(fromSettings: boolean) {
   rerackDialog.returnValue = '';
   rerackDialog.showModal();
 }
+/**
+ * A match can end on a shot whose replay is still playing, before the result card records it. Every
+ * way out of the table that throws the finished match away records it first.
+ */
+function recordFinishedMatch() {
+  try { if (finished) onMatchFinished(); }
+  catch (error) { console.warn('CueMasters could not record this match.', error); }
+}
 async function startSettingsMatch() {
   if (leavingMatch || isTournament()) return;
+  recordFinishedMatch();
   if (onlineMode) {
     leavingMatch = true;
     showCueLoader('Preparing your match…');
@@ -2693,7 +2718,10 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
   if (isTournament() || onlineMode && (online.seat !== 0 || !online.active)) return;
   if (needsRerackConfirmation()) {
     confirmNewGame(false);
-  } else resetMatch();
+  } else {
+    recordFinishedMatch();
+    resetMatch();
+  }
 };
 rerackDialog.addEventListener('close', () => {
   const fromSettings = pendingSettingsMatch;
@@ -2707,7 +2735,10 @@ rerackDialog.addEventListener('close', () => {
   }
   rerackDialog.returnValue = '';
   if (fromSettings) startSettingsMatch();
-  else if (!onlineMode || online.seat === 0 && online.active) resetMatch();
+  else if (!onlineMode || online.seat === 0 && online.active) {
+    recordFinishedMatch();
+    resetMatch();
+  }
 });
 document.querySelector<HTMLButtonElement>('#noticeRematch')!.onclick = () => {
   if (!isTournament() && (!onlineMode || online.active && online.seat === 0)) resetMatch();
@@ -2771,6 +2802,7 @@ for (const logo of document.querySelectorAll<HTMLButtonElement>('[data-game-home
 endGameDialog.addEventListener('cancel', event => { if (confirmEndGame.disabled) event.preventDefault(); });
 async function leaveGame({ openShop = false, keepMatch = false, mainScreen = false } = {}) {
   if (leavingMatch) return;
+  recordFinishedMatch();
   clearShotHighlight();
   leavingMatch = confirmEndGame.disabled = keepPlaying.disabled = saveAndExit.disabled = true;
   showCueLoader('Returning to the main screen…');
@@ -2918,6 +2950,7 @@ function applyTableFinish() {
   championshipTrim.forEach(mesh => mesh.setEnabled(Boolean(venue?.championship)));
   document.body.classList.toggle('snooker-game', snooker);
   document.body.classList.toggle('nineball-game', nineBall);
+  document.body.classList.toggle('rush-game', rushMode());
   document.body.classList.toggle('final-match', Boolean(venue?.championship));
   snookerLines.setEnabled(snooker);
   cloth.diffuseColor = Color3.FromHexString(felt);
@@ -3033,6 +3066,9 @@ function saveGame() {
   if (returningHome) return;
   const state = gameState();
   if (wonByForfeit) state.forfeit = { peerName: online.peerName, result: circuitMessage };
+  // Only this device's own save says which seat it plays; the state sent to the guest never does.
+  const seat = onlineSeat();
+  if (onlineMode && (seat === 0 || seat === 1)) state.seat = seat;
   saveSession(mode, state, awaitingOnline);
 }
 function recordComputerResult() {
@@ -3064,6 +3100,7 @@ online.onPaired = (resume, cityId) => {
   circuitMessage = '';
   setMobileMenu(false);
   wonByForfeit = false;
+  savedSeat = undefined;
   onlineMode = true;
   versusComputer = false;
   snooker = nineBall = false;
@@ -3157,6 +3194,7 @@ online.onEnded = winningSeat => {
 };
 if (launch.state) {
   onlineMode = launch.state.onlineMode || mode.kind === 'online';
+  if (launch.state.seat !== undefined) savedSeat = launch.state.seat;
   if (launch.state.forfeit) {
     wonByForfeit = true;
     online.seat = launch.state.winner;
@@ -3479,7 +3517,8 @@ function currentMatchSummary(): MatchSummary | undefined {
   const hotSeat = !onlineMode && !versusComputer && !challengeMode();
   const computer = versusComputer && !onlineMode;
   return buildMatchSummary(matchStats, {
-    matchId, game: currentGame(), mode: summaryMode(), won: hotSeat ? null : winner === seat, vsComputer: computer, seat,
+    // A drawn frame (no winner) is neither a win nor a loss; challenges always have a winner.
+    matchId, game: currentGame(), mode: summaryMode(), won: hotSeat || winner === undefined && !challengeMode() ? null : winner === seat, vsComputer: computer, seat,
     ...(computer ? { difficulty: difficulties.indexOf(difficulty) } : {}),
     ...(challengeMode() ? { stars: winner === 0 ? challengeRating : 0 } : {}),
     ...(rush ? { score: rush.score } : {}),
@@ -3494,6 +3533,8 @@ function currentMatchSummary(): MatchSummary | undefined {
  */
 function onMatchFinished() {
   if (!finished || finishedMatchId === matchId) return;
+  // An online result is counted for the seat this device played; until that is known, it waits.
+  if (onlineMode && onlineSeat() === undefined) return;
   finishedMatchId = matchId;
   closeVisit(matchStats);
   // Career losses in a row on this stage (ease-up.ts): two offer "Ease up" on the result card; a win clears them.
@@ -3503,7 +3544,8 @@ function onMatchFinished() {
   if (!summary) return;
   let record: ReturnType<typeof recordMatch>;
   // Challenges and the Daily Table earn star XP only for stars that raised the player's best.
-  try { record = recordMatch(summary, new Date(), challengeMode() ? { newStars: starsGained } : {}); }
+  // A Daily Table counts on its own date, whenever it was finished.
+  try { record = recordMatch(summary, new Date(), { ...(challengeMode() ? { newStars: starsGained } : {}), ...(mode.kind === 'daily' ? { day: mode.date } : {}) }); }
   catch (error) { console.warn('CueMasters could not record this match.', error); return; }
   // A restored match that was already counted (same matchId) pays nothing and shows no progress.
   if (record.duplicate) return;
@@ -3736,7 +3778,7 @@ document.body.append(rushPockets);
 const pocketNames = ['Head · left', 'Middle · left', 'Foot · left', 'Head · right', 'Middle · right', 'Foot · right'];
 let rushChipsKey = '';
 function updateRushPockets(hidden: boolean) {
-  rushPockets.hidden = hidden;
+  if (rushPockets.hidden !== hidden) rushPockets.hidden = hidden;
   if (hidden || !rush) return;
   const key = rush.multipliers.join() + document.documentElement.lang;
   if (key !== rushChipsKey) {
@@ -3749,11 +3791,13 @@ function updateRushPockets(hidden: boolean) {
       chip.setAttribute('aria-label', t('{pocket}: ×{multiplier}', { pocket: t(pocketNames[index]), multiplier }));
     });
   }
-  pockets.forEach((pocket, index) => {
-    // A little outside the pocket, on the rail, so the chip never hides a ball dropping in.
-    const point = tableScreenPoint(pocket.x + Math.sign(pocket.x) * 0.04, pocket.z + Math.sign(pocket.z) * 0.04, railTop);
+  // Every point is read before any chip moves, so one frame forces at most one layout, not one per chip.
+  const bounds = activeTableCanvas().getBoundingClientRect();
+  // A little outside the pocket, on the rail, so the chip never hides a ball dropping in.
+  const points = pockets.map(pocket => tableScreenPoint(pocket.x + Math.sign(pocket.x) * 0.04, pocket.z + Math.sign(pocket.z) * 0.04, railTop, bounds));
+  points.forEach((point, index) => {
     const chip = rushChips[index];
-    chip.hidden = !point;
+    if (chip.hidden !== !point) chip.hidden = !point;
     if (!point) return;
     const left = Math.round(point.x) + 'px', top = Math.round(point.y) + 'px';
     if (chip.style.left !== left) chip.style.left = left;
@@ -3962,8 +4006,7 @@ engine.runRenderLoop(() => {
   });
 });
 /** Where a point on the table is on screen, in page pixels; nothing when it is behind the 3D camera. */
-function tableScreenPoint(x: number, z: number, height: number) {
-  const bounds = activeTableCanvas().getBoundingClientRect();
+function tableScreenPoint(x: number, z: number, height: number, bounds = activeTableCanvas().getBoundingClientRect()) {
   if (uses2dTable()) {
     if (!tvTable) return;
     const point = tvTable.project(x, z);

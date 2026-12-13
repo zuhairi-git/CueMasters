@@ -257,6 +257,7 @@ export class GameAudio {
   private lossBuffer?: AudioBuffer;
   private chimeBuffers = new Map<number, AudioBuffer>();
   private uiBuffers = new Map<UiSound, AudioBuffer>();
+  private warming = false;
   enabled = true;
   /** Menu clicks can be turned off on their own, leaving the table sounds on. */
   uiEnabled = true;
@@ -291,6 +292,7 @@ export class GameAudio {
       primer.onended = () => primer.disconnect();
       primer.start(0);
       void this.loadRecordings(this.context);
+      this.prewarm(this.context);
     } catch {
       // Gameplay remains available if the browser cannot start audio.
     }
@@ -333,21 +335,14 @@ export class GameAudio {
   lossSting() {
     const context = this.ready();
     if (!context) return;
-    this.lossBuffer ??= this.buffer(context, renderLoss(context.sampleRate));
-    this.playOnce(context, this.lossBuffer, 0.24, true, 0.05);
+    this.playOnce(context, this.loss(context), 0.24, true, 0.05);
   }
 
   /** A pot: the chime climbs a semitone for each pot already in the visit, up to five steps, then holds. */
   potChime(step: number) {
     const context = this.ready();
     if (!context || !Number.isFinite(step)) return;
-    const index = Math.min(potChimeSteps - 1, Math.max(0, Math.floor(step)));
-    let buffer = this.chimeBuffers.get(index);
-    if (!buffer) {
-      buffer = this.buffer(context, renderPotChime(index, context.sampleRate));
-      this.chimeBuffers.set(index, buffer);
-    }
-    this.playOnce(context, buffer, 0.16, true);
+    this.playOnce(context, this.chime(context, step), 0.16, true);
   }
 
   /** Table feedback (callouts): follows the sound switch and volume, not the menu-sound switch. */
@@ -389,12 +384,53 @@ export class GameAudio {
 
   private playUi(kind: UiSound) {
     const context = this.context!;
+    this.playOnce(context, this.uiBuffer(context, kind), kind === 'tap' || kind === 'back' ? 0.2 : kind === 'foul' ? 0.3 : 0.26, false);
+  }
+
+  private chime(context: AudioContext, step: number) {
+    const index = Math.min(potChimeSteps - 1, Math.max(0, Math.floor(step)));
+    let buffer = this.chimeBuffers.get(index);
+    if (!buffer) {
+      buffer = this.buffer(context, renderPotChime(index, context.sampleRate));
+      this.chimeBuffers.set(index, buffer);
+    }
+    return buffer;
+  }
+
+  private loss(context: AudioContext) {
+    return this.lossBuffer ??= this.buffer(context, renderLoss(context.sampleRate));
+  }
+
+  private uiBuffer(context: AudioContext, kind: UiSound) {
     let buffer = this.uiBuffers.get(kind);
     if (!buffer) {
       buffer = this.buffer(context, renderUi(kind, context.sampleRate));
       this.uiBuffers.set(kind, buffer);
     }
-    this.playOnce(context, buffer, kind === 'tap' || kind === 'back' ? 0.2 : kind === 'foul' ? 0.3 : 0.26, false);
+    return buffer;
+  }
+
+  /**
+   * Renders the synthesised sounds that play mid-shot (pot chimes, callouts) or as the result card appears (the
+   * fanfare and the loss sting) ahead of time, one per idle moment, so none is synthesised inside a frame.
+   */
+  private prewarm(context: AudioContext) {
+    if (this.warming) return;
+    this.warming = true;
+    const jobs: (() => unknown)[] = [
+      ...Array.from({ length: potChimeSteps }, (_, step) => () => this.chime(context, step)),
+      ...(['sting', 'foul', 'tap', 'back', 'confirm', 'coin'] as const).map(kind => () => this.uiBuffer(context, kind)),
+      () => this.loss(context),
+      () => { this.fanfareBuffer ??= this.buffer(context, renderFanfare(context.sampleRate)); },
+    ];
+    const later = (job: () => void) => typeof requestIdleCallback === 'function' ? requestIdleCallback(job) : setTimeout(job, 120);
+    const next = () => {
+      const job = jobs.shift();
+      if (!job) return;
+      try { job(); } catch { return; }
+      later(next);
+    };
+    later(next);
   }
 
   updateMotion(balls: readonly { vx: number; vz: number; pocketed: boolean }[]) {

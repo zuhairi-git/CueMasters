@@ -110,11 +110,12 @@ export interface Placement { side: BubbleSide; left: number; top: number; arrow:
 /**
  * Places a bubble of `size` next to `anchor` inside `view`, with its arrow pointing at the anchor. A control
  * low on the screen (the phone console, the desktop dock) gets the bubble above it; one on a side rail gets it
- * beside, towards the table. `vertical` keeps it above or below (a ball on the cloth). With no anchor the bubble
- * stands centred, `floor` pixels up from the bottom of the view: a card that points at nothing.
+ * beside, towards the table. `vertical` keeps it above or below (a ball on the cloth); `beside` keeps it beside
+ * however low the anchor sits (a key on a side rail, so the bubble never covers the rail's other keys). With no
+ * anchor the bubble stands centred, `floor` pixels up from the bottom of the view: a card that points at nothing.
  */
 export function placeBubble(anchor: Box | undefined, size: { width: number; height: number }, view: { width: number; height: number },
-  { gap = 14, margin = 12, floor = margin, vertical = false }: { gap?: number; margin?: number; floor?: number; vertical?: boolean } = {}): Placement {
+  { gap = 14, margin = 12, floor = margin, vertical = false, beside = false }: { gap?: number; margin?: number; floor?: number; vertical?: boolean; beside?: boolean } = {}): Placement {
   const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(Math.max(low, high), value));
   const left = (value: number) => clamp(value, margin, view.width - size.width - margin);
   const top = (value: number) => clamp(value, margin, view.height - size.height - margin);
@@ -124,7 +125,7 @@ export function placeBubble(anchor: Box | undefined, size: { width: number; heig
   const roomAbove = anchor.top - gap - size.height >= margin;
   const roomBelow = anchor.top + anchor.height + gap + size.height <= view.height - margin;
   const arrowAt = (start: number, length: number, point: number) => clamp(point - start, 16, length - 16);
-  if (vertical || cy > view.height * .6) {
+  if (vertical || !beside && cy > view.height * .6) {
     const side = roomAbove || !roomBelow ? 'above' : 'below';
     const x = left(cx - size.width / 2);
     const y = top(side === 'above' ? anchor.top - gap - size.height : anchor.top + anchor.height + gap);

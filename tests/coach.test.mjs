@@ -112,6 +112,13 @@ test('a bubble sits above a control docked low, beside one on a side rail, and i
   assert.equal(rail.top, 190 - 30);
   assert.equal(rail.arrow, 30);
   assert.equal(placeBubble({ left: 20, top: 80, width: 50, height: 220 }, size, wide).side, 'right');
+  // The pull track low on a side rail (844x340): the bubble stays beside the rail, never over its Spin key.
+  const short = { width: 844, height: 340 };
+  const lowRail = placeBubble({ left: 760, top: 190, width: 60, height: 128 }, size, short, { beside: true });
+  assert.equal(lowRail.side, 'left');
+  assert.ok(lowRail.left + size.width <= 760 - 14, 'the bubble ends before the rail');
+  assert.equal(placeBubble({ left: 24, top: 190, width: 60, height: 128 }, size, short, { beside: true }).side, 'right');
+  assert.equal(placeBubble({ left: 760, top: 190, width: 60, height: 128 }, size, short).side, 'above', 'without beside a low key gets it above');
   // A ball near the top of the cloth: no room above, so the bubble goes under it.
   const ball = placeBubble({ left: 180, top: 20, width: 40, height: 64 }, size, view, { vertical: true });
   assert.equal(ball.side, 'below');

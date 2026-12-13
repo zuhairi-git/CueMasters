@@ -68,3 +68,13 @@ export const count = (value: unknown) => Number.isSafeInteger(value) && (value a
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Object.fromEntries (ES2019) for the older TV browsers the es2018 build still runs on: the build
+ * rewrites syntax only, never adds missing built-ins.
+ */
+export function fromEntries<V>(entries: Iterable<readonly [string, V]>) {
+  const object: Record<string, V> = {};
+  for (const [key, value] of entries) object[key] = value;
+  return object;
+}

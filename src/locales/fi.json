@@ -177,6 +177,7 @@
   "Practice shots or play the computer at any difficulty.": "Harjoittele lyöntejä tai valitse vaikeustaso tietokonetta vastaan.",
   "Start Training": "Aloita harjoittelu",
   "Resume saved game": "Jatka tallennettua peliä",
+  "You have a saved {game} game. Resume it, or choose again to start a new one.": "Sinulla on tallennettu peli: {game}. Jatka sitä tai valitse uudelleen, niin aloitat uuden.",
   "Play with an invite": "Pelaa kutsulla",
   "← Game modes": "← Pelimuodot",
   "Online time remaining": "Verkkopelin jäljellä oleva aika",
@@ -1111,5 +1112,7 @@
   "Top scores": "Parhaat tulokset",
   "Pocket multipliers": "Pussien kertoimet",
   "{pocket}: ×{multiplier}": "{pocket}: ×{multiplier}",
-  "Score attack on the 8-ball table: three lives and pockets worth up to ×5.": "Pistejahti kasipallopöydällä: kolme elämää ja pussit jopa ×5."
+  "Score attack on the 8-ball table: three lives and pockets worth up to ×5.": "Pistejahti kasipallopöydällä: kolme elämää ja pussit jopa ×5.",
+  "Pockets turn clockwise after every pot": "Kertoimet siirtyvät myötäpäivään jokaisen pussituksen jälkeen",
+  "A miss or a scratch costs a life": "Ohilyönti tai lyöntipallo pussiin vie elämän"
 }

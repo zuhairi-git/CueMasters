@@ -15,9 +15,9 @@ import { ballArtwork } from './svg-ball';
 import { world } from './worlds';
 import { maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
 import { accoladeProgress } from './achievements';
-import { dailyFor, dailyNumber, dailyState, shareText } from './daily';
+import { dailyFor, dailyNumber, dailyState, recordDaily, shareText } from './daily';
 import { weeklyProgress } from './weekly';
-import { dailyInProgress, dayDate, quickDifficulty, validDaily } from './today';
+import { dailyInProgress, dayDate, quickDifficulty, startedDaily, validDaily } from './today';
 import { localDay } from './seeded';
 import { hudLayout } from './layout';
 
@@ -247,10 +247,28 @@ export function preferredGame(): Game {
 const stateGame = (state: SavedGame): Game => state.snooker ? 'snooker' : state.nineBall ? 'nineball' : 'pool';
 export const gameLabel = (game: Game) => game === 'snooker' ? 'Snooker' : game === 'nineball' ? '9-Ball' : '8-Ball';
 
+// The match each slot was last written with on this page: a slot is only checked when a new match takes it.
+const writtenMatch = new Map<Game, string | undefined>();
 export function saveSession(mode: Mode, state: SavedGame, awaitingOnline = false) {
+  const game = stateGame(state);
   try {
-    localStorage.setItem(sessionKey(stateGame(state)), JSON.stringify({ mode, state, awaitingOnline }));
+    if (!writtenMatch.has(game) || writtenMatch.get(game) !== state.matchId) {
+      retireDaily(game, state.matchId);
+      writtenMatch.set(game, state.matchId);
+    }
+    localStorage.setItem(sessionKey(game), JSON.stringify({ mode, state, awaitingOnline }));
   } catch {}
+}
+
+/**
+ * Sessions are kept one per game, so starting any other match replaces a saved Daily Table attempt.
+ * One that had started counts as failed, as quitting it does, and the day's official result stands.
+ */
+function retireDaily(game: Game, nextMatchId: string | undefined) {
+  const saved = savedSession(game);
+  if (!saved?.state || saved.state.matchId === nextMatchId) return;
+  const date = dayDate(startedDaily(saved));
+  if (date && !dailyState(date).played) recordDaily(date, 0);
 }
 
 export function clearSession(game: Game) {
@@ -393,12 +411,31 @@ export async function chooseGame() {
       const bestRush = profileSnapshot().records.bestRush;
       document.querySelector<HTMLElement>('#rushModeProgress')!.textContent = [game === 'pool' ? '' : t('8-Ball table'),
         rushUnfinished ? t('Resume') : bestRush ? t('Best: {score}', { score: formatNumber(bestRush) }) : ''].filter(Boolean).join(' · ');
-      rushCard.onclick = () => rushUnfinished ? resolve(rushUnfinished) : start({ kind: 'rush', game: 'pool' });
+      rushCard.onclick = () => {
+        if (rushUnfinished) resolve(rushUnfinished);
+        else if (!showOtherSave('pool')) start({ kind: 'rush', game: 'pool' });
+      };
       const session = savedSession(game);
       resume.hidden = !session;
       resume.onclick = session ? () => resolve(session) : null;
       renderToday();
     };
+
+    /**
+     * Pocket Rush and the Daily Table can play another game's table than the one picked, and starting
+     * one replaces that game's saved match. When that game holds an unfinished match, the first tap
+     * picks that game instead, so its Resume button shows, as every game's own modes do; the next tap starts.
+     */
+    function showOtherSave(target: Game) {
+      if (target === game || savedSession(target)?.state?.finished !== false) return false;
+      game = target;
+      try { localStorage.setItem(preferenceKey, game); } catch {}
+      savePage({ game, view: 'home' });
+      updateGame();
+      dailyNote.textContent = t('You have a saved {game} game. Resume it, or choose again to start a new one.', { game: gameName() });
+      resume.focus();
+      return true;
+    }
 
     /** The header's Cue Level, Quick Play, the Daily Table, the streak and this week's goals. */
     function renderToday() {
@@ -428,7 +465,7 @@ export async function chooseGame() {
       dailyPlay.onclick = () => {
         if (!sameDay()) return;
         if (resumeDaily) resolve(resumeDaily);
-        else start({ kind: 'daily', game: daily.game, date: daily.date });
+        else if (!showOtherSave(daily.game)) start({ kind: 'daily', game: daily.game, date: daily.date });
       };
       dailyShare.hidden = !played.played;
       dailyShare.setAttribute('aria-label', t('Share result'));

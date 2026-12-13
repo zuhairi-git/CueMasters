@@ -2,7 +2,7 @@
 // Pure and offline. The game calls recordMatch() once per finished match; replays of the same
 // matchId (a restored saved match) are recognised and pay nothing.
 import { worldKey } from './experience';
-import { count, dayIndex, isDay, isRecord, localDay, readStore, writeStore } from './seeded';
+import { count, dayIndex, fromEntries, isDay, isRecord, localDay, readStore, writeStore } from './seeded';
 import { applyMatch, weeklyProgress } from './weekly';
 import { newTiers, accoladeProgress } from './achievements';
 
@@ -97,7 +97,7 @@ const keepIds = 100;
 
 const freshStats = (): GameStats => ({
   matches: 0, wins: 0, losses: 0, shots: 0, pots: 0, fouls: 0, bestRun: 0, bestBreak: 0,
-  highlights: Object.fromEntries(highlightKinds.map(kind => [kind, 0])) as Record<Highlight, number>,
+  highlights: fromEntries(highlightKinds.map(kind => [kind, 0] as const)) as Record<Highlight, number>,
   specials: {}, dailyPlayed: 0, bestRush: 0, rushScores: [],
 });
 
@@ -121,7 +121,7 @@ function loadProfile(): Profile {
   const current = count(streak.current);
   return {
     xp: count(source.xp),
-    games: Object.fromEntries(statGames.map(game => [game, readStats(games[game])])) as Record<StatGame, GameStats>,
+    games: fromEntries(statGames.map(game => [game, readStats(games[game])] as const)) as Record<StatGame, GameStats>,
     streak: {
       current, longest: Math.max(current, count(streak.longest)),
       chalk: Math.min(maxChalk, count(streak.chalk)),
@@ -223,7 +223,7 @@ function advanceStreak(streak: Streak, today: string) {
  * Records a finished match once. Level-up coins are returned, not paid: the caller adds them to
  * the career wallet of `summary.game` (awardCoins) when `duplicate` is false.
  */
-export function recordMatch(summary: MatchSummary, now = new Date(), options: { newStars?: number } = {}) {
+export function recordMatch(summary: MatchSummary, now = new Date(), options: { newStars?: number; day?: string } = {}) {
   const profile = loadProfile();
   const today = localDay(now);
   const before = snapshotOf(profile, today);
@@ -242,13 +242,16 @@ export function recordMatch(summary: MatchSummary, now = new Date(), options: { 
   // A last day after today (the clock was set back) must not make every match the first of the day.
   const firstToday = profile.streak.last === null || dayIndex(today) > dayIndex(profile.streak.last);
   const xp = matchXp(summary, { firstToday, newStars: options.newStars });
-  // Daily tables played counts tables, not attempts: replays of today's table add nothing.
-  const newDaily = summary.mode === 'daily' && profile.lastDaily !== today;
-  if (newDaily) profile.lastDaily = today;
+  // Daily tables played counts tables, not attempts: replays of a table add nothing. A table counts on
+  // its own date (`day`), not the day it was finished, so one started before midnight leaves the next
+  // day's table its credit; a table older than the last one counted adds nothing.
+  const tableDay = summary.mode !== 'daily' ? undefined : isDay(options.day) ? options.day : today;
+  const newDaily = tableDay !== undefined && (profile.lastDaily === null || dayIndex(tableDay) > dayIndex(profile.lastDaily));
+  if (newDaily) profile.lastDaily = tableDay;
   addMatch(stats, summary, newDaily);
   const streak = advanceStreak(profile.streak, today);
   // The weekly stars goal counts stars added to a best, so replaying a cleared table earns nothing.
-  const weekly = applyMatch(options.newStars === undefined ? summary : { ...summary, stars: options.newStars }, now);
+  const weekly = applyMatch(options.newStars === undefined ? summary : { ...summary, stars: options.newStars }, now, tableDay);
   xp.lines.push(...weekly.xp);
   xp.total += weekly.xp.reduce((sum, line) => sum + line.amount, 0);
   const bonusChalk = Math.min(weekly.chalk, maxChalk - profile.streak.chalk);

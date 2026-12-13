@@ -5,7 +5,7 @@
 // Snooker's baulk line and spots are never used by a challenge, so snooker mirrors both ways too.
 import { worldKey } from './experience';
 import { challenges, type ChallengeTier } from './challenges';
-import { count, dayIndex, hashString, isDay, isRecord, localDay, mulberry32, readStore, weekday, writeStore } from './seeded';
+import { count, dayIndex, fromEntries, hashString, isDay, isRecord, localDay, mulberry32, readStore, weekday, writeStore } from './seeded';
 
 const firstDaily = dayIndex('2026-01-01');
 const keepDays = 60;
@@ -73,7 +73,7 @@ export function recordDaily(date: Date, stars: number) {
   days[day] = { official: entry?.official ?? earned, best, attempts: (entry?.attempts ?? 0) + 1 };
   // The last 60 calendar days, not the last 60 days played: an occasional player's old days go too.
   const kept = Object.keys(days).filter(key => dayIndex(key) > dayIndex(day) - keepDays);
-  writeStore(storeKey(), { days: Object.fromEntries(kept.map(key => [key, days[key]])) });
+  writeStore(storeKey(), { days: fromEntries(kept.map(key => [key, days[key]])) });
   return { official, improved: best > (entry?.best ?? 0), stars: earned, best };
 }
 

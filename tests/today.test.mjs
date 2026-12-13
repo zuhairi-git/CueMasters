@@ -5,7 +5,7 @@ import { loadSource } from './load-source.mjs';
 const storage = new Map();
 globalThis.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
 
-const { quickDifficulty, dayDate, validDaily, dailyInProgress } = await loadSource('today');
+const { quickDifficulty, dayDate, validDaily, dailyInProgress, startedDaily } = await loadSource('today');
 const { dailyFor } = await loadSource('daily');
 const { difficulties } = await loadSource('difficulty');
 
@@ -72,4 +72,20 @@ test('the Daily Table card goes back to today\'s unfinished attempt, never a fre
   assert.equal(dailyInProgress(session({ kind: 'challenge', game: 'pool', challenge: 'x' }, false), day), false);
   assert.equal(dailyInProgress({ mode: daily }, day), false);
   assert.equal(dailyInProgress(undefined, day), false);
+});
+
+test('a saved Daily Table attempt that has started is the one another match must not quietly replace', () => {
+  const daily = { kind: 'daily', game: 'pool', date: '2026-12-13' };
+  const shots = count => ({ seats: [{ shots: count }, { shots: 0 }] });
+  const state = extra => ({ finished: false, rolling: false, strike: 0, careerAttempts: 0, challengeTime: 0, stats: shots(0), ...extra });
+  // Racked but untouched: nothing to count.
+  assert.equal(startedDaily({ mode: daily, state: state() }), undefined);
+  for (const extra of [{ stats: shots(1) }, { careerAttempts: 1 }, { challengeTime: 0.5 }, { rolling: true }, { strike: 0.1 }]) {
+    assert.equal(startedDaily({ mode: daily, state: state(extra) }), '2026-12-13', JSON.stringify(extra));
+  }
+  // A finished attempt was recorded when it ended; other modes and missing saves are not dailies.
+  assert.equal(startedDaily({ mode: daily, state: state({ finished: true, stats: shots(3) }) }), undefined);
+  assert.equal(startedDaily({ mode: { kind: 'rush', game: 'pool' }, state: state({ stats: shots(3) }) }), undefined);
+  assert.equal(startedDaily({ mode: daily }), undefined);
+  assert.equal(startedDaily(undefined), undefined);
 });

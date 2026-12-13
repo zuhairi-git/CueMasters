@@ -22,6 +22,8 @@ export interface SavedGame {
   careerClean?: boolean;
   careerRacks?: [number, number];
   forfeit?: { peerName: string; result: string };
+  /** An online match saved on this device: the seat this device plays, so a restored result counts for the right player. */
+  seat?: 0 | 1;
   /** Saves from before match stats load without these; the game mints an id and starts empty stats. */
   matchId?: string;
   stats?: MatchStats;
@@ -46,6 +48,7 @@ export function validGame(value: unknown): value is SavedGame {
       && s.careerRacks.every(wins => Number.isInteger(wins) && wins >= 0 && wins <= 2) && s.careerRacks[0] + s.careerRacks[1] <= 3)
     && (s.forfeit === undefined || s.forfeit !== null && s.onlineMode && s.finished && s.winner !== undefined
       && typeof s.forfeit.peerName === 'string' && typeof s.forfeit.result === 'string')
+    && (s.seat === undefined || s.onlineMode && (s.seat === 0 || s.seat === 1))
     && (s.highlight === undefined || s.onlineMode && Array.isArray(s.highlight) && s.highlight.length === 3
       && Number.isSafeInteger(s.highlight[0]) && s.highlight[0] > 0 && shotHighlights.includes(s.highlight[1])
       && (s.highlight[2] === 0 || s.highlight[2] === 1))

@@ -95,12 +95,12 @@ export function installCoach({ element, stroke, tip, footer, cueBall, name }: Co
   function place(anchor: Box | undefined, vertical: boolean) {
     const view = { width: window.innerWidth, height: window.innerHeight };
     let floor = 16;
-    if (!anchor) {
-      // A card that points at nothing stands just above a console docked along the bottom.
-      const dock = footer.getBoundingClientRect();
-      if (dock.width > dock.height && dock.top > view.height / 2) floor = view.height - dock.top + 12;
-    }
-    const spot = placeBubble(anchor, { width: element.offsetWidth, height: element.offsetHeight }, view, { floor, vertical });
+    const dock = footer.getBoundingClientRect();
+    // A card that points at nothing stands just above a console docked along the bottom.
+    if (!anchor && dock.width > dock.height && dock.top > view.height / 2) floor = view.height - dock.top + 12;
+    // A key on a side rail (the console docked upright) gets the bubble beside the rail, towards the table.
+    const beside = Boolean(anchor) && !vertical && dock.height > dock.width;
+    const spot = placeBubble(anchor, { width: element.offsetWidth, height: element.offsetHeight }, view, { floor, vertical, beside });
     const key = [spot.side, Math.round(spot.left), Math.round(spot.top), Math.round(spot.arrow)].join();
     if (key === placed) return;
     placed = key;

@@ -77,8 +77,11 @@ export function weeklyProgress(date = new Date()) {
   return view(loadWeek(weekKey(date)), weeklyGoals(date));
 }
 
-/** Adds a finished match to this week's goals; returns their state and any XP and chalk just earned. */
-export function applyMatch(summary: MatchSummary, date = new Date()) {
+/**
+ * Adds a finished match to this week's goals; returns their state and any XP and chalk just earned.
+ * `day` is the date of the Daily Table played, which the goal of distinct tables counts by.
+ */
+export function applyMatch(summary: MatchSummary, date = new Date(), day = localDay(date)) {
   const goals = weeklyGoals(date);
   const before = loadWeek(weekKey(date));
   // A JSON copy: the build targets older TV browsers that have no structuredClone.
@@ -88,7 +91,7 @@ export function applyMatch(summary: MatchSummary, date = new Date()) {
     if (goal.kind === 'sum') state.progress[goal.id] = (state.progress[goal.id] ?? 0) + value;
     else if (goal.kind === 'best') state.progress[goal.id] = Math.max(state.progress[goal.id] ?? 0, value);
     else if (value && goal.distinct) {
-      const seen = new Set(state.seen[goal.id] ?? []).add(goal.distinct(summary, localDay(date)));
+      const seen = new Set(state.seen[goal.id] ?? []).add(goal.distinct(summary, day));
       state.seen[goal.id] = [...seen];
       state.progress[goal.id] = seen.size;
     }

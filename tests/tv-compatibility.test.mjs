@@ -93,3 +93,13 @@ test('compatibility table pointer coordinates match balls and pockets at every o
     assert.equal(renderer.pick(-100, -100, true), undefined);
   }
 });
+
+test('the game code uses no Object.fromEntries, which the older TV browsers of the es2018 build lack', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const directory = new URL('../src/', import.meta.url);
+  for (const name of await readdir(directory)) {
+    if (!name.endsWith('.ts')) continue;
+    const source = await readFile(new URL(name, directory), 'utf8');
+    assert.equal(source.includes('Object.fromEntries('), false, name);
+  }
+});

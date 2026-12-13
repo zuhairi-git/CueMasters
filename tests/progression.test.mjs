@@ -273,6 +273,25 @@ test('daily replays count as one table played, for accolades and the weekly goal
   assert.equal(dailies(applyMatch(match({ mode: 'daily' }), addDays(monday, 2))), 2);
 });
 
+test('a Daily Table counts on its own date, not the day it was finished', () => {
+  freshStorage();
+  let monday = day(2026, 1, 5);
+  while (!weeklyGoals(monday).some(goal => goal.id === 'dailies')) monday = addDays(monday, 7);
+  const tuesday = addDays(monday, 1);
+  const dailies = result => result.weekly.find(goal => goal.id === 'dailies').progress;
+  // Monday's table, started before midnight and finished after it.
+  recordMatch(match({ mode: 'daily' }), new Date(tuesday.getFullYear(), tuesday.getMonth(), tuesday.getDate(), 0, 2), { day: localDay(monday) });
+  assert.equal(profileSnapshot(tuesday).totals.dailyPlayed, 1);
+  // Tuesday's own table still counts, for the accolade and the weekly goal.
+  const own = recordMatch(match({ mode: 'daily' }), tuesday, { day: localDay(tuesday) });
+  assert.equal(profileSnapshot(tuesday).totals.dailyPlayed, 2);
+  assert.equal(dailies(own), 2);
+  // Monday's table replayed later adds nothing.
+  const stale = recordMatch(match({ mode: 'daily' }), tuesday, { day: localDay(monday) });
+  assert.equal(profileSnapshot(tuesday).totals.dailyPlayed, 2);
+  assert.equal(dailies(stale), 2);
+});
+
 test('a clock set back a day does not make every match the first of the day', () => {
   freshStorage();
   const today = day(2026, 12, 14);

@@ -3,6 +3,7 @@
 // The loss streaks are kept per world (worldKey), per game, city and stage; a win resets them.
 import { worldKey } from './experience';
 import { difficulties, type Difficulty } from './difficulty';
+import { fromEntries } from './seeded';
 
 /** Losses in a row on one stage before the result card offers to ease up. */
 export const easeUpAfter = 2;
@@ -15,7 +16,7 @@ function readStreaks(): Streaks {
   try {
     const saved = JSON.parse(localStorage.getItem(storeKey()) ?? '{}');
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
-      return Object.fromEntries(Object.entries(saved as Record<string, Streaks[string]>).filter(([, entry]) => entry && typeof entry === 'object'
+      return fromEntries(Object.entries(saved as Record<string, Streaks[string]>).filter(([, entry]) => entry && typeof entry === 'object'
         && Number.isSafeInteger(entry.losses) && entry.losses > 0 && typeof entry.match === 'string'));
     }
   } catch {}

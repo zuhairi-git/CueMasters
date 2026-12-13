@@ -48,3 +48,23 @@ export function dailyInProgress(session: { mode: Mode; state?: { finished: boole
   const mode = session?.mode;
   return mode?.kind === 'daily' && mode.date === day && session?.state?.finished === false;
 }
+
+/** The parts of a saved session startedDaily() reads. */
+type SavedAttempt = {
+  mode: Mode;
+  state?: { finished: boolean; rolling?: boolean; strike?: number; careerAttempts?: number; challengeTime?: number; stats?: { seats: readonly { shots: number }[] } };
+};
+
+/**
+ * The date of a Daily Table attempt saved after it started (a shot taken, an attempt used or the clock
+ * running) and before it finished, else undefined. Replacing such a save with another match counts the
+ * attempt as failed, as quitting it does, so a bad start can never be traded for a fresh official try.
+ */
+export function startedDaily(session: SavedAttempt | undefined) {
+  const mode = session?.mode;
+  const state = session?.state;
+  if (mode?.kind !== 'daily' || !state || state.finished) return;
+  const started = (state.stats?.seats?.[0]?.shots ?? 0) > 0 || (state.careerAttempts ?? 0) > 0
+    || (state.challengeTime ?? 0) > 0 || state.rolling === true || (state.strike ?? 0) > 0;
+  return started ? mode.date : undefined;
+}

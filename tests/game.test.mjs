@@ -111,6 +111,11 @@ test('saved games round-trip with a moving shot, groups, turn and aim lock', () 
   assert.equal(validGame(JSON.parse(JSON.stringify(finished))), true);
   assert.equal(validGame({ ...finished, finished: false }), false);
   assert.equal(validGame({ ...finished, forfeit: null }), false);
+  // An online save keeps the seat this device plays; only an online save can, and only seat 0 or 1.
+  assert.equal(validGame({ ...finished, forfeit: undefined, seat: 1 }), true);
+  assert.equal(validGame({ ...finished, forfeit: undefined, seat: 0 }), true);
+  assert.equal(validGame({ ...finished, forfeit: undefined, seat: 2 }), false);
+  assert.equal(validGame({ ...finished, forfeit: undefined, onlineMode: false, seat: 1 }), false);
   restored.balls[0].orientation = [0, 0, 0, 0];
   assert.equal(validGame(restored), false);
   delete restored.balls[0].orientation;

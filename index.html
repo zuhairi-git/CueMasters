@@ -508,14 +508,14 @@
   <div id="orientationHint" class="orientation-hint" role="status" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-orbit"/></svg><span id="orientationHintText"></span><button class="ui-button toast-dismiss" id="dismissOrientationHint" type="button" aria-label="Dismiss notification"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div id="shotCallout" class="shot-callout" role="status" hidden></div>
   <div id="coachMark" class="coach-mark" role="status" hidden><span class="coach-step"></span><p class="coach-text"></p><button class="ui-button coach-dismiss" type="button">Got it</button></div>
-  <button id="matchIntro" class="match-intro" type="button" aria-label="Start match" hidden>
+  <button id="matchIntro" class="match-intro" type="button" aria-labelledby="matchIntroTitle" aria-describedby="matchIntroEyebrow matchIntroVersus matchIntroDetail matchIntroHint" hidden>
     <span class="intro-card">
-      <span class="intro-eyebrow"></span>
+      <span class="intro-eyebrow" id="matchIntroEyebrow"></span>
       <span class="intro-bout" aria-hidden="true" hidden><span class="intro-seat"></span><span class="intro-vs">VS</span><span class="intro-seat"></span></span>
-      <strong class="intro-title"></strong>
-      <span class="intro-versus"></span>
-      <span class="intro-detail"></span>
-      <span class="intro-hint">Tap to start</span>
+      <strong class="intro-title" id="matchIntroTitle"></strong>
+      <span class="intro-versus" id="matchIntroVersus"></span>
+      <span class="intro-detail" id="matchIntroDetail"></span>
+      <span class="intro-hint" id="matchIntroHint">Tap to start</span>
     </span>
   </button>
   <dialog id="mobileGameMenu" class="ui-dialog game-menu" aria-labelledby="gameMenuTitle">

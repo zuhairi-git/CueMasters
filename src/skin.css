@@ -594,7 +594,8 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .daily-action .ico { width: 11px; height: 11px; }
 .home-back.daily-share { align-self: flex-start; min-height: 36px; margin: 0 12px 10px; padding: 4px 14px; font-size: .8rem; }
 .daily-note { margin: 0 12px 10px; color: var(--ink-soft); font-size: .76rem; }
-.daily-note:empty { display: none; }
+/* An empty note stays rendered (just takes no space) so its status region is announced when text arrives. */
+.daily-note:empty { margin: 0; }
 .streak-card { display: grid; align-content: center; gap: 5px; padding: 10px 12px; }
 .streak-count { color: var(--ink-gold); font: 800 1.05rem/1.15 var(--display); letter-spacing: .03em; }
 .streak-chalk { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: .82rem; }
@@ -782,7 +783,7 @@ header.game-hud #score .player-score .player-group, header.game-hud #score .play
 header.game-hud #score .player-score .potted-balls.empty { color: var(--ink-soft); }
 header.game-hud #score .player-turn { color: var(--ink-gold); }
 header.game-hud #score .player-turn::before { background: var(--plate-fill); }
-.snooker-game header.game-hud #score .player-score .player-group::after, .snooker-game.compact-hud .game-hud .player-group::after { color: var(--ink); }
+.snooker-game header.game-hud #score .player-score .player-group::after, :is(.snooker-game, .rush-game).compact-hud .game-hud .player-group::after { color: var(--ink); }
 /* A brass diamond between the seats instead of a typed glyph. */
 header.game-hud #score::after { content: ""; width: 7px; height: 7px; background: var(--brass); font-size: 0; opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
 .player-avatar { box-shadow: 0 0 0 1px var(--brass-lo); }
@@ -868,7 +869,7 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 :where(:root[data-layout^="phone"]) .mobile-ball-pill { color: var(--ink-gold); }
 :where(:root[data-layout^="phone"]) .game-hud #mobileMenu { border-color: var(--brass-lo); background-color: var(--control); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :where(:root[data-layout^="phone"]) .compact-hud header.game-hud #mobileMenu, :where(:root[data-layout^="phone"]) header.game-hud #mobileMenu { width: 44px; min-width: 44px; height: 44px; min-height: 44px; border-radius: 8px; }
-:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score .player-group::after { min-width: 26px; height: 26px; border-radius: 5px; font-size: .86rem; }
+:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score .player-group::after { min-width: 26px; height: 26px; border-radius: 5px; font-size: .86rem; }
 @media (max-width: 600px) {
   footer.game-hud, .compact-hud footer.game-hud { gap: 7px; padding: 5px 7px; border-radius: 12px; }
   footer.game-hud .hud-toggle { flex: 0 0 44px; gap: 1px; min-width: 44px; height: 44px; min-height: 44px; }

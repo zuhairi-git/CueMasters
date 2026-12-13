@@ -245,3 +245,24 @@ test('callout feedback and the loss sting follow the sound switch, not the menu-
   audio.lossSting();
   assert.equal(impacts(audio).length, before + 4, 'a muted game stays silent');
 });
+
+test('pot chimes, callouts and the result stings are rendered ahead in idle time, never inside a frame', async () => {
+  const idle = [];
+  globalThis.requestIdleCallback = job => idle.push(job);
+  try {
+    const audio = new GameAudio();
+    await audio.unlock();
+    assert.equal(audio.chimeBuffers.size, 0, 'nothing is synthesised inside the unlocking gesture');
+    assert.ok(idle.length >= 1, 'the work waits for an idle moment');
+    for (let guard = 0; idle.length && guard < 100; guard++) idle.shift()();
+    assert.equal(audio.chimeBuffers.size, 5, 'every chime step is ready');
+    assert.ok(audio.lossBuffer && audio.fanfareBuffer, 'both result stings are ready');
+    assert.ok(audio.uiBuffers.has('sting') && audio.uiBuffers.has('foul'), 'the callout sounds are ready');
+    const prepared = audio.chimeBuffers.get(2);
+    audio.configure(true, 0.5);
+    audio.potChime(2);
+    assert.equal(impacts(audio).at(-1).buffer, prepared, 'a pot replays the prepared buffer');
+  } finally {
+    delete globalThis.requestIdleCallback;
+  }
+});

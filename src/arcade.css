@@ -737,6 +737,19 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
 }
 :where(:root[data-layout^="phone"]) .compact-hud header.game-hud > .game-heading:not(:has(#shotClock:not([hidden]))) { display: none; }
 :where(:root[data-layout^="phone"]) .compact-hud header.game-hud #careerObjective { display: none; }
+/* Sideways there is no Details toggle, so a challenge's or career stage's objective keeps a slim second row. */
+:where(:root[data-layout="phone-landscape"]) .compact-hud header.game-hud > .game-heading:has(#careerObjective:not([hidden])) { display: flex; }
+:where(:root[data-layout="phone-landscape"]) .compact-hud header.game-hud #careerObjective:not([hidden]) {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: .66rem;
+  line-height: 1.25;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 :where(:root[data-layout^="phone"]) .compact-hud header.game-hud > #score {
   grid-column: 1;
   grid-row: 1;
@@ -829,8 +842,8 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   padding: 0;
   border-radius: 10px;
 }
-/* Snooker: inline frame score badge on the same single line. */
-:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score .player-group {
+/* Snooker and Pocket Rush: inline score badge on the same single line. */
+:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score .player-group {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -840,7 +853,7 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   font-size: 0;
   line-height: 1;
 }
-:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score .player-group::after {
+:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score .player-group::after {
   content: attr(data-score);
   display: inline-flex;
   align-items: center;
@@ -855,11 +868,21 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   font: 800 .78rem/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
-:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score.active .player-group::after {
+:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score.active .player-group::after {
   border-color: color-mix(in srgb, var(--ink-gold) 55%, transparent);
   color: var(--ink-gold);
 }
-:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score:last-child .player-group { order: -1; }
+:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score:last-child .player-group { order: -1; }
+/* Pocket Rush's rack plate shows the lives as marks; its words stay for screen readers. */
+:where(:root[data-layout^="phone"]) .rush-game.compact-hud .game-hud .rush-plate .player-group {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:where(:root[data-layout^="phone"]) .rush-game.compact-hud .game-hud .rush-plate .player-group::after { content: none; }
+:where(:root[data-layout^="phone"]) .rush-game.compact-hud .game-hud .rush-plate .rush-lives { display: flex; flex: none; order: -1; }
 @media (max-width: 600px) {
   /* Compact bottom shot controls on mobile. */
   footer.game-hud,
