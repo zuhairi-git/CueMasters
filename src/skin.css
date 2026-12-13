@@ -112,7 +112,7 @@
 }
 /* Everything drawn over the table keeps one dark walnut palette in every theme. */
 /* @tokens table */
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, #cueLoader {
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, #cueLoader {
   --ink: #f6ecd6;
   --ink-soft: #d9cbab;
   --ink-gold: #f2c75c;
@@ -143,7 +143,7 @@
 }
 
 /* The older stylesheets read these names; point them at the checked tokens. The materials live here too. */
-:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint {
+:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop {
   --text: var(--ink);
   --muted: var(--ink-soft);
   --accent: var(--ink-gold);
@@ -174,7 +174,7 @@
   --well: inset 0 1px 4px rgba(72, 48, 22, .22);
   --engrave: 0 1px 0 rgba(255, 255, 255, .6);
 }
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint { color: var(--ink); color-scheme: dark; }
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop { color: var(--ink); color-scheme: dark; }
 /* hud.css gives the HUD its own button colours per theme; keep them on the checked table values. */
 :root[data-theme="midnight"] .game-hud, :root[data-theme="ivory"] .game-hud { --panel: #2c1d14; --surface: #0b1410; --control: #3b281c; --hover: #4b3424; }
 
@@ -779,6 +779,67 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 }
 .shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--brass-hi); background-color: var(--plate-fill); background-image: var(--plate), var(--metal); background-size: auto, 256px 128px; color: var(--ink-on-gold); text-shadow: none; }
 .shot-callout[data-tone="warn"]:not([data-tone="great"]) { border-color: var(--ink-danger); color: var(--ink-danger); }
+/* A near miss is neither praise nor a foul: plain ink on the marker. */
+.shot-callout[data-tone="near"]:not([data-tone="great"]) { border-color: var(--edge); color: var(--ink); }
+/* Points rising out of the pocket ride a small chip, so the number reads over every cloth. */
+.pocket-pop {
+  position: fixed;
+  /* Under the result card (3): the winning ball's chip is still rising when the card arrives. */
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--brass-lo);
+  border-radius: 999px;
+  background: var(--pane-strong);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+  color: var(--ink);
+  font: 800 .9rem/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: pocket-pop .65s ease-out forwards;
+}
+.pocket-pop i { width: 10px; height: 10px; border-radius: 50%; background: var(--ball); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
+@keyframes pocket-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+  18% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 40px)); }
+}
+@media (prefers-reduced-motion: reduce) { .pocket-pop { display: none; } }
+/* The visit in progress hangs from the plate of the player at the table, in every layout. */
+header.game-hud #score .player-score { position: relative; }
+header.game-hud #score .player-score.has-run { overflow: visible; }
+header.game-hud #score .player-run {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--ink-gold);
+  border-radius: 999px;
+  background: var(--pane-strong);
+  box-shadow: 0 2px 0 var(--drop), 0 4px 10px rgba(0, 0, 0, .4);
+  color: var(--ink-gold);
+  font: 800 .62rem/1.25 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -40%);
+}
+header.game-hud #score .player-run > span + span { padding-left: 6px; border-left: 1px solid var(--edge-soft); }
+header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); }
+/* Phones have narrow plates: the break and the snookers needed stack. */
+:root[data-layout^="phone"] header.game-hud #score .player-run { flex-direction: column; gap: 0; border-radius: 8px; }
+:root[data-layout^="phone"] header.game-hud #score .player-run > span + span { padding-left: 0; border-left: 0; }
 /* Match intro: the bill for tonight's game. */
 .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, rgba(16, 52, 40, .92), rgba(4, 12, 9, .97) 75%); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .match-intro[data-kind="final"]:not([hidden]) { background: radial-gradient(ellipse at center, rgba(74, 52, 12, .92), rgba(4, 12, 9, .97) 72%); }
@@ -830,6 +891,32 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 .result-stars .star { width: clamp(44px, 14vw, 58px); height: clamp(44px, 14vw, 58px); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .45)); }
 .result-reward { display: inline-flex; align-items: center; justify-self: center; gap: 8px; padding: 5px 16px 5px 8px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); color: var(--ink-gold); font: 800 1.35rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .result-reward[hidden] { display: none; }
+/* After a loss, the best thing the match said about the player. */
+.result-cheer:not([hidden]) { color: var(--ink-gold); font: 700 .95rem/1.3 var(--display); letter-spacing: .02em; text-wrap: balance; }
+/* Match stats: one compact recessed row, so the card still fits a phone held sideways. */
+.result-stats:not([hidden]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 6px 4px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); }
+.result-stats div { display: grid; gap: 1px; min-width: 0; }
+.result-stats dt { overflow: hidden; color: var(--ink-soft); font-size: .62rem; letter-spacing: .08em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.result-stats dd { margin: 0; color: var(--ink); font: 800 1.05rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
+@media (max-height: 500px) {
+  .result-stats:not([hidden]) { padding: 3px 4px; }
+  .result-stats dd { font-size: .9rem; }
+  .result-cheer:not([hidden]) { font-size: .85rem; }
+}
+/* Phones held sideways: the players stand beside the result, so the card fits the short screen. */
+:root[data-layout="phone-landscape"] .game-notice:not([hidden]) {
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 0;
+  width: min(640px, calc(100% - 24px));
+  padding: 12px 18px;
+}
+:root[data-layout="phone-landscape"] .game-notice > .result-players { grid-row: span 6; }
+:root[data-layout="phone-landscape"] .game-notice > :not(.result-players) { grid-column: 2; }
+:root[data-layout="phone-landscape"] .game-notice > .ui-button { margin-top: 6px; }
+:root[data-layout="phone-landscape"] .game-notice .result-summary { gap: 4px; }
+:root[data-layout="phone-landscape"] #noticeTitle { font-size: 1.35rem; }
 .result-reward .art { width: 28px; height: 28px; }
 .result-player { color: var(--ink); }
 .result-winner { border-radius: 4px; background: var(--plate-fill); color: var(--ink-on-gold); font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }

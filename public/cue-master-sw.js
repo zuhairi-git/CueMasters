@@ -5,9 +5,13 @@ const cacheName = prefix + CACHE_VERSION;
 const index = new URL('index.html', scope).href;
 const assets = new Set(OFFLINE_ASSETS.map(path => new URL(path, scope).href));
 
+const hashed = new URL('assets/', scope).href;
+
 self.addEventListener('install', event => {
+  // Hashed build files never change under their name, so they may come from the HTTP cache the page (and its
+  // prefetch of the game chunk) already filled; everything else is fetched fresh.
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...assets].map(
-    url => new Request(url, { cache: 'reload' }),
+    url => new Request(url, { cache: url.startsWith(hashed) ? 'default' : 'reload' }),
   ))));
 });
 

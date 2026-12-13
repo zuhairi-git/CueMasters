@@ -29,7 +29,9 @@ import { clearSession, labelGame, launch, saveSession } from './home';
 import { savedPage, savePage, savePagePanel } from './page-state';
 import { worldKey } from './experience';
 import { world } from './worlds';
-import type { Difficulty } from './difficulty';
+import { difficulties, type Difficulty } from './difficulty';
+import { buildMatchSummary, cloneMatchStats, closeVisit, createMatchStats, currentVisit, lossLine, potPercent, recordShot, snookersNeeded, type Seat } from './match-stats';
+import type { MatchSummary } from './progression';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
 import { constrainOrbit } from './camera-bounds';
@@ -715,6 +717,16 @@ let firstContact: number | undefined;
 let shotTargets: number[] = [];
 let previouslyPocketed: boolean[] = [];
 let cpuWait = 0;
+// The computer turns its cue onto the chosen line before it strikes; a restore simply plans again.
+let cpuSweep: { from: number; swing: number; time: number; duration: number; shot: NonNullable<ReturnType<typeof chooseShot>> } | undefined;
+// One id per match: a career series of racks and a challenge's attempts are one match each.
+const mintMatchId = () => mode.kind === 'computer' ? mode.matchId
+  : crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+let matchId = mintMatchId();
+let matchStats = createMatchStats(snooker ? 'snooker' : nineBall ? 'nineball' : 'pool');
+let finishedMatchId: string | undefined;
+// Object balls that reached the bottom of a pocket this shot: each one steps the pot chime up.
+let shotPotCount = 0;
 let balls = rack(false, Math.random);
 const pocketDrops = new Map<number, ReturnType<typeof startPocketDrop>>();
 const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -733,6 +745,8 @@ let shotReplay: ReturnType<ShotRecording['replay']>;
 let highlightTimer: number | undefined;
 let onlineHighlight: SavedGame['highlight'];
 let seenOnlineHighlight: number | undefined;
+// The shot that just settled, kept for "So close!" after recognizeShot lets it go.
+let settledShot: ShotHighlights | undefined;
 
 function clearShotHighlight() {
   window.clearTimeout(highlightTimer);
@@ -767,12 +781,14 @@ function showShotHighlight(kind: ShotHighlight, player: number, replay?: typeof 
 
 function recognizeShot(potted: readonly number[], legal: boolean) {
   const kind = shotHighlights?.classify(potted, legal, shotWasBreak && !snooker);
+  settledShot = shotHighlights;
   const replay = kind && !onlineMode && shotReplaysEnabled && !replayMotion.matches && !document.querySelector('dialog[open]')
     ? shotRecording?.replay() : undefined;
   shotHighlights = shotRecording = undefined;
   if (!kind) return;
   if (onlineMode) onlineHighlight = [Math.floor(performance.timeOrigin + performance.now()), kind, turn];
   showShotHighlight(kind, turn, replay);
+  return kind;
 }
 
 function shotSound(kind: Parameters<typeof sound.queue>[0], strength: number, ball?: typeof balls[number]) {
@@ -793,10 +809,41 @@ function updatePocketDrops(dt: number) {
     drop.elapsed += dt;
     if (previous < pocketDropImpact && drop.elapsed >= pocketDropImpact) {
       sound.queue('pocket', drop.strength);
-      haptic('pot');
+      // The cue ball drops in silence otherwise: no chime, no number and no buzz for a scratch.
+      if (index > 0) {
+        sound.potChime((currentVisit(matchStats, turn)?.balls ?? 0) + shotPotCount++);
+        if (humanSeat(turn)) haptic('pot');
+        showPocketPopup(index, drop.pocket);
+      }
     }
     if (drop.elapsed >= pocketDropDuration) pocketDrops.delete(index);
   }
+}
+const snookerColours = ['#ef3348', '#e5bb25', '#26754d', '#754735', '#275d9e', '#e885a3', '#18191c'];
+/**
+ * "+1" (pool) or the ball's value (snooker) rising out of the pocket. Legality is only known once the
+ * balls stop, so every object ball shows; the score settles it. Nothing under reduced motion.
+ */
+function showPocketPopup(index: number, pocket: { x: number; z: number }) {
+  if (replayMotion.matches || document.hidden) return;
+  const point = tableScreenPoint(pocket.x, pocket.z, radius);
+  if (!point) return;
+  const popup = document.createElement('span');
+  popup.className = 'pocket-pop';
+  popup.setAttribute('aria-hidden', 'true');
+  popup.textContent = '+' + (snooker ? index <= 15 ? 1 : index - 14 : 1);
+  if (snooker) {
+    // The number keeps its readable ink on the chip; the ball's colour is the swatch beside it.
+    const swatch = document.createElement('i');
+    swatch.style.setProperty('--ball', snookerColours[index <= 15 ? 0 : index - 15]);
+    popup.prepend(swatch);
+  }
+  popup.style.left = point.x + 'px';
+  popup.style.top = point.y + 'px';
+  document.body.append(popup);
+  const remove = () => popup.remove();
+  popup.addEventListener('animationend', remove, { once: true });
+  window.setTimeout(remove, 900);
 }
 function canControl() {
   if (shotReplay) return false;
@@ -1134,6 +1181,30 @@ function showBallOn() {
   mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + label);
   if (ballOnDialog.open) renderBallOnDialog();
 }
+/**
+ * The visit in progress, on a tab under the plate of the player at the table: "Run 3" in pool from
+ * the second ball, "Break 34" in snooker from the first point, and the snookers a trailing player needs.
+ */
+function runChip(seat: number) {
+  const visit = currentVisit(matchStats, seat);
+  const parts: [string, string][] = [];
+  if (snooker) {
+    if (visit && visit.points >= 1) parts.push(['', t('Break {points}', { points: visit.points })]);
+    const remaining = snookerRemainingPoints(balls.map(ball => ball.pocketed), colourAfterRed);
+    const needed = snookersNeeded(scores[1 - seat] - scores[seat], remaining);
+    if (needed) parts.push(['player-run-need', t('Snookers needed: {count}', { count: needed })]);
+  } else if (visit && visit.balls >= 2) parts.push(['', t('Run {count}', { count: visit.balls })]);
+  if (!parts.length) return;
+  const chip = document.createElement('span');
+  chip.className = 'player-run';
+  for (const [kind, text] of parts) {
+    const part = document.createElement('span');
+    if (kind) part.className = kind;
+    part.textContent = text;
+    chip.append(part);
+  }
+  return chip;
+}
 function showScore() {
   showBallOn();
   if (playerDetails.open) renderPlayerDetails();
@@ -1192,6 +1263,11 @@ function showScore() {
       turnBadge.textContent = t('Playing');
       turnBadge.setAttribute('aria-label', t('Current player'));
       item.append(turnBadge);
+      const run = runChip(seat);
+      if (run) {
+        item.classList.add('has-run');
+        item.append(run);
+      }
     }
     return item;
   });
@@ -1267,6 +1343,7 @@ function challengeResult(challenge: NonNullable<ReturnType<typeof activeChalleng
 function failTimedChallenge() {
   const challenge = activeChallenge();
   if (!challenge || finished) return;
+  closeVisit(matchStats);
   winner = 1;
   finished = true;
   circuitMessage = challengeResult(challenge);
@@ -1280,8 +1357,11 @@ const calloutElement = document.querySelector<HTMLElement>('#shotCallout')!;
 let calloutTimer: number | undefined;
 calloutElement.onclick = () => { window.clearTimeout(calloutTimer); calloutElement.hidden = true; };
 let potStreak = 0;
-function showCallout(text: string, tone: 'good' | 'great' | 'warn' = 'good') {
+// Each tone has its sound: a soft confirm, a brighter sting, a low double knock, a wooden tap for a near miss.
+const calloutSounds = { good: 'confirm', great: 'sting', warn: 'foul', near: 'back' } as const;
+function showCallout(text: string, tone: 'good' | 'great' | 'warn' | 'near' = 'good') {
   window.clearTimeout(calloutTimer);
+  sound.feedback(calloutSounds[tone]);
   calloutElement.textContent = text;
   calloutElement.dataset.tone = tone;
   calloutElement.hidden = false;
@@ -1322,6 +1402,34 @@ function continueCareerSeries(roundWinner?: number) {
   return true;
 }
 
+// ---- Match stats and the feel of a visit ----
+/** The seat the person at this device plays: their online seat, else seat 0. */
+const localSeat = (): Seat => onlineMode && online.seat === 1 ? 1 : 0;
+/** Whether a person at this device plays a seat (both seats in hot-seat play). */
+const humanSeat = (seat: number) => onlineMode ? seat === online.seat : !versusComputer || seat === 0;
+/** Balls a seat still needed before the shot that just settled, read from the table as it was. */
+function neededBefore(seat: number) {
+  if (!previouslyPocketed.length) return undefined;
+  const onTable = (index: number) => index > 0 && !previouslyPocketed[index];
+  const left = (test: (index: number) => boolean) => previouslyPocketed.filter((_, index) => onTable(index) && test(index)).length;
+  if (activeChallenge()) return shotTargets.length;
+  if (snooker || nineBall) return left(() => true);
+  const group = groups[seat];
+  // An open table: whichever group the player ends up with, plus the eight.
+  return 1 + (group ? left(index => groupOf(index) === group) : Math.min(left(index => groupOf(index) === 'Solids'), left(index => groupOf(index) === 'Stripes')));
+}
+function recordSettledShot(seat: number, shot: Omit<Parameters<typeof recordShot>[2], 'needed' | 'breakShot'>) {
+  const result = recordShot(matchStats, seat === 1 ? 1 : 0, { ...shot, needed: neededBefore(seat), breakShot: shotWasBreak });
+  // Praise is for the people at this device, as in cheerShot: the computer's break gets no fanfare.
+  if (result.milestone && !onlineMode && humanSeat(seat)) showCallout(t(result.milestone === 100 ? 'Century break!' : 'Half-century!'), 'great');
+  return result;
+}
+/** A target that rattled in the jaws and stayed out, when nothing went down: the near miss gets a word. */
+function soClose(seat: number, legalPots: number, foul: boolean, targets: readonly number[]) {
+  if (onlineMode || foul || legalPots || shotWasBreak || !humanSeat(seat) || !settledShot?.nearMiss(targets)) return;
+  showCallout(t('So close!'), 'near');
+}
+
 function finishShot() {
   const potted = balls.flatMap((ball, index) => index && ball.pocketed && !previouslyPocketed[index] ? [index] : []);
   const scratch = balls[0].pocketed;
@@ -1335,8 +1443,14 @@ function finishShot() {
     const needsCushion = challenge.kind === 'bank' || challenge.kind === 'kick';
     const won = legal && (clear ? legalTargets().length === 0 : challenge.kind === 'contact' ||
       potted.includes(1) && (!needsCushion || careerBanked));
-    recognizeShot(potted, legal && (clear || won));
+    const kind = recognizeShot(potted, legal && (clear || won));
     cheerShot(0, legal ? potted.length : 0, legal || !scratch);
+    if (!won) soClose(0, legal ? potted.length : 0, !legal, clear ? shotTargets : [1]);
+    // Against the clock a miss only costs time, and a clear goes on while balls drop.
+    const continuing = !won && (Boolean(challenge.timeLimit) || clear && legal && potted.length > 0);
+    const decided = won || !continuing && careerAttempts + 1 >= challenge.attempts;
+    recordSettledShot(0, { potted: legal ? potted : [], foul: scratch, highlight: kind, visitContinues: continuing && legal && potted.length > 0,
+      ...(decided ? { rackWinner: won ? 0 : 1 } : {}) });
     if (challenge.timeLimit && !won) {
       // Against the clock a miss only costs time; a scratch costs five more seconds.
       if (scratch) {
@@ -1372,9 +1486,13 @@ function finishShot() {
   if (nineBall) {
     const result = resolveNineBallShot({ turn, targets: shotTargets, firstContact, potted, scratch });
     const legalPots = result.foul ? [] : potted;
-    recognizeShot(legalPots, !result.foul);
+    const kind = recognizeShot(legalPots, !result.foul);
     cheerShot(turn, legalPots.length, !result.foul);
+    // Any ball may be potted once the lowest is struck, so every ball on the table was a target.
+    soClose(turn, legalPots.length, result.foul, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     scores[turn] += legalPots.length;
+    recordSettledShot(turn, { potted: legalPots, foul: result.foul, highlight: kind, visitContinues: result.turn === turn && result.winner === undefined,
+      ...(result.winner !== undefined ? { rackWinner: result.winner === 1 ? 1 : 0 } : {}) });
     if (result.winner !== undefined && continueCareerSeries(result.winner)) return;
     winner = result.winner;
     finished = winner !== undefined;
@@ -1399,8 +1517,11 @@ function finishShot() {
     const result = resolvePoolShot({ turn, groups, targets: shotTargets, firstContact, potted, scratch, breaking: shotWasBreak, calledPocket, eightPocket });
     const scoringPots = potted.filter(index => index === 8 ? result.winner === turn
       : shotWasBreak || groupOf(index) === result.groups[turn]);
-    recognizeShot(scoringPots, !result.foul && (result.winner === undefined || result.winner === turn));
+    const kind = recognizeShot(scoringPots, !result.foul && (result.winner === undefined || result.winner === turn));
     cheerShot(turn, scoringPots.length, !result.foul);
+    soClose(turn, scoringPots.length, result.foul, shotTargets);
+    recordSettledShot(turn, { potted: scoringPots, foul: result.foul, highlight: kind, visitContinues: result.turn === turn && result.winner === undefined,
+      ...(result.winner !== undefined ? { rackWinner: result.winner === 1 ? 1 : 0 } : {}) });
     if (result.winner !== undefined && continueCareerSeries(result.winner)) return;
     groups = result.groups;
     winner = result.winner;
@@ -1424,8 +1545,10 @@ function finishShot() {
   }
   const foul = scratch || firstContact === undefined || !shotTargets.includes(firstContact) ||
     potted.some(index => !shotTargets.includes(index)) || (colourAfterRed && potted.length > 1);
-  recognizeShot(potted, !foul);
+  const kind = recognizeShot(potted, !foul);
   cheerShot(turn, potted.length, !foul);
+  soClose(turn, foul ? 0 : potted.length, foul, shotTargets);
+  const shooter = turn;
   const value = (index: number) => index <= 15 ? 1 : index - 14;
   if (foul) scores[1 - turn] += Math.max(4, value(shotTargets[0] ?? 0), value(firstContact ?? 0), ...potted.map(value));
   if (colourAfterRed || shotTargets[0] <= 15 || foul) {
@@ -1436,8 +1559,10 @@ function finishShot() {
   if (scratch) respot(0);
   breaking = false;
   finished = legalTargets().length === 0;
+  if (finished) winner = scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1;
+  recordSettledShot(shooter, { potted: foul ? [] : potted, foul, points: foul ? 0 : potted.reduce((sum, index) => sum + value(index), 0),
+    highlight: kind, visitContinues: !foul && potted.length > 0, ...(finished ? { rackWinner: winner === undefined ? null : winner === 1 ? 1 : 0 } : {}) });
   if (finished) {
-    winner = scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1;
     if (continueCareerSeries(winner)) return;
     if (mode.kind === 'computer') {
       recordComputerResult();
@@ -1480,6 +1605,47 @@ let rolling = false;
 let cameraTarget: number | undefined;
 let accumulator = 0;
 const fixedStep = 1 / 300;
+// Match-ball slow motion: while the deciding ball closes on a pocket the clock that feeds the fixed
+// physics steps (and the pocket drops) runs at 0.35x. Every step is still 1/300 s, so the outcome is
+// the one real time would give. Offline only: an online host and guest must keep the same pace.
+const slowScale = 0.35, slowRamp = 0.15, slowCap = 2.5;
+let slowMotion = { scale: 1, elapsed: 0 };
+/** The ball whose pot would end the match on this shot, if there is one. */
+function decidingBall() {
+  if (activeChallenge()) return;
+  if (mode.kind === 'computer') {
+    // In a series only the rack that can win it counts.
+    const { racksToWin } = careerStage(mode.city, mode.stage, mode.game);
+    if (racksToWin >= 2 && careerRacks.every(won => won + 1 < racksToWin)) return;
+  }
+  if (snooker) return shotTargets.length === 1 && shotTargets[0] === 21 ? 21 : undefined;
+  if (nineBall) return 9;
+  return shotTargets.includes(8) ? 8 : undefined;
+}
+function slowMotionTarget() {
+  if (onlineMode || tvEnabled || replayMotion.matches || !rolling || slowMotion.elapsed >= slowCap) return 1;
+  const index = decidingBall();
+  const ball = index === undefined ? undefined : balls[index];
+  if (!ball) return 1;
+  // Already slowed: stay slow until the ball lands in the pocket.
+  if (ball.pocketed) return slowMotion.scale < 1 && (pocketDrops.get(index!)?.elapsed ?? Infinity) < pocketDropImpact ? slowScale : 1;
+  const speed = Math.hypot(ball.vx, ball.vz);
+  if (speed < 0.02) return 1;
+  // Within about two ball diameters of a pocket mouth and heading into it.
+  return pockets.some(pocket => {
+    const dx = pocket.x - ball.x, dz = pocket.z - ball.z;
+    const distance = Math.hypot(dx, dz);
+    return distance < 1e-6 || distance < pocketMouthRadius(pocket) + 4 * radius && (dx * ball.vx + dz * ball.vz) / (distance * speed) > 0.6;
+  }) ? slowScale : 1;
+}
+/** Eases the time scale towards its target over about 150 ms and returns it. */
+function updateSlowMotion(dt: number) {
+  const target = slowMotionTarget();
+  const change = (1 - slowScale) / slowRamp * dt;
+  slowMotion.scale = target < slowMotion.scale ? Math.max(target, slowMotion.scale - change) : Math.min(target, slowMotion.scale + change);
+  if (slowMotion.scale < 1) slowMotion.elapsed += dt;
+  return slowMotion.scale;
+}
 const aimLine = MeshBuilder.CreateLines('aim guide', {
   points: [Vector3.Zero(), Vector3.Forward()], updatable: true,
 }, scene);
@@ -1647,6 +1813,8 @@ function fire(strength: number) {
   careerBanked = false;
   shotTargets = legalTargets();
   previouslyPocketed = balls.map(ball => ball.pocketed);
+  shotPotCount = 0;
+  slowMotion = { scale: 1, elapsed: 0 };
   shotPower = Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0));
   if (activeChallenge()?.timeLimit) challengeClockRunning = true;
   strike = 0.19;
@@ -2190,7 +2358,15 @@ document.querySelector<HTMLButtonElement>('#camera')!.onclick = event => {
 };
 function resetMatch(continueCareer = false) {
   if (!continueCareer) clearShotHighlight();
-  shotHighlights = shotRecording = onlineHighlight = undefined;
+  shotHighlights = shotRecording = onlineHighlight = settledShot = cpuSweep = undefined;
+  // The next rack of a series, or a challenge's next attempt, carries on the same match.
+  if (continueCareer) closeVisit(matchStats);
+  else {
+    matchId = mintMatchId();
+    matchStats = createMatchStats(currentGame());
+  }
+  shotPotCount = 0;
+  slowMotion = { scale: 1, elapsed: 0 };
   pocketDrops.clear();
   wonByForfeit = false;
   applyTableFinish();
@@ -2349,6 +2525,7 @@ let snookerConcessionPrompted = false;
 let pendingSnookerConcession = false;
 
 function finishSnookerWithWinner() {
+  closeVisit(matchStats);
   finished = true;
   winner = scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1;
   if (continueCareerSeries(winner)) return;
@@ -2551,6 +2728,7 @@ function gameState(): SavedGame {
     colourAfterRed, finished, firstContact, shotTargets, previouslyPocketed, rolling, placement, aim: [aim.x, aim.z],
     strike, shotPower, tip: [tipX, tipY], aimLocked, calledPocket,
     ...(onlineMode && onlineHighlight ? { highlight: onlineHighlight } : {}),
+    matchId, stats: matchStats.game === currentGame() ? matchStats : createMatchStats(currentGame()),
     ...(mode.kind === 'computer' ? { careerClean, careerRacks }
       : mode.kind === 'challenge' ? { careerAttempts, careerBanked, challengeTime } : {}) };
 }
@@ -2560,6 +2738,15 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
     shotHighlights = shotRecording = onlineHighlight = undefined;
     seenOnlineHighlight = s.highlight?.[0];
   }
+  cpuSweep = undefined;
+  // A new shot on the host restarts the guest's pot chime.
+  if ((s.rolling || s.strike) && !rolling && !strike) shotPotCount = 0;
+  // Saves from before match stats keep the id this page minted and start counting from here.
+  if (s.matchId) matchId = s.matchId;
+  // A match that already ended before stats existed has nothing true to report, and its minted id
+  // changes on every load: mark it reported so a reload can never count it again.
+  else if (s.finished) finishedMatchId = matchId;
+  matchStats = s.stats ? cloneMatchStats(s.stats) : createMatchStats(s.snooker ? 'snooker' : s.nineBall ? 'nineball' : 'pool');
   if (!preserveLocalAim && spaceCharge !== undefined) clearStroke();
   if (animatePockets && (rolling || s.rolling || strike || s.strike)) {
     s.balls.forEach((ball, index) => {
@@ -2630,6 +2817,9 @@ function recordComputerResult() {
 }
 function trackShotContact(first: number, second: number) {
   shotHighlights?.contact(first, second);
+}
+function trackShotJaw(ball: typeof balls[number]) {
+  shotHighlights?.jaw(ball);
 }
 
 function trackShotRail(ball: typeof balls[number], cueContactMade: boolean) {
@@ -3030,13 +3220,87 @@ function celebrateWin() {
   sound.fanfare();
   haptic('win');
 }
+function summaryMode(): MatchSummary['mode'] {
+  switch (mode.kind) {
+    case 'computer': return 'career';
+    case 'training': return 'training';
+    case 'challenge': return 'challenge';
+    case 'online': return 'online';
+    default: return onlineMode ? 'online' : 'casual';
+  }
+}
+/**
+ * The finished match as the person at this device played it, for recordMatch(). Only their own seat
+ * counts: seat 0 against the computer and in challenges, their seat online. Hot-seat play reports
+ * seat 0 with won: null, since nobody local can win or lose against themselves.
+ */
+function currentMatchSummary(): MatchSummary | undefined {
+  if (!finished) return;
+  const seat = localSeat();
+  const hotSeat = !onlineMode && !versusComputer && mode.kind !== 'challenge';
+  const computer = versusComputer && !onlineMode;
+  return buildMatchSummary(matchStats, {
+    matchId, game: currentGame(), mode: summaryMode(), won: hotSeat ? null : winner === seat, vsComputer: computer, seat,
+    ...(computer ? { difficulty: difficulties.indexOf(difficulty) } : {}),
+    ...(mode.kind === 'challenge' ? { stars: winner === 0 ? challengeRating : 0 } : {}),
+  });
+}
+/**
+ * The one place a finished match is noticed, whatever ended it: the last ball of a career series,
+ * training or a challenge, an online result or forfeit, a conceded snooker frame, a challenge clock
+ * running out. Every finish sets `finished`; the result card watches for it once the balls and any
+ * replay have stopped, and calls this. Runs once per matchId on this page (a restored finished match
+ * runs it again after a reload: recordMatch() recognises the id).
+ */
+function onMatchFinished() {
+  if (!finished || finishedMatchId === matchId) return;
+  finishedMatchId = matchId;
+  closeVisit(matchStats);
+  const summary = currentMatchSummary();
+  // ── NEXT PHASE HOOK ──────────────────────────────────────────────────────────────────────────
+  // recordMatch(summary) from ./progression goes here, and its XP lines, level, new bests, accolades
+  // and weekly goals join the result card (brief 3.6). Nothing is recorded yet.
+  void summary;
+}
+/** Balls the seat still needed to win when the match ended, where that is a fair measure. */
+function ballsLeftFor(seat: number) {
+  const challenge = activeChallenge();
+  if (challenge) return challenge.kind === 'clear' ? legalTargets().length : undefined;
+  if (snooker || nineBall || !groups[seat]) return;
+  return balls.filter((ball, index) => !ball.pocketed && groupOf(index) === groups[seat]).length + 1;
+}
+/** Pots, pot %, fouls and the best run or break of the person at this device, in one compact row. */
+function showResultStats(visible: boolean) {
+  const row = document.querySelector<HTMLElement>('#noticeStats')!;
+  row.hidden = !visible;
+  if (!visible) return;
+  const own = matchStats.seats[localSeat()];
+  const items: [string, string][] = [
+    [t('Pots'), String(own.pots)],
+    [t('Pot %'), own.shots ? t('{percent}%', { percent: potPercent(own) }) : '–'],
+    [t('Fouls'), String(own.fouls)],
+    snooker ? [t('Best break'), String(own.highestBreak)] : [t('Best run'), String(own.longestRun)],
+  ];
+  row.replaceChildren(...items.map(([label, value]) => {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    const amount = document.createElement('dd');
+    term.textContent = label;
+    amount.textContent = value;
+    item.append(term, amount);
+    return item;
+  }));
+}
 function updateGameNotice() {
   if (shotReplay) return;
+  if (finished) onMatchFinished();
   const kind = finished ? 'win' : '';
   const winningPlayer = winner ?? (scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1);
+  // A loss the player takes alone: to the computer, or a failed challenge.
+  const humanLost = kind === 'win' && (versusComputer && !onlineMode || mode.kind === 'challenge') && winner !== undefined && winner !== 0;
   const names = [playerName(0), playerName(1)];
   const avatars = [seatAvatar(0), seatAvatar(1)];
-  const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage]);
+  const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage, matchId]);
   if (key === noticeKey) return;
   noticeKey = key;
   resultBackdrop.hidden = notice.hidden = !kind;
@@ -3061,9 +3325,13 @@ function updateGameNotice() {
       return player;
     }));
   }
-  if (kind === 'win' && winningPlayer !== undefined && (!isTournament() || winningPlayer === 0) && !celebratedWin) {
+  if (kind === 'win' && winningPlayer !== undefined && (!isTournament() || winningPlayer === 0) && !humanLost && !celebratedWin) {
     celebratedWin = true;
     celebrateWin();
+  } else if (humanLost && !celebratedWin) {
+    // The loss moment: a gentle sting and the best thing the match said about the player.
+    celebratedWin = true;
+    sound.lossSting();
   } else if (kind !== 'win') {
     celebratedWin = false;
     stopCelebration(confetti);
@@ -3101,9 +3369,16 @@ function updateGameNotice() {
   stars.setAttribute('aria-label', t('{count} of 3 stars', { count: rating }));
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
-  notice.dataset.outcome = !kind ? '' : isTournament() ? winner === 0 ? 'win' : 'loss' : 'win';
+  notice.dataset.outcome = !kind ? '' : isTournament() || humanLost ? winner === 0 ? 'win' : 'loss' : 'win';
   document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career')
-    : winningPlayer === undefined ? t('HONOURS EVEN') : t('VICTORY');
+    : winningPlayer === undefined ? t('HONOURS EVEN') : humanLost ? t('GOOD GAME') : t('VICTORY');
+  const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
+  cheer.hidden = !humanLost;
+  if (humanLost) {
+    const line = lossLine(matchStats.seats[localSeat()], { snooker, ballsLeft: ballsLeftFor(localSeat()) });
+    cheer.textContent = t(line.message, line.values);
+  }
+  showResultStats(kind === 'win' && (versusComputer || onlineMode || mode.kind === 'challenge'));
   document.querySelector<HTMLElement>('#noticeTitle')!.textContent = mode.kind === 'challenge' ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
     : mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game).final && winner !== undefined
       ? winner === 0 ? t('Champion of {city}!', { city: t(mode.city.name) }) : t('{champion} keeps the title', { champion: playerName(1) })
@@ -3178,15 +3453,31 @@ engine.runRenderLoop(() => {
   const cueBall = balls[0];
   if (versusComputer && !onlineMode && turn === 1 && !finished && !rolling && !strike && !shotReplay && !settings.open && !endGameDialog.open && !snookerConcessionDialog.open) {
     cpuWait -= dt;
-    if (cpuWait <= 0) {
+    if (cpuWait <= 0 && !cpuSweep) {
       const shot = chooseShot(balls, legalTargets(), difficulty, Math.random, nineBall);
       if (shot) {
         if (needsCalledPocket()) {
           calledPocket = shot.pocket ?? pockets.reduce((best, p, index) => Math.hypot(p.x - balls[8].x, p.z - balls[8].z) < Math.hypot(pockets[best].x - balls[8].x, pockets[best].z - balls[8].z) ? index : best, 0);
         }
-        aim.set(Math.sin(shot.angle), 0, Math.cos(shot.angle));
         setTip(0, 0);
-        fire(shot.power);
+        const from = Math.atan2(aim.x, aim.z);
+        // The shorter way round, so the cue never swings the long way past the shot.
+        const swing = Math.atan2(Math.sin(shot.angle - from), Math.cos(shot.angle - from));
+        // Bigger swings and harder thinking (stronger players, positional or safety play) take longer.
+        const thought = difficulties.indexOf(difficulty) * 0.04 + (shot.pocket === undefined ? 0.1 : 0);
+        cpuSweep = { from, swing, time: 0, duration: Math.min(1.1, 0.5 + 0.35 * Math.abs(swing) / Math.PI + thought), shot };
+      }
+    }
+    if (cpuSweep) {
+      cpuSweep.time += dt;
+      const progress = Math.min(1, cpuSweep.time / cpuSweep.duration);
+      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
+      const angle = progress >= 1 ? cpuSweep.shot.angle : cpuSweep.from + cpuSweep.swing * eased;
+      aim.set(Math.sin(angle), 0, Math.cos(angle));
+      if (progress >= 1) {
+        const { power } = cpuSweep.shot;
+        cpuSweep = undefined;
+        fire(power);
       }
     }
   }
@@ -3205,15 +3496,16 @@ engine.runRenderLoop(() => {
       setStatus();
     }
   }
-  updatePocketDrops(dt);
+  const timeScale = updateSlowMotion(dt);
+  updatePocketDrops(dt * timeScale);
   if (rolling && authoritative) {
-    accumulator += dt;
+    accumulator += dt * timeScale;
     while (accumulator >= fixedStep) {
-      const contact = step(balls, fixedStep, shotSound, trackShotRail, trackShotContact);
+      const contact = step(balls, fixedStep, shotSound, trackShotRail, trackShotContact, trackShotJaw);
       firstContact ??= contact;
       accumulator -= fixedStep;
     }
-    if (shotRecording) shotRecording.capture(dt, balls, pocketPoses());
+    if (shotRecording) shotRecording.capture(dt * timeScale, balls, pocketPoses());
     if (!balls.some(isMoving) && !pocketDrops.size) {
       rolling = false;
       accumulator = 0;
@@ -3279,15 +3571,27 @@ engine.runRenderLoop(() => {
   else scene.render();
   ballHand.hidden = !placement || finished || displayRolling || strike > 0;
   if (!ballHand.hidden) {
-    const bounds = activeTableCanvas().getBoundingClientRect();
-    const point = uses2dTable() ? tvTable!.project(balls[0].x, balls[0].z) : Vector3.Project(
-      new Vector3(balls[0].x, radius * 2, balls[0].z), Matrix.Identity(), scene.getTransformMatrix(),
-      camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
-    if ('z' in point && (Number(point.z) < 0 || Number(point.z) > 1)) ballHand.hidden = true;
-    ballHand.style.left = bounds.left + point.x * (uses2dTable() ? 1 : bounds.width / engine.getRenderWidth()) + 'px';
-    ballHand.style.top = bounds.top + point.y * (uses2dTable() ? 1 : bounds.height / engine.getRenderHeight()) + 'px';
+    const point = tableScreenPoint(balls[0].x, balls[0].z, radius * 2);
+    if (!point) ballHand.hidden = true;
+    else {
+      ballHand.style.left = point.x + 'px';
+      ballHand.style.top = point.y + 'px';
+    }
   }
 });
+/** Where a point on the table is on screen, in page pixels; nothing when it is behind the 3D camera. */
+function tableScreenPoint(x: number, z: number, height: number) {
+  const bounds = activeTableCanvas().getBoundingClientRect();
+  if (uses2dTable()) {
+    if (!tvTable) return;
+    const point = tvTable.project(x, z);
+    return { x: bounds.left + point.x, y: bounds.top + point.y };
+  }
+  const point = Vector3.Project(new Vector3(x, height, z), Matrix.Identity(), scene.getTransformMatrix(),
+    camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+  if (point.z < 0 || point.z > 1) return;
+  return { x: bounds.left + point.x * bounds.width / engine.getRenderWidth(), y: bounds.top + point.y * bounds.height / engine.getRenderHeight() };
+}
 
 function updateSession(dt: number) {
   networkElapsed += dt;

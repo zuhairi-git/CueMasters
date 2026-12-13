@@ -199,3 +199,49 @@ test('a pot is a short knock and clacks that fade out, not a sustained tone', as
     assert.ok(rms(length - 3 * window, length) < opening * 0.25, `${style} pocket tail stays quiet`);
   }
 });
+
+test('the pot chime climbs a semitone per pot for five steps, then holds', async () => {
+  const audio = new GameAudio();
+  await audio.unlock();
+  audio.configure(true, 0.6);
+  // Count zero crossings to compare pitch: each step is one semitone above the last.
+  const crossings = data => data.slice(0, 2000).reduce((sum, sample, i, all) => sum + (i && Math.sign(sample) !== Math.sign(all[i - 1]) ? 1 : 0), 0);
+  const steps = [0, 1, 2, 3, 4, 5, 9].map(step => {
+    audio.potChime(step);
+    return impacts(audio).at(-1).buffer;
+  });
+  const pitches = steps.map(buffer => crossings(buffer.data));
+  for (let i = 1; i < 5; i++) assert.ok(pitches[i] > pitches[i - 1], 'step ' + i + ' is higher');
+  assert.ok(Math.abs(pitches[4] / pitches[0] - 2 ** (4 / 12)) < 0.05, 'four semitones over four steps');
+  assert.equal(steps[5], steps[4], 'the sixth pot holds the top step');
+  assert.equal(steps[6], steps[4]);
+  const { data, length } = steps[0];
+  const peak = (from, to) => data.slice(from, to).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+  assert.ok(peak(Math.floor(length * 0.8), length) < peak(0, Math.floor(length * 0.2)) * 0.2, 'the chime rings out');
+});
+
+test('callout feedback and the loss sting follow the sound switch, not the menu-sound switch', async () => {
+  const audio = new GameAudio();
+  await audio.unlock();
+  audio.configure(true, 0.5);
+  audio.uiEnabled = false;
+  const before = impacts(audio).length;
+  audio.ui('confirm');
+  assert.equal(impacts(audio).length, before, 'menu sounds are off');
+  for (const kind of ['confirm', 'sting', 'foul']) audio.feedback(kind);
+  audio.lossSting();
+  const played = impacts(audio).slice(before);
+  assert.equal(played.length, 4);
+  const [confirm, sting, foul, loss] = played.map(item => item.buffer);
+  assert.ok(sting.duration > confirm.duration, 'the sting rings longer than the confirm');
+  assert.ok(loss.duration > 1 && loss.data.some(sample => sample !== 0));
+  // The foul is two knocks: two separate bursts of energy, not one.
+  const rms = (from, to) => Math.sqrt(foul.data.slice(from, to).reduce((sum, sample) => sum + sample * sample, 0) / (to - from));
+  const at = seconds => Math.floor(seconds * foul.sampleRate);
+  assert.ok(rms(at(0.13), at(0.17)) > rms(at(0.1), at(0.13)), 'the second knock lands after a lull');
+  audio.configure(false, 0.5);
+  audio.feedback('foul');
+  audio.potChime(2);
+  audio.lossSting();
+  assert.equal(impacts(audio).length, before + 4, 'a muted game stays silent');
+});

@@ -22,9 +22,15 @@ export function setupPwa() {
   }
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     const worker = new URL('cue-master-sw.js', manifest.href);
-    void navigator.serviceWorker.register(worker).catch(error => {
+    const register = () => void navigator.serviceWorker.register(worker).catch(error => {
       console.warn('Cue Master service worker could not start.', error);
     });
+    // Installing precaches the whole game (about 9 MB), so let the first screen load before it starts.
+    const whenIdle = () => typeof window.requestIdleCallback === 'function'
+      ? window.requestIdleCallback(register, { timeout: 4000 })
+      : window.setTimeout(register, 1000);
+    if (document.readyState === 'complete') whenIdle();
+    else window.addEventListener('load', whenIdle, { once: true });
   }
 
   const displayFullscreen = () => window.matchMedia('(display-mode: fullscreen)').matches;

@@ -1,6 +1,7 @@
 import type { Ball } from './physics';
 import { shotHighlights, type ShotHighlight } from './shot-highlights';
 import type { Groups } from './pool-rules';
+import { validMatchStats, type MatchStats } from './match-stats';
 
 export interface SavedGame {
   version: 1; balls: Ball[]; snooker: boolean; nineBall?: boolean; versusComputer: boolean; onlineMode: boolean;
@@ -17,6 +18,9 @@ export interface SavedGame {
   careerClean?: boolean;
   careerRacks?: [number, number];
   forfeit?: { peerName: string; result: string };
+  /** Saves from before match stats load without these; the game mints an id and starts empty stats. */
+  matchId?: string;
+  stats?: MatchStats;
 }
 export function validGame(value: unknown): value is SavedGame {
   if (!value || typeof value !== 'object') return false;
@@ -37,6 +41,8 @@ export function validGame(value: unknown): value is SavedGame {
     && (s.highlight === undefined || s.onlineMode && Array.isArray(s.highlight) && s.highlight.length === 3
       && Number.isSafeInteger(s.highlight[0]) && s.highlight[0] > 0 && shotHighlights.includes(s.highlight[1])
       && (s.highlight[2] === 0 || s.highlight[2] === 1))
+    && (s.matchId === undefined || typeof s.matchId === 'string' && s.matchId.length > 0 && s.matchId.length <= 80)
+    && (s.stats === undefined || validMatchStats(s.stats) && s.stats.game === (s.snooker ? 'snooker' : s.nineBall ? 'nineball' : 'pool'))
     && (s.calledPocket === undefined || Number.isInteger(s.calledPocket) && s.calledPocket >= 0 && s.calledPocket < 6)
     && (s.turn === 0 || s.turn === 1) && (s.winner === undefined || s.winner === 0 || s.winner === 1)
     && Array.isArray(s.balls) && s.balls.length === (s.snooker ? 22 : 16) && s.balls.every(b => b && typeof b.pocketed === 'boolean' && finite(b.x, 0.8) && finite(b.z, 1.5) && [b.vx, b.vz, b.spinX, b.spinZ].every(v => finite(v, 12)) && finite(b.sideSpin, 200) && validOrientation(b.orientation))

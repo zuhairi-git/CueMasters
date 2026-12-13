@@ -83,6 +83,15 @@
 }
 .background-art[data-background="sapphire"] { --background-image: url('/home-backgrounds/sapphire-lounge.jpg'); }
 .background-art[data-background="golden"] { --background-image: url('/home-backgrounds/golden-lounge.jpg'); }
+/* The same photos as WebP weigh an eighth of the JPEGs; a browser that cannot pick by type keeps the JPEG. */
+@supports (background-image: image-set("a.webp" type("image/webp"))) {
+  .background-art[data-background="sapphire"] {
+    --background-image: image-set('/home-backgrounds/sapphire-lounge.webp' type('image/webp'), '/home-backgrounds/sapphire-lounge.jpg' type('image/jpeg'));
+  }
+  .background-art[data-background="golden"] {
+    --background-image: image-set('/home-backgrounds/golden-lounge.webp' type('image/webp'), '/home-backgrounds/golden-lounge.jpg' type('image/jpeg'));
+  }
+}
 .background-art:is([data-background="sapphire"], [data-background="golden"]) {
   --background-overlay: linear-gradient(180deg,
     rgba(var(--home-image-tint), .66),

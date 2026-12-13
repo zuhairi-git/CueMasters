@@ -162,6 +162,13 @@ const pairs = [
   ...['--pane', '--pane-strong'].flatMap(rail => ['--ink', '--ink-gold'].map(ink => (
     { where: 'hovered zoom keys and the switched-on pan key (' + rail + ')', themes: ['table'], ink, on: [rail, '--pane-control'], over: ['felt'] }))),
   { where: 'coins won on the result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['felt'] },
+  // In-match feel: the run/break tab under the active plate (and its "Snookers needed"), the points
+  // chip rising from a pocket, the near-miss callout, the loss line and the match stats row.
+  ...['--ink-gold', '--ink-danger'].map(ink => ({ where: 'run and break tab under the active plate', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
+  { where: 'points chip rising from a pocket', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'], finish: 'flat' },
+  { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
+  { where: 'encouraging line on a lost result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'] },
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'match stats row on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
   // Phones in both orientations: the turn-your-phone hint over the middle of the table, and the
   // "Release to cancel" chip laid over the cue tray while a pull is too short to shoot.
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'turn-your-phone hint over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),

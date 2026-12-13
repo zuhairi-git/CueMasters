@@ -443,8 +443,10 @@ function dropIntoPocket(ball: Ball, sound?: Sound) {
 
 type RailContact = (ball: Ball, cueContactMade: boolean) => void;
 type BallContact = (first: number, second: number) => void;
+/** A ball struck a pocket jaw. Reported only: it changes nothing about the contact. */
+type JawContact = (ball: Ball) => void;
 
-function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact) {
+function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact) {
   for (const ball of balls) {
     if (ball.pocketed) continue;
     if (dropIntoPocket(ball, sound)) continue;
@@ -490,7 +492,9 @@ function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound
     for (const ball of balls) {
       if (ball.pocketed || dropIntoPocket(ball, sound)) continue;
       for (const cushion of cushions) {
-        if (cushionContact(ball, cushion, sound) && !cushion.jaw) onRail?.(ball, firstContact !== undefined);
+        if (!cushionContact(ball, cushion, sound)) continue;
+        if (cushion.jaw) onJaw?.(ball);
+        else onRail?.(ball, firstContact !== undefined);
       }
       if (dropIntoPocket(ball, sound)) continue;
       guardBall(ball);
@@ -499,7 +503,7 @@ function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound
   return firstContact;
 }
 
-export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact) {
+export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact) {
   if (!Number.isFinite(dt) || dt <= 0) return;
   dt = Math.min(dt, 0.1);
   for (const ball of balls) guardBall(ball);
@@ -510,7 +514,7 @@ export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailCont
   const count = Math.max(1, Math.ceil(dt / Math.min(1 / 300, radius * 0.2 / Math.max(fastest, 0.01))));
   let firstContact: number | undefined;
   for (let i = 0; i < count; i++) {
-    firstContact = substep(balls, dt / count, firstContact, sound, onRail, onContact);
+    firstContact = substep(balls, dt / count, firstContact, sound, onRail, onContact, onJaw);
   }
   return firstContact;
 }

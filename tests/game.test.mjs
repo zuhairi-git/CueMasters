@@ -198,3 +198,23 @@ test('expert computer selects high value colour when colour after red is active 
   assert.equal(balls[21].pocketed, true, 'Expert should pot the black ball');
   assert.equal(balls[0].pocketed, false, 'Expert should not scratch');
 });
+
+test('saved games carry the match id and stats, and saves from before them still load', async () => {
+  const { createMatchStats, recordShot } = await loadSource('match-stats');
+  const saved = {
+    version:1, balls:rack(), snooker:false, versusComputer:true, onlineMode:false,
+    turn:0, scores:[0,0], groups:[null,null], breaking:false, shotWasBreak:false,
+    colourAfterRed:false, finished:false, shotTargets:[1,2,3], previouslyPocketed:[], rolling:false,
+    aim:[0,1], strike:0, shotPower:0, tip:[0,0], aimLocked:false,
+  };
+  assert.equal(validGame(saved), true, 'an old save without match stats');
+  const stats = createMatchStats('pool');
+  recordShot(stats, 0, { potted: [1], foul: false, visitContinues: true, needed: 8 });
+  const current = JSON.parse(JSON.stringify({ ...saved, matchId: 'match-1', stats }));
+  assert.equal(validGame(current), true);
+  assert.equal(validGame({ ...current, matchId: '' }), false);
+  assert.equal(validGame({ ...current, matchId: 7 }), false);
+  assert.equal(validGame({ ...current, stats: { ...stats, seats: [] } }), false);
+  assert.equal(validGame({ ...current, stats: createMatchStats('snooker') }), false, 'stats belong to the game on the table');
+  assert.equal(validGame({ ...current, nineBall: true, stats: createMatchStats('nineball') }), true);
+});

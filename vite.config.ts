@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { attachOnline } from './server/online.mjs';
 import { createCircuit } from './server/circuit.mjs';
+import { prefetchGame } from './scripts/prefetch-game.mjs';
 
 function configureCircuit(server) {
   const circuit = createCircuit(process.env.CIRCUIT_DATA_FILE || '.billiard-circuit.json');
@@ -47,5 +48,5 @@ export default defineConfig(({ mode }) => ({
     name: 'billiard-online',
     configureServer: configureCircuit,
     configurePreviewServer: configureCircuit,
-  }, ...(mode === 'native' ? [] : [offlineAssets()])],
+  }, prefetchGame(), ...(mode === 'native' ? [] : [offlineAssets()])],
 }));

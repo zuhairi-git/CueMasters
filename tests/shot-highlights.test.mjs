@@ -64,3 +64,31 @@ test('replay keeps the strike and pocket drop while leaving the settled match st
   assert.equal(replay.advance(.5), undefined);
   assert.equal(JSON.stringify(balls), finalState);
 });
+
+test('a ball that rattles in the jaws and stays out is a near miss, and reporting it changes nothing', async () => {
+  const { pockets } = await loadSource('physics');
+  const corner = pockets.find(pocket => pocket.x > 0 && pocket.z > 0);
+  const setUp = () => {
+    const balls = rack();
+    balls.forEach((ball, index) => { if (index > 1) ball.pocketed = true; });
+    Object.assign(balls[0], { x: 0, z: -0.5 });
+    Object.assign(balls[1], { x: corner.x - 0.268, z: corner.z - 0.332, vx: 2.5, vz: 2.5, spinX: 2.5, spinZ: 2.5 });
+    return balls;
+  };
+  const watched = setUp();
+  const highlights = new ShotHighlights(watched);
+  let reports = 0;
+  for (let tick = 0; tick < 6000 && watched.some(isMoving); tick++) {
+    step(watched, 1 / 300, undefined, undefined, undefined, ball => { reports++; highlights.jaw(ball); });
+  }
+  const plain = setUp();
+  for (let tick = 0; tick < 6000 && plain.some(isMoving); tick++) step(plain, 1 / 300);
+  assert.ok(reports >= 1, 'the jaw contact is reported');
+  assert.equal(watched[1].pocketed, false);
+  assert.deepEqual([...highlights.jawed], [1], 'many contacts, one ball');
+  assert.equal(highlights.nearMiss([1]), true);
+  assert.equal(highlights.nearMiss([2, 3]), false, 'only the balls the shooter was playing count');
+  assert.deepEqual(watched, plain, 'the callback only listens');
+  watched[1].pocketed = true;
+  assert.equal(highlights.nearMiss([1]), false, 'a ball that dropped after all is no near miss');
+});

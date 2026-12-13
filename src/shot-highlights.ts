@@ -9,6 +9,8 @@ export class ShotHighlights {
   private combined = new Set<number>();
   private cueContacts = new Set<number>();
   private kicked = false;
+  /** Object balls that struck a pocket jaw. A Set: one real rattle fires many contacts. */
+  readonly jawed = new Set<number>();
 
   private start: { x: number; z: number }[];
 
@@ -20,6 +22,16 @@ export class ShotHighlights {
     const index = this.balls.indexOf(ball);
     if (index === 0 && !cueContactMade) this.kicked = true;
     else if (index > 0) this.banked.add(index);
+  }
+
+  jaw(ball: Ball) {
+    const index = this.balls.indexOf(ball);
+    if (index > 0) this.jawed.add(index);
+  }
+
+  /** A ball that rattled in the jaws and stayed out: the shot that was so close. */
+  nearMiss(targets: readonly number[]) {
+    return targets.some(index => this.jawed.has(index) && !this.balls[index]?.pocketed);
   }
 
   contact(first: number, second: number) {

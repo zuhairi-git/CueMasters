@@ -99,7 +99,7 @@
 }
 /* Everything drawn over the table is the Prime Time graphics package in both themes. */
 /* @tokens arenatable */
-:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
+:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
   --ink: #f2f5fa;
   --ink-soft: #c3ccda;
   --ink-gold: #ffd866;
@@ -135,7 +135,7 @@
 }
 
 /* The materials: flat graphics panels. A panel's rim is the red edge down its left side. */
-:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
+:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
   --radius: 3px;
   --panel-radius: 4px;
   --wood: none;

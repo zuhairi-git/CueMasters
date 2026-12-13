@@ -103,7 +103,7 @@
 }
 /* Everything drawn over the table is the same grape-and-sunshine set in both themes. */
 /* @tokens toontable */
-:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
+:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
   --ink: #ffffff;
   --ink-soft: #d9d2ff;
   --ink-gold: #ffd23f;
@@ -141,7 +141,7 @@
 
 /* The materials. Where the club has wood, brass and weave, Toon Town has flat paint, and where the club
    has soft shadows it has a slab of outline colour underneath. */
-:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
+:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
   --display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Baloo 2", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
   --font: 15px ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Nunito", "Segoe UI", system-ui, sans-serif;
   --radius: 14px;
@@ -433,6 +433,8 @@ html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page)
 }
 [data-experience=cartoon] .shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--line); background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); }
 [data-experience=cartoon] .shot-callout[data-tone="warn"]:not([data-tone="great"]) { border-color: var(--line); color: var(--ink-danger); }
+[data-experience=cartoon] .shot-callout[data-tone="near"]:not([data-tone="great"]) { border-color: var(--line); color: var(--ink); }
+[data-experience=cartoon] .pocket-pop, [data-experience=cartoon] header.game-hud #score .player-run { border: 2px solid var(--line); font-weight: 900; }
 /* Match intro: a title card on a spinning sunburst. */
 [data-experience=cartoon] .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, var(--intro-wash), var(--intro-edge) 78%); color: var(--ink); }
 [data-experience=cartoon] .match-intro[data-kind="final"]:not([hidden]) { background: radial-gradient(ellipse at center, var(--intro-final), var(--intro-edge) 76%); }

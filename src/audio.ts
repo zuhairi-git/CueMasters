@@ -169,13 +169,9 @@ function renderRoom(sampleRate: number, channel: number, random = Math.random) {
   return data;
 }
 
-/** A rising bell arpeggio that settles on the full chord. */
-function renderFanfare(sampleRate: number) {
-  const data = new Float32Array(Math.ceil(sampleRate * 1.9));
-  const notes: [number, number, number][] = [
-    [523.25, 0, 0.5], [659.25, 0.1, 0.5], [783.99, 0.2, 0.5], [1046.5, 0.3, 0.62],
-    [523.25, 0.52, 0.3], [783.99, 0.52, 0.3], [1318.51, 0.52, 0.34],
-  ];
+/** Bell notes [frequency, start, level] struck in turn; `decay` is how fast each one fades. */
+function renderBells(notes: [number, number, number][], seconds: number, sampleRate: number, decay = 3.4, peak = 0.8) {
+  const data = new Float32Array(Math.ceil(sampleRate * seconds));
   for (let i = 0; i < data.length; i++) {
     const time = i / sampleRate;
     let sample = 0;
@@ -183,24 +179,53 @@ function renderFanfare(sampleRate: number) {
       const since = time - at;
       if (since <= 0) continue;
       const angle = since * 2 * Math.PI * frequency;
-      sample += level * (1 - Math.exp(-since * 900)) * (Math.sin(angle) * Math.exp(-since * 3.4)
-        + 0.42 * Math.sin(angle * 2) * Math.exp(-since * 5.5) + 0.2 * Math.sin(angle * 3.01) * Math.exp(-since * 8));
+      sample += level * (1 - Math.exp(-since * 900)) * (Math.sin(angle) * Math.exp(-since * decay)
+        + 0.42 * Math.sin(angle * 2) * Math.exp(-since * decay * 1.6) + 0.2 * Math.sin(angle * 3.01) * Math.exp(-since * decay * 2.35));
     }
     data[i] = sample;
   }
-  normalize(data, 0.8);
+  normalize(data, peak);
   return data;
 }
 
-export type UiSound = 'tap' | 'back' | 'confirm' | 'coin';
-/** Interface sounds made of the same stuff as the room: a wooden knock, a brass chime, a coin. */
+/** A rising bell arpeggio that settles on the full chord. */
+const renderFanfare = (sampleRate: number) => renderBells([
+  [523.25, 0, 0.5], [659.25, 0.1, 0.5], [783.99, 0.2, 0.5], [1046.5, 0.3, 0.62],
+  [523.25, 0.52, 0.3], [783.99, 0.52, 0.3], [1318.51, 0.52, 0.34],
+], 1.9, sampleRate);
+
+/** After a loss: three soft, falling notes that settle rather than mourn. */
+const renderLoss = (sampleRate: number) => renderBells([
+  [392, 0, 0.42], [311.13, 0.2, 0.42], [261.63, 0.42, 0.5], [392, 0.42, 0.16],
+], 1.5, sampleRate, 3, 0.6);
+
+/** Highest step of the pot chime: five semitones up, then it holds. */
+export const potChimeSteps = 5;
+/** One pot in a visit: a small brass bell, a semitone higher for each pot before it. */
+const renderPotChime = (step: number, sampleRate: number) => {
+  const frequency = 1046.5 * 2 ** (Math.min(potChimeSteps - 1, Math.max(0, Math.floor(step))) / 12);
+  return renderBells([[frequency, 0, 0.6], [frequency * 1.5, 0.012, 0.12]], 0.7, sampleRate, 6.5, 0.6);
+};
+
+export type UiSound = 'tap' | 'back' | 'confirm' | 'coin' | 'sting' | 'foul';
+// Seconds each sound lasts; knocks are short, chimes ring a little.
+const uiLengths: Record<UiSound, number> = { tap: 0.09, back: 0.09, confirm: 0.34, coin: 0.46, sting: 0.5, foul: 0.32 };
+// Where a knock's noise attack lands: the foul is two knocks.
+const uiKnocks: Partial<Record<UiSound, number[]>> = { tap: [0], back: [0], foul: [0, 0.13] };
+/**
+ * Interface sounds made of the same stuff as the room: a wooden knock, a brass chime, a coin,
+ * a brighter brass sting for a great shot and a soft, low double knock for a foul.
+ */
 function renderUi(kind: UiSound, sampleRate: number) {
-  const seconds = kind === 'coin' ? 0.46 : kind === 'confirm' ? 0.34 : 0.09;
+  const seconds = uiLengths[kind];
   const data = new Float32Array(Math.ceil(sampleRate * seconds));
   const notes: [number, number, number, number][] = kind === 'tap' ? [[1180, 0, 0.8, 70], [1890, 0, 0.35, 110]]
     : kind === 'back' ? [[760, 0, 0.8, 60], [1210, 0, 0.3, 95]]
     : kind === 'confirm' ? [[880, 0, 0.55, 11], [1318.51, 0.07, 0.6, 10], [2637.02, 0.07, 0.16, 16]]
+    : kind === 'sting' ? [[1318.51, 0, 0.45, 10], [1760, 0.06, 0.5, 9], [2637.02, 0.12, 0.55, 8], [3520, 0.12, 0.14, 15]]
+    : kind === 'foul' ? [[196, 0, 0.8, 42], [311, 0, 0.3, 70], [174.61, 0.13, 0.75, 40], [277, 0.13, 0.26, 70]]
     : [[1975.53, 0, 0.5, 9], [2637.02, 0.06, 0.55, 8], [3951.07, 0.06, 0.18, 14]];
+  const knocks = uiKnocks[kind] ?? [];
   let seed = 7;
   for (let i = 0; i < data.length; i++) {
     const time = i / sampleRate;
@@ -211,7 +236,7 @@ function renderUi(kind: UiSound, sampleRate: number) {
     }
     // A few milliseconds of noise give the knock its attack.
     seed = (seed * 16807) % 2147483647;
-    if (kind === 'tap' || kind === 'back') sample += (seed / 2147483647 - 0.5) * 0.5 * Math.exp(-time * 900);
+    for (const at of knocks) if (time >= at) sample += (seed / 2147483647 - 0.5) * 0.5 * Math.exp(-(time - at) * 900);
     data[i] = sample;
   }
   normalize(data, 0.7);
@@ -229,6 +254,8 @@ export class GameAudio {
   private studio = new Map<string, AudioBuffer>();
   private room?: AudioNode;
   private fanfareBuffer?: AudioBuffer;
+  private lossBuffer?: AudioBuffer;
+  private chimeBuffers = new Map<number, AudioBuffer>();
   private uiBuffers = new Map<UiSound, AudioBuffer>();
   enabled = true;
   /** Menu clicks can be turned off on their own, leaving the table sounds on. */
@@ -296,46 +323,78 @@ export class GameAudio {
 
   /** A short victory chime for the result screen. */
   fanfare() {
-    const context = this.context;
-    if (!this.enabled || !context || !this.output || context.state !== 'running' || document.hidden) return;
-    if (!this.fanfareBuffer) {
-      const data = renderFanfare(context.sampleRate);
-      this.fanfareBuffer = context.createBuffer(1, data.length, context.sampleRate);
-      this.fanfareBuffer.getChannelData(0).set(data);
+    const context = this.ready();
+    if (!context) return;
+    this.fanfareBuffer ??= this.buffer(context, renderFanfare(context.sampleRate));
+    this.playOnce(context, this.fanfareBuffer, 0.3, true, 0.05);
+  }
+
+  /** The gentle counterpart of the fanfare, for a match the player lost. */
+  lossSting() {
+    const context = this.ready();
+    if (!context) return;
+    this.lossBuffer ??= this.buffer(context, renderLoss(context.sampleRate));
+    this.playOnce(context, this.lossBuffer, 0.24, true, 0.05);
+  }
+
+  /** A pot: the chime climbs a semitone for each pot already in the visit, up to five steps, then holds. */
+  potChime(step: number) {
+    const context = this.ready();
+    if (!context || !Number.isFinite(step)) return;
+    const index = Math.min(potChimeSteps - 1, Math.max(0, Math.floor(step)));
+    let buffer = this.chimeBuffers.get(index);
+    if (!buffer) {
+      buffer = this.buffer(context, renderPotChime(index, context.sampleRate));
+      this.chimeBuffers.set(index, buffer);
     }
-    this.output.gain.setTargetAtTime(this.volume, context.currentTime, 0.02);
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    gain.gain.value = 0.3;
-    source.buffer = this.fanfareBuffer;
-    source.connect(gain);
-    gain.connect(this.output);
-    const room = this.roomSend(context);
-    if (room) gain.connect(room);
-    source.onended = () => { source.disconnect(); gain.disconnect(); };
-    source.start(context.currentTime + 0.05);
+    this.playOnce(context, buffer, 0.16, true);
+  }
+
+  /** Table feedback (callouts): follows the sound switch and volume, not the menu-sound switch. */
+  feedback(kind: UiSound) {
+    if (this.ready()) this.playUi(kind);
   }
 
   /** A short interface sound for a pressed key, a confirmed choice or a paid reward. */
   ui(kind: UiSound = 'tap') {
+    if (this.uiEnabled && this.ready()) this.playUi(kind);
+  }
+
+  /** The running context when sound may play now, else nothing. */
+  private ready() {
     const context = this.context;
-    if (!this.enabled || !this.uiEnabled || !context || !this.output || context.state !== 'running' || document.hidden) return;
-    let buffer = this.uiBuffers.get(kind);
-    if (!buffer) {
-      const data = renderUi(kind, context.sampleRate);
-      buffer = context.createBuffer(1, data.length, context.sampleRate);
-      buffer.getChannelData(0).set(data);
-      this.uiBuffers.set(kind, buffer);
-    }
-    this.output.gain.setTargetAtTime(this.volume, context.currentTime, 0.02);
+    if (!this.enabled || !context || !this.output || context.state !== 'running' || document.hidden) return;
+    return context;
+  }
+
+  private buffer(context: AudioContext, data: Float32Array) {
+    const buffer = context.createBuffer(1, data.length, context.sampleRate);
+    buffer.getChannelData(0).set(data);
+    return buffer;
+  }
+
+  private playOnce(context: AudioContext, buffer: AudioBuffer, level: number, room: boolean, delay = 0) {
+    this.output!.gain.setTargetAtTime(this.volume, context.currentTime, 0.02);
     const source = context.createBufferSource();
     const gain = context.createGain();
-    gain.gain.value = kind === 'tap' || kind === 'back' ? 0.2 : 0.26;
+    gain.gain.value = level;
     source.buffer = buffer;
     source.connect(gain);
-    gain.connect(this.output);
+    gain.connect(this.output!);
+    const send = room ? this.roomSend(context) : undefined;
+    if (send) gain.connect(send);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
-    source.start();
+    source.start(context.currentTime + delay);
+  }
+
+  private playUi(kind: UiSound) {
+    const context = this.context!;
+    let buffer = this.uiBuffers.get(kind);
+    if (!buffer) {
+      buffer = this.buffer(context, renderUi(kind, context.sampleRate));
+      this.uiBuffers.set(kind, buffer);
+    }
+    this.playOnce(context, buffer, kind === 'tap' || kind === 'back' ? 0.2 : kind === 'foul' ? 0.3 : 0.26, false);
   }
 
   updateMotion(balls: readonly { vx: number; vz: number; pocketed: boolean }[]) {
