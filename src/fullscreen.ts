@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import { isNative } from './platform';
+import { relockScreen } from './orientation';
 type FullscreenDocument = Partial<Pick<Document, 'fullscreenElement' | 'exitFullscreen'>> & {
   webkitFullscreenElement?: Element | null;
   webkitCurrentFullScreenElement?: Element | null;
@@ -68,6 +69,8 @@ export function installFullscreenControl(button: HTMLButtonElement, notice: HTML
         windowFullscreen = !windowFullscreen;
       } else {
         await toggleFullscreen(doc, root);
+        // Most browsers only lock the screen's orientation in full screen, so ask again now.
+        if (fullscreenActive(doc)) void relockScreen();
       }
     }
     catch {

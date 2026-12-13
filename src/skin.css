@@ -112,7 +112,7 @@
 }
 /* Everything drawn over the table keeps one dark walnut palette in every theme. */
 /* @tokens table */
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, #cueLoader {
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, #cueLoader {
   --ink: #f6ecd6;
   --ink-soft: #d9cbab;
   --ink-gold: #f2c75c;
@@ -143,7 +143,7 @@
 }
 
 /* The older stylesheets read these names; point them at the checked tokens. The materials live here too. */
-:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast {
+:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint {
   --text: var(--ink);
   --muted: var(--ink-soft);
   --accent: var(--ink-gold);
@@ -174,7 +174,7 @@
   --well: inset 0 1px 4px rgba(72, 48, 22, .22);
   --engrave: 0 1px 0 rgba(255, 255, 255, .6);
 }
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast { color: var(--ink); color-scheme: dark; }
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint { color: var(--ink); color-scheme: dark; }
 /* hud.css gives the HUD its own button colours per theme; keep them on the checked table values. */
 :root[data-theme="midnight"] .game-hud, :root[data-theme="ivory"] .game-hud { --panel: #2c1d14; --surface: #0b1410; --control: #3b281c; --hover: #4b3424; }
 
@@ -197,7 +197,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 /* One recipe for every panel: a slab of wood with a brass edge that stands off the surface behind it. */
 .mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), footer.game-hud, .camera-zoom.game-hud {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud {
   background-color: var(--pane);
   background-image: var(--sheen), var(--wood);
   background-size: auto, 512px 512px;
@@ -612,7 +612,7 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 
 /* ---------- Match HUD: the rail around the table ---------- */
 @media (min-width: 601px) {
-  header.game-hud > .game-heading, header.game-hud > #score, header.game-hud > nav {
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud > .game-heading, :where(:root:not([data-layout="phone-landscape"])) header.game-hud > #score, :where(:root:not([data-layout="phone-landscape"])) header.game-hud > nav {
     border: 1px solid var(--brass-lo);
     border-radius: 10px;
     background-color: var(--pane);
@@ -622,11 +622,11 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  header.game-hud #score > #tableHelp { color: var(--ink); }
-  header.game-hud .game-heading > #careerObjective { color: var(--ink-soft); }
-  header.game-hud .game-city, .final-match .game-city { color: var(--ink-gold); text-shadow: var(--engrave); }
-  header.game-hud #score .player-score .player-avatar { flex-basis: 28px; width: 28px; height: 28px; }
-  header.game-hud #score .player-score .player-name { font-family: var(--display); letter-spacing: .04em; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud #score > #tableHelp { color: var(--ink); }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-heading > #careerObjective { color: var(--ink-soft); }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-city, :where(:root:not([data-layout="phone-landscape"])) .final-match .game-city { color: var(--ink-gold); text-shadow: var(--engrave); }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud #score .player-score .player-avatar { flex-basis: 28px; width: 28px; height: 28px; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud #score .player-score .player-name { font-family: var(--display); letter-spacing: .04em; }
 }
 .final-match header.game-hud > .game-heading { border-color: var(--ink-gold); }
 footer.game-hud, .camera-zoom.game-hud { border-color: var(--brass-lo); border-radius: 12px; }
@@ -692,6 +692,8 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: var(--ink-d
 /* Shot console */
 footer.game-hud .control-label, .game-hud .zoom-label, .fine-aim > small { color: var(--ink-soft); }
 footer.game-hud #powerValue { border-block-color: var(--edge-soft); color: var(--ink-link); font: 800 .8rem var(--display); }
+/* "Release to cancel": a plain name-plate chip over the cue tray. */
+footer.game-hud #powerValue.is-cancel { border-color: var(--edge-soft); background: var(--pane-strong); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); color: var(--ink); font: 700 .62rem/1.15 var(--display); }
 /* The power control is the cue lying in a cloth-lined tray. */
 footer.game-hud #stroke {
   border-color: rgba(0, 0, 0, .7);
@@ -721,21 +723,21 @@ body.tv-mode #tvStep, body.tv-mode #tvHelp { color: var(--ink); }
 body.tv-mode #tvPower { color: var(--ink-link); }
 
 /* Phones: every control is a full finger wide and the table keeps the rest of the screen. */
+:where(:root[data-layout^="phone"]) header.game-hud > #score { border: 1px solid var(--brass-lo); background-color: var(--pane); background-image: var(--sheen), var(--wood); background-size: auto, 512px 512px; box-shadow: var(--rim), 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:where(:root[data-layout^="phone"]) .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
+:where(:root[data-layout^="phone"]) .compact-hud header.game-hud > .game-heading { min-height: 0; }
+:where(:root[data-layout^="phone"]) .compact-hud header.game-hud #careerObjective, :where(:root[data-layout^="phone"]) header.game-hud #careerObjective { padding: 2px 10px; border-radius: 4px; background: var(--pane-strong); color: var(--ink-soft); }
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score, :where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score.active { height: 44px; min-height: 44px; padding: 4px 8px; border-radius: 8px; }
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-avatar { flex: 0 0 28px; width: 28px; height: 28px; }
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-name, :where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score.active .player-name { gap: 7px; font: 700 .78rem/1 var(--display); letter-spacing: .04em; }
+:where(:root[data-layout^="phone"]) .mobile-ball-on { min-width: 44px; height: 44px; min-height: 44px; border-color: var(--edge-soft); border-radius: 8px; background: var(--pane-strong); box-shadow: var(--well); color: var(--ink); }
+:where(:root[data-layout^="phone"]) .mobile-ball-on .score-ball { width: 20px; height: 20px; }
+:where(:root[data-layout^="phone"]) .mobile-ball-arrow { color: var(--ink-soft); }
+:where(:root[data-layout^="phone"]) .mobile-ball-pill { color: var(--ink-gold); }
+:where(:root[data-layout^="phone"]) .game-hud #mobileMenu { border-color: var(--brass-lo); background-color: var(--control); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:where(:root[data-layout^="phone"]) .compact-hud header.game-hud #mobileMenu, :where(:root[data-layout^="phone"]) header.game-hud #mobileMenu { width: 44px; min-width: 44px; height: 44px; min-height: 44px; border-radius: 8px; }
+:where(:root[data-layout^="phone"]) .snooker-game.compact-hud .game-hud .player-score .player-group::after { min-width: 26px; height: 26px; border-radius: 5px; font-size: .86rem; }
 @media (max-width: 600px) {
-  header.game-hud > #score { border: 1px solid var(--brass-lo); background-color: var(--pane); background-image: var(--sheen), var(--wood); background-size: auto, 512px 512px; box-shadow: var(--rim), 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
-  .compact-hud header.game-hud > .game-heading { min-height: 0; }
-  .compact-hud header.game-hud #careerObjective, header.game-hud #careerObjective { padding: 2px 10px; border-radius: 4px; background: var(--pane-strong); color: var(--ink-soft); }
-  .compact-hud .game-hud .player-score, .compact-hud .game-hud .player-score.active { height: 44px; min-height: 44px; padding: 4px 8px; border-radius: 8px; }
-  .compact-hud .game-hud .player-avatar { flex: 0 0 28px; width: 28px; height: 28px; }
-  .compact-hud .game-hud .player-name, .compact-hud .game-hud .player-score.active .player-name { gap: 7px; font: 700 .78rem/1 var(--display); letter-spacing: .04em; }
-  .mobile-ball-on { min-width: 44px; height: 44px; min-height: 44px; border-color: var(--edge-soft); border-radius: 8px; background: var(--pane-strong); box-shadow: var(--well); color: var(--ink); }
-  .mobile-ball-on .score-ball { width: 20px; height: 20px; }
-  .mobile-ball-arrow { color: var(--ink-soft); }
-  .mobile-ball-pill { color: var(--ink-gold); }
-  .game-hud #mobileMenu { border-color: var(--brass-lo); background-color: var(--control); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .compact-hud header.game-hud #mobileMenu, header.game-hud #mobileMenu { width: 44px; min-width: 44px; height: 44px; min-height: 44px; border-radius: 8px; }
-  .snooker-game.compact-hud .game-hud .player-score .player-group::after { min-width: 26px; height: 26px; border-radius: 5px; font-size: .86rem; }
   footer.game-hud, .compact-hud footer.game-hud { gap: 7px; padding: 5px 7px; border-radius: 12px; }
   footer.game-hud .hud-toggle { flex: 0 0 44px; gap: 1px; min-width: 44px; height: 44px; min-height: 44px; }
   .hud-toggle span { font-size: .5rem; letter-spacing: .04em; }
@@ -754,7 +756,8 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 /* ---------- Over the table ---------- */
 .call-pocket { color: var(--ink); }
 #pocketPicker:not([hidden]) { border-color: var(--brass-lo); border-radius: 10px; background-color: var(--pane-strong); }
-.fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]), .game-status-toast:not([hidden]) { border-color: var(--brass-lo); border-radius: 8px; background-color: var(--pane-strong); }
+.fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]), .game-status-toast:not([hidden]), .orientation-hint:not([hidden]) { border-color: var(--brass-lo); border-radius: 8px; background-color: var(--pane-strong); }
+.orientation-hint > .ico { color: var(--ink-gold); }
 .shot-highlight:not([hidden]) { border-color: var(--ink-gold); color: var(--ink); }
 .shot-highlight::before { content: none; display: none; }
 .shot-highlight-art { width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }

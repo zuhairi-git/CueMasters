@@ -15,6 +15,8 @@ import { SvgTable } from './svg-table';
 import { TvTable, calledPocketBorderWidth, calledPocketColor } from './tv-table';
 import { navigateTvControls, navigateTvDialog } from './tv-dialogs';
 import { installFullscreenControl } from './fullscreen';
+import { hudLayout, onLayoutChange } from './layout';
+import { installScreenChoice } from './orientation';
 import { isNative } from './platform';
 import { cueLength, cuePose } from './cue-geometry';
 import { directionToBall, traceShot } from './aim-guide';
@@ -78,7 +80,6 @@ const tableActions = document.querySelector<HTMLElement>('#tableActions')!;
 const hudHeader = document.querySelector<HTMLElement>('header')!;
 const menuDialog = document.querySelector<HTMLDialogElement>('#mobileGameMenu')!;
 const menuActions = document.querySelector<HTMLElement>('#gameMenuActions')!;
-const mobileLayout = window.matchMedia('(max-width: 600px)');
 const tvEnabled = tvPreference() === 'on';
 const remote = new RemoteShot();
 let tvContext = '';
@@ -100,7 +101,8 @@ for (const button of tableActions.querySelectorAll<HTMLButtonElement>('button'))
 }
 installFullscreenControl(document.querySelector<HTMLButtonElement>('#fullscreen')!, document.querySelector<HTMLElement>('#fullscreenNotice')!);
 function setMobileMenu(open: boolean, restoreFocus = false) {
-  open = open && (mobileLayout.matches || tvEnabled);
+  // Phones in either orientation fold the table keys into the game menu.
+  open = open && (hudLayout() !== 'wide' || tvEnabled);
   if (open && !menuDialog.open) {
     menuActions.append(tableActions);
     menuDialog.showModal();
@@ -150,7 +152,6 @@ menuDialog.addEventListener('cancel', event => {
 menuDialog.addEventListener('close', () => {
   if (!menuDialog.open) setMobileMenu(false);
 });
-mobileLayout.addEventListener('change', () => setMobileMenu(false));
 const zoomSlider = document.querySelector<HTMLInputElement>('#cameraZoom')!;
 const zoomFit = document.querySelector<HTMLButtonElement>('#zoomFit')!;
 const panButton = document.querySelector<HTMLButtonElement>('#panTable')!;
@@ -162,7 +163,7 @@ let panDrag: { canvas: HTMLCanvasElement; id: number; x: number; y: number } | u
 function zoomFov() { return 2 * Math.atan(Math.tan(1.1 / 2) / cameraZoom); }
 function showZoom() {
   zoomSlider.value = String(cameraZoom);
-  zoomSlider.setAttribute('aria-valuetext', cameraZoom.toFixed(1) + ' times zoom');
+  zoomSlider.setAttribute('aria-valuetext', t('{zoom} times zoom', { zoom: cameraZoom.toFixed(1) }));
   zoomFit.textContent = cameraZoom.toFixed(1) + '×';
 }
 function setCameraZoom(value: number) {
@@ -619,22 +620,28 @@ try {
 try {
   controlSide.value = localStorage.getItem('billiard-control-side') === 'left' ? 'left' : 'right';
 } catch {}
-document.body.classList.toggle('vertical-controls', controlLayout.value === 'vertical');
-document.body.classList.toggle('vertical-controls-left', controlSide.value === 'left');
+// A phone held sideways has no room for a bottom console, so it always docks the shot controls as a side
+// rail; the chosen side still decides which hand gets it.
+function syncControlClasses() {
+  document.body.classList.toggle('vertical-controls', controlLayout.value === 'vertical' || hudLayout() === 'phone-landscape' && !tvEnabled);
+  document.body.classList.toggle('vertical-controls-left', controlSide.value === 'left');
+}
+syncControlClasses();
 controlLayout.onchange = () => {
-  document.body.classList.toggle('vertical-controls', controlLayout.value === 'vertical');
+  syncControlClasses();
   try { localStorage.setItem('billiard-control-layout', controlLayout.value); } catch {}
   updateStrokeDirection();
   requestAnimationFrame(fitOverheadCamera);
 };
 controlSide.onchange = () => {
-  document.body.classList.toggle('vertical-controls-left', controlSide.value === 'left');
+  syncControlClasses();
   try { localStorage.setItem('billiard-control-side', controlSide.value); } catch {}
   requestAnimationFrame(fitOverheadCamera);
 };
 function syncZoomPlacement() {
   if (!cameraZoomEl || !hudToggle || !footerEl) return;
-  if (mobileLayout.matches) {
+  // Upright phones fold zoom and fine aim into the bottom console; every other layout docks them on a side.
+  if (hudLayout() === 'phone-portrait') {
     if (cameraZoomEl.parentElement !== footerEl) {
       hudToggle.after(cameraZoomEl);
     }
@@ -645,17 +652,18 @@ function syncZoomPlacement() {
   }
 }
 syncZoomPlacement();
-mobileLayout.addEventListener('change', syncZoomPlacement);
-window.addEventListener('resize', syncZoomPlacement);
 document.body.classList.add('compact-hud');
-hudToggle.onclick = () => {
-  const compact = document.body.classList.toggle('compact-hud');
+function setCompactHud(compact: boolean) {
+  document.body.classList.toggle('compact-hud', compact);
   hudToggle.setAttribute('aria-expanded', String(!compact));
   hudToggle.setAttribute('aria-label', t(compact ? 'Expand game details' : 'Collapse game details'));
   const label = document.createElement('span');
   label.textContent = t(compact ? 'Details' : 'Hide');
   hudToggle.innerHTML = icon(compact ? 'up' : 'down');
   hudToggle.append(label);
+}
+hudToggle.onclick = () => {
+  setCompactHud(!document.body.classList.contains('compact-hud'));
   requestAnimationFrame(fitOverheadCamera);
 };
 const baulkPoints = [-1, 1].map(side => new Vector3(side * (width / 2 - noseInset), 0.002, snookerMarks.baulk));
@@ -1187,7 +1195,7 @@ function showScore() {
     }
     return item;
   });
-  if (mobileLayout.matches) {
+  if (hudLayout() !== 'wide') {
     if (mode.kind === 'challenge') {
       score.replaceChildren(seats[0], mobileBallOn);
     } else {
@@ -1197,7 +1205,6 @@ function showScore() {
     score.replaceChildren(seats[0], tableHelp, seats[1]);
   }
 }
-mobileLayout.addEventListener('change', showScore);
 offlinePlayerTwoNameInput.onchange = () => {
   offlinePlayerTwoName = offlinePlayerTwoNameInput.value.trim().slice(0, 24) || 'Player 2';
   offlinePlayerTwoNameInput.value = offlinePlayerTwoName;
@@ -1545,15 +1552,23 @@ autoResetSpin.onclick = () => {
 };
 const stroke = document.querySelector<HTMLButtonElement>("#stroke")!;
 const powerValue = document.querySelector<HTMLOutputElement>("#powerValue")!;
+// Upright phones pull the cue sideways along the bottom console; a side rail pulls it down.
+const strokeVertical = () => document.body.classList.contains('vertical-controls') && hudLayout() !== 'phone-portrait';
+let strokeAxisVertical = false;
 function updateStrokeDirection() {
-  const vertical = document.body.classList.contains('vertical-controls') && !mobileLayout.matches;
+  const vertical = strokeVertical();
   stroke.setAttribute('aria-label', t(vertical ? 'Pull the cue down and release to shoot' : 'Pull the cue left and release to shoot'));
   const pointerHint = t(vertical ? 'Pull down and release to shoot' : 'Pull left and release to shoot');
-  stroke.title = pointerHint + ' · ' + t('Hold Space to charge, release to lock, then press Space to shoot');
+  document.querySelector<HTMLElement>('#strokeHint')!.textContent = pointerHint;
+  const cueName = select('cueStyle').selectedOptions[0]?.text;
+  stroke.title = [cueName, pointerHint, t('Hold Space to charge, release to lock, then press Space to shoot')].filter(Boolean).join(' · ');
 }
-function showPull() {
+/** `drawing` is true while a finger draws the cue back: too short a pull then reads as a safe let-go. */
+function showPull(drawing = false) {
   const percent = Math.round(pull * 100);
-  powerValue.value = percent + "%";
+  const cancel = drawing && pull < minimumShotPower;
+  powerValue.value = cancel ? t('Release to cancel') : percent + "%";
+  powerValue.classList.toggle('is-cancel', cancel);
   stroke.style.setProperty("--power", percent + "%");
   stroke.style.setProperty("--cue-pull", -percent * 0.58 + "%");
 }
@@ -1641,13 +1656,15 @@ stroke.onpointerdown = event => {
   if (strokePointer !== undefined || aimPointer !== undefined) return;
   if (spaceCharge !== undefined) clearStroke();
   strokePointer = event.pointerId;
-  strokeStart = document.body.classList.contains('vertical-controls') && !mobileLayout.matches ? event.clientY : event.clientX;
+  // The axis is fixed for the whole pull, whatever the screen does meanwhile.
+  strokeAxisVertical = strokeVertical();
+  strokeStart = strokeAxisVertical ? event.clientY : event.clientX;
   stroke.setPointerCapture(event.pointerId);
+  showPull(true);
 };
 function updatePull(event: PointerEvent) {
-  const vertical = document.body.classList.contains('vertical-controls') && !mobileLayout.matches;
-  pull = Math.min(1, Math.max(0, (vertical ? event.clientY - strokeStart : strokeStart - event.clientX) / pullDistance()));
-  showPull();
+  pull = Math.min(1, Math.max(0, (strokeAxisVertical ? event.clientY - strokeStart : strokeStart - event.clientX) / pullDistance()));
+  showPull(true);
 }
 stroke.onpointermove = event => {
   if (strokePointer === event.pointerId) updatePull(event);
@@ -1682,9 +1699,16 @@ let fineAimPosition = 0;
 function canFineAim() {
   return canControl() && !finished && !rolling && !strike && !viewMode && !aimLocked && strokePointer === undefined;
 }
+// Upright phones lay the fine-aim strip along the bottom console; everywhere else it stands in the zoom rail.
+const fineAimAcross = () => hudLayout() === 'phone-portrait';
+let fineAimHorizontal = false;
 function fineAimCoordinate(event: PointerEvent) {
-  return window.matchMedia('(max-width: 600px)').matches ? event.clientX : event.clientY;
+  return fineAimHorizontal ? event.clientX : event.clientY;
 }
+function describeFineAim() {
+  fineAim.setAttribute('aria-label', t(fineAimAcross() ? 'Aim adjustment. Drag left or right, or use the arrow keys.' : 'Aim adjustment. Drag up or down, or use the arrow keys.'));
+}
+describeFineAim();
 // A smaller ball leaves less room for error, so fine steps shrink with its cross-section.
 const fineAimScale = () => (radius / tableSpecs.pool.ball) ** 2;
 function adjustFineAim(degrees: number) {
@@ -1695,13 +1719,14 @@ fineAim.onpointerdown = event => {
   if (!canFineAim() || aimPointer !== undefined || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   aimPointer = event.pointerId;
+  fineAimHorizontal = fineAimAcross();
   fineAimPosition = fineAimCoordinate(event);
   fineAim.setPointerCapture(event.pointerId);
 };
 fineAim.onpointermove = event => {
   if (!fineAim.hasPointerCapture(event.pointerId) || aimPointer !== event.pointerId) return;
   const position = fineAimCoordinate(event);
-  const direction = window.matchMedia('(max-width: 600px)').matches ? 1 : -1;
+  const direction = fineAimHorizontal ? 1 : -1;
   if (canFineAim()) adjustFineAim((position - fineAimPosition) * direction * 0.08 * fineAimScale());
   fineAimPosition = position;
 };
@@ -1881,6 +1906,8 @@ document.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', () => {
   if (spaceCharge !== undefined) clearStroke();
+  tablePointers.clear();
+  pinch = undefined;
   panKeyHeld = false;
   endPanDrag();
   syncPanControls();
@@ -1956,9 +1983,73 @@ function targetBallAtPointer(event: PointerEvent, bounds: DOMRect) {
   const index = ballMeshes.findIndex(mesh => mesh === picked.pickedMesh);
   return index > 0 && !balls[index].pocketed ? index : undefined;
 }
+// Two fingers on the table zoom it, keeping the spot between them under the fingers. A pinch never aims or
+// shoots: whatever the first finger had started is put back the moment the second one lands.
+const tablePointers = new Map<number, { x: number; y: number }>();
+let pinch: { distance: number; zoom: number; x: number; y: number; canvas: HTMLCanvasElement; anchor?: { x: number; z: number } } | undefined;
+let beforeTouch: { x: number; z: number; cueX: number; cueZ: number } | undefined;
+function pinchSpan() {
+  const [a, b] = [...tablePointers.values()];
+  return { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+function canPinch() {
+  return !tvEnabled && !viewMode && strokePointer === undefined && (aimPointer === undefined || tablePointers.has(aimPointer));
+}
+function startPinch(controlCanvas: HTMLCanvasElement) {
+  if (aimPointer !== undefined) {
+    if (beforeTouch) {
+      aim.set(beforeTouch.x, 0, beforeTouch.z);
+      if (placement && movingCueBall) Object.assign(balls[0], { x: beforeTouch.cueX, z: beforeTouch.cueZ });
+    }
+    aimPointer = undefined;
+    aimTargetPointer = undefined;
+    movingCueBall = false;
+    if (tableStroke) {
+      tableStroke = undefined;
+      clearStroke();
+    }
+  }
+  endPanDrag();
+  lastCueTap = 0;
+  const span = pinchSpan();
+  const bounds = controlCanvas.getBoundingClientRect();
+  const anchor = usesSvgTable() && svgRenderer ? svgRenderer.locate(span.x - bounds.left, span.y - bounds.top) : undefined;
+  pinch = { ...span, zoom: cameraZoom, canvas: controlCanvas, anchor };
+}
+function movePinch() {
+  if (!pinch) return;
+  const span = pinchSpan();
+  const zoom = Math.max(0.65, Math.min(2.5, Math.round(pinch.zoom * span.distance / pinch.distance * 20) / 20));
+  if (zoom !== cameraZoom) setCameraZoom(zoom);
+  if (pinch.anchor && svgRenderer && usesSvgTable()) {
+    const bounds = pinch.canvas.getBoundingClientRect();
+    const at = svgRenderer.project(pinch.anchor.x, pinch.anchor.z);
+    svgRenderer.panBy(span.x - bounds.left - at.x, span.y - bounds.top - at.y);
+  } else panPerspectiveBy(span.x - pinch.x, span.y - pinch.y);
+  pinch.x = span.x;
+  pinch.y = span.y;
+}
+function releaseTablePointer(id: number) {
+  tablePointers.delete(id);
+  if (pinch && tablePointers.size < 2) pinch = undefined;
+}
+// A finger the table never captured (lifted over the HUD, say) ends elsewhere; a stale entry would turn
+// every later single touch into a pinch. The canvas handlers run first, so this only mops up.
+for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, event => releaseTablePointer(event.pointerId));
 for (const controlCanvas of [canvas, tvCanvas]) {
   controlCanvas.addEventListener('contextmenu', event => event.preventDefault());
   controlCanvas.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') {
+      tablePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (tablePointers.size === 2 && canPinch()) {
+        event.preventDefault();
+        controlCanvas.setPointerCapture(event.pointerId);
+        startPinch(controlCanvas);
+        return;
+      }
+      if (pinch || tablePointers.size > 1) return;
+      beforeTouch = { x: aim.x, z: aim.z, cueX: balls[0].x, cueZ: balls[0].z };
+    }
     if (panDrag || strokePointer !== undefined || aimPointer !== undefined || !event.isPrimary || event.button !== 0) return;
     if (canPanTable() && (panToggled || panKeyHeld)) {
       event.preventDefault();
@@ -2004,6 +2095,7 @@ for (const controlCanvas of [canvas, tvCanvas]) {
       const dy = (to.y - from.y) * (uses2dTable() ? 1 : bounds.height / engine.getRenderHeight());
       const magnitude = Math.max(1, Math.hypot(dx, dy));
       tableStroke = { x: event.clientX, y: event.clientY, dx: dx / magnitude, dy: dy / magnitude };
+      showPull(true);
       return;
     }
     const target = targetBallAtPointer(event, bounds);
@@ -2020,9 +2112,14 @@ for (const controlCanvas of [canvas, tvCanvas]) {
   function updateTablePull(event: PointerEvent) {
     if (!tableStroke) return;
     pull = Math.max(0, Math.min(1, -((event.clientX - tableStroke.x) * tableStroke.dx + (event.clientY - tableStroke.y) * tableStroke.dy) / pullDistance()));
-    showPull();
+    showPull(true);
   }
   controlCanvas.addEventListener('pointermove', event => {
+    if (tablePointers.has(event.pointerId)) tablePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch) {
+      if (tablePointers.has(event.pointerId)) movePinch();
+      return;
+    }
     if (panDrag?.id === event.pointerId) {
       const dx = event.clientX - panDrag.x;
       const dy = event.clientY - panDrag.y;
@@ -2038,9 +2135,13 @@ for (const controlCanvas of [canvas, tvCanvas]) {
     else aimAtPointer(event);
   });
   controlCanvas.addEventListener('pointercancel', event => {
+    releaseTablePointer(event.pointerId);
     if (panDrag?.id === event.pointerId) endPanDrag();
   });
   controlCanvas.addEventListener('pointerup', event => {
+    const pinching = pinch !== undefined;
+    releaseTablePointer(event.pointerId);
+    if (pinching) return;
     if (panDrag?.id === event.pointerId) {
       endPanDrag();
       return;
@@ -2394,8 +2495,7 @@ function updateCueStyle() {
   stroke.style.setProperty('--cue-shaft', shaft);
   stroke.style.setProperty('--cue-butt', butt);
   stroke.querySelector('.cue-stick')!.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1260 -14 1265 32" preserveAspectRatio="none">' + cueArtwork(select('cueStyle').value) + '</svg>';
-  const direction = document.body.classList.contains('vertical-controls') && !mobileLayout.matches ? 'down' : 'left';
-  stroke.setAttribute('title', select('cueStyle').value + ' · Pull ' + direction + ' and release to shoot');
+  updateStrokeDirection();
   describeCue();
 }
 select('cueStyle').onchange = updateCueStyle;
@@ -2683,6 +2783,12 @@ if (isNative && /Android/i.test(navigator.userAgent)) {
 showScore();
 showReadyStatus();
 
+// The notch and home indicator, as CSS sees them (hud.css maps env(safe-area-inset-*) to --safe-*).
+function safeInsets() {
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+  return { top: read('--safe-t'), right: read('--safe-r'), bottom: read('--safe-b'), left: read('--safe-l') };
+}
 function fitOverheadCamera() {
   syncTableSurface();
   const header = hudHeader.getBoundingClientRect();
@@ -2694,22 +2800,35 @@ function fitOverheadCamera() {
   camera.targetScreenOffset.set(0, 0);
   const bounds = activeTableCanvas().getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
-  const footer = document.querySelector('footer')!.getBoundingClientRect();
-
-  // Phones keep the long axis vertical, including when held sideways.
-  const mobile = window.matchMedia('(max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches;
-  const landscape = (uses2dTable() || !mobile) && bounds.width > bounds.height;
+  const footer = footerEl.getBoundingClientRect();
+  const layout = hudLayout();
+  const safe = safeInsets();
   const top = header.bottom - bounds.top + 6;
   document.documentElement.style.setProperty('--shot-controls-height', bounds.bottom - footer.top + 'px');
-  const verticalDock = !mobileLayout.matches && document.body.classList.contains('vertical-controls');
-  const zoomTop = mobileLayout.matches && !document.body.classList.contains('compact-hud') && (!uses2dTable() || usesSvgTable()) ? (cameraZoomEl?.closest('footer') === footerEl ? footer.top : document.querySelector('.camera-zoom')!.getBoundingClientRect().top) : footer.top;
-  const bottom = verticalDock ? bounds.height - 6 : Math.min(footer.top, zoomTop) - bounds.top - 6;
-  if (uses2dTable()) {
-    if (tvTable instanceof SvgTable) tvTable.resize(bounds.width, bounds.height, top, bottom, cameraZoom);
-    else tvTable?.resize(bounds.width, bounds.height, top, bottom);
+  // Side rails (the vertical dock, which a phone held sideways always uses) leave the table the strip between them.
+  const sideDock = layout !== 'phone-portrait' && document.body.classList.contains('vertical-controls');
+  let left = Math.max(0, safe.left - bounds.left);
+  let right = Math.min(bounds.width, window.innerWidth - safe.right - bounds.left);
+  if (sideDock) {
+    for (const dock of [footerEl, cameraZoomEl]) {
+      const rect = dock?.getBoundingClientRect();
+      if (!rect || !rect.width || rect.height <= rect.width) continue;
+      if (rect.left + rect.width / 2 < bounds.left + bounds.width / 2) left = Math.max(left, rect.right - bounds.left + 4);
+      else right = Math.min(right, rect.left - bounds.left - 4);
+    }
   }
+  const zoomTop = layout === 'phone-portrait' && !document.body.classList.contains('compact-hud') && (!uses2dTable() || usesSvgTable()) ? (cameraZoomEl?.closest('footer') === footerEl ? footer.top : document.querySelector('.camera-zoom')!.getBoundingClientRect().top) : footer.top;
+  const bottom = sideDock ? bounds.height - Math.max(6, safe.bottom) : Math.min(footer.top, zoomTop) - bounds.top - 6;
+  if (uses2dTable()) {
+    if (tvTable instanceof SvgTable) tvTable.resize(bounds.width, bounds.height, top, bottom, cameraZoom, left, right);
+    else tvTable?.resize(bounds.width, bounds.height, top, bottom, left, right);
+  }
+  // The 3D camera starts from the same way round as the overhead table, so switching views keeps the picture.
   const availableHeight = Math.max(1, bottom - top);
-  const availableWidth = Math.max(1, bounds.width - 16);
+  const availableWidth = Math.max(1, right - left - 16);
+  // Same rule as svgViewport: a landscape screen lays the table the way it comes out larger between the rails.
+  const fits = (long: boolean) => Math.min(availableWidth / ((long ? length : width) + 0.27), availableHeight / ((long ? width : length) + 0.27));
+  const landscape = uses2dTable() && tvTable ? tvTable.landscape : bounds.width > bounds.height && fits(true) >= fits(false);
   const tableWidth = (landscape ? length : width) + 0.27;
   const tableHeight = (landscape ? width : length) + 0.27;
   const unitsPerPixel = Math.max(tableWidth / availableWidth, tableHeight / availableHeight) / cameraZoom;
@@ -2770,7 +2889,48 @@ new ResizeObserver(fitOverheadCamera).observe(tvCanvas);
 const controlsObserver = new ResizeObserver(fitOverheadCamera);
 controlsObserver.observe(document.querySelector('header')!);
 controlsObserver.observe(document.querySelector('footer')!);
+if (cameraZoomEl) controlsObserver.observe(cameraZoomEl);
 applyGraphicsPreset();
+
+// Turning the phone swaps the whole HUD. Any drag under way is dropped, since its axis may have just turned
+// with the screen, and the table is refitted; the match and the current aim stay exactly as they were.
+function cancelGestures() {
+  if (strokePointer !== undefined && stroke.hasPointerCapture(strokePointer)) stroke.releasePointerCapture(strokePointer);
+  for (const element of [canvas, tvCanvas, fineAim]) {
+    if (aimPointer !== undefined && element.hasPointerCapture(aimPointer)) element.releasePointerCapture(aimPointer);
+  }
+  aimPointer = undefined;
+  aimTargetPointer = undefined;
+  movingCueBall = false;
+  lastCueTap = 0;
+  tableStroke = undefined;
+  tablePointers.clear();
+  pinch = undefined;
+  clearStroke();
+  endPanDrag();
+}
+onLayoutChange(layout => {
+  cancelGestures();
+  svgRenderer?.resetPan();
+  // The 3D view pans by screen offset; fitOverheadCamera only clamps it there, so drop it too.
+  if (!viewMode) camera.targetScreenOffset.set(0, 0);
+  setMobileMenu(false);
+  // Sideways there is no Details drawer: the slim header is the whole HUD.
+  if (layout === 'phone-landscape' && !document.body.classList.contains('compact-hud')) setCompactHud(true);
+  syncControlClasses();
+  syncZoomPlacement();
+  showScore();
+  updateStrokeDirection();
+  describeFineAim();
+  fitOverheadCamera();
+  requestAnimationFrame(fitOverheadCamera);
+});
+installScreenChoice(
+  select('screenOrientation'),
+  document.querySelector<HTMLElement>('#orientationHint')!,
+  document.querySelector<HTMLElement>('#orientationHintText')!,
+  document.querySelector<HTMLButtonElement>('#dismissOrientationHint')!,
+);
 
 const tvPanel = document.querySelector<HTMLElement>('#tvControls')!;
 function updateTvControls() {

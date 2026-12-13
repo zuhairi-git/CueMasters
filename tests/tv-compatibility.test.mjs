@@ -39,6 +39,17 @@ test('TV table fits between HUD surfaces in landscape and portrait', () => {
     assert.ok(view.cy + tableH * view.scale / 2 <= bottom);
   }
 });
+test('the compatibility table also frames between side rails on a phone held sideways', () => {
+  for (const [w, h, top, bottom, left, right] of [[844, 390, 56, 382, 127, 717], [667, 375, 52, 367, 80, 571]]) {
+    const view = tvViewport(w, h, top, bottom, left, right);
+    assert.equal(view.landscape, true);
+    assert.equal(view.cx, (left + right) / 2);
+    assert.ok(view.cx - (length + 0.30) * view.scale / 2 >= left);
+    assert.ok(view.cx + (length + 0.30) * view.scale / 2 <= right);
+    assert.ok(view.cy + (width + 0.30) * view.scale / 2 <= bottom);
+  }
+  assert.deepEqual(tvViewport(1920, 1080, 180, 950), tvViewport(1920, 1080, 180, 950, 0, 1920));
+});
 test('TV renderer uses only Canvas 2D, caps its buffer, and preserves game state', () => {
   const requests = [];
   const context = new Proxy({}, {

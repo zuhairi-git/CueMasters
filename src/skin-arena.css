@@ -99,7 +99,7 @@
 }
 /* Everything drawn over the table is the Prime Time graphics package in both themes. */
 /* @tokens arenatable */
-:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
   --ink: #f2f5fa;
   --ink-soft: #c3ccda;
   --ink-gold: #ffd866;
@@ -135,7 +135,7 @@
 }
 
 /* The materials: flat graphics panels. A panel's rim is the red edge down its left side. */
-:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
   --radius: 3px;
   --panel-radius: 4px;
   --wood: none;
@@ -172,7 +172,7 @@
 /* ---------- Panels ---------- */
 [data-experience=arena] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 1px solid var(--edge-soft);
   border-radius: var(--panel-radius);
   background-image: none;
@@ -229,9 +229,9 @@
 
 /* ---------- Match HUD: the on-screen graphics ---------- */
 @media (min-width: 601px) {
-  [data-experience=arena] header.game-hud > :is(.game-heading, #score, nav) { border-color: var(--edge-soft); border-radius: var(--panel-radius); background-image: none; box-shadow: 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
-  [data-experience=arena] header.game-hud > .game-heading { box-shadow: inset 4px 0 0 var(--plate-fill), 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
-  [data-experience=arena] header.game-hud .game-city { font-style: italic; text-shadow: none; }
+  [data-experience=arena]:where(:not([data-layout="phone-landscape"])) header.game-hud > :is(.game-heading, #score, nav) { border-color: var(--edge-soft); border-radius: var(--panel-radius); background-image: none; box-shadow: 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
+  [data-experience=arena]:where(:not([data-layout="phone-landscape"])) header.game-hud > .game-heading { box-shadow: inset 4px 0 0 var(--plate-fill), 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
+  [data-experience=arena]:where(:not([data-layout="phone-landscape"])) header.game-hud .game-city { font-style: italic; text-shadow: none; }
 }
 [data-experience=arena] footer.game-hud, [data-experience=arena] .camera-zoom.game-hud { border-color: var(--edge-soft); border-radius: var(--panel-radius); box-shadow: var(--lift); }
 [data-experience=arena] header.game-hud #score .player-score, [data-experience=arena] .compact-hud header.game-hud #score .player-score { border-radius: var(--radius); }
@@ -245,16 +245,16 @@
 [data-experience=arena] .game-hud .hud-action[aria-pressed="true"], [data-experience=arena] .game-hud .hud-action[aria-pressed="true"]:hover:enabled { border-color: var(--plate-fill); background-image: none; }
 [data-experience=arena] footer.game-hud #stroke { border-radius: var(--radius); background-image: none; }
 [data-experience=arena] #fineAim { border-radius: var(--radius); }
+[data-experience=arena]:where([data-layout^="phone"]) header.game-hud > #score { border-color: var(--edge-soft); background-image: none; box-shadow: 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
+[data-experience=arena]:where([data-layout^="phone"]) .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
 @media (max-width: 600px) {
-  [data-experience=arena] header.game-hud > #score { border-color: var(--edge-soft); background-image: none; box-shadow: 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
-  [data-experience=arena] .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
   [data-experience=arena] .camera-zoom.game-hud { box-shadow: none; }
 }
 
 /* ---------- Over the table ---------- */
 /* The table stands in a pool of floodlight on the arena floor. */
 [data-experience=arena] #svgTable { background: radial-gradient(ellipse 70% 60% at 50% 46%, #1b2d47, #06080c 78%); }
-[data-experience=arena] #pocketPicker:not([hidden]), [data-experience=arena] :is(.fullscreen-notice, .shot-highlight, .game-status-toast):not([hidden]) { border-color: var(--edge-soft); border-radius: var(--panel-radius); }
+[data-experience=arena] #pocketPicker:not([hidden]), [data-experience=arena] :is(.fullscreen-notice, .shot-highlight, .game-status-toast, .orientation-hint):not([hidden]) { border-color: var(--edge-soft); border-radius: var(--panel-radius); }
 [data-experience=arena] .shot-highlight:not([hidden]) { border-color: var(--ink-gold); }
 [data-experience=arena] .shot-highlight-copy strong { font-style: italic; text-shadow: none; }
 /* Calls come up as lower-third captions. */

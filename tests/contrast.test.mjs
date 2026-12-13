@@ -162,6 +162,10 @@ const pairs = [
   ...['--pane', '--pane-strong'].flatMap(rail => ['--ink', '--ink-gold'].map(ink => (
     { where: 'hovered zoom keys and the switched-on pan key (' + rail + ')', themes: ['table'], ink, on: [rail, '--pane-control'], over: ['felt'] }))),
   { where: 'coins won on the result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['felt'] },
+  // Phones in both orientations: the turn-your-phone hint over the middle of the table, and the
+  // "Release to cancel" chip laid over the cue tray while a pull is too short to shoot.
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'turn-your-phone hint over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
+  { where: 'release-to-cancel chip over the cue tray', themes: ['table'], ink: '--ink', on: ['--baize-deep', '--pane-strong'], over: ['felt'] },
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'winning card while the band of light crosses it', themes: ['table'], ink, on: ['--pane-strong', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
   ...introWashes.flatMap(wash => mainInks.map(ink => (
     { where: 'match intro (' + wash + ')', themes: ['table'], ink, on: [wash], over: ['felt'], finish: 'flat' }))),

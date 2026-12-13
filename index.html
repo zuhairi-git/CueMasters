@@ -482,6 +482,7 @@
     <button class="ui-button" id="skipShotReplay" type="button" hidden>Skip replay</button>
     <button class="ui-button toast-dismiss" id="dismissShotHighlight" type="button" aria-label="Dismiss notification"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
   </aside>
+  <div id="orientationHint" class="orientation-hint" role="status" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-orbit"/></svg><span id="orientationHintText"></span><button class="ui-button toast-dismiss" id="dismissOrientationHint" type="button" aria-label="Dismiss notification"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div id="shotCallout" class="shot-callout" role="status" hidden></div>
   <button id="matchIntro" class="match-intro" type="button" aria-label="Start match" hidden>
     <span class="intro-card">
@@ -547,7 +548,7 @@
     <button class="zoom-button" id="zoomOut" type="button" aria-label="Zoom out"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></button>
     <button class="zoom-button zoom-value" id="zoomFit" type="button" aria-label="Reset zoom to fit the table" title="Fit table">1.0×</button>
     <button class="zoom-button" id="panTable" type="button" aria-label="Pan table" aria-pressed="false" title="Pan table · Hold Shift + Space and drag" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hand"/></svg></button>
-    <div class="fine-aim"><span class="control-label">Aim</span><button id="fineAim" class="ui-button" type="button" aria-label="Aim adjustment. Drag up or down, or use arrow keys to aim around the cue ball."><span aria-hidden="true"><svg class="ico aim-before" viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="aim-ruler"></span><svg class="ico aim-after" viewBox="0 0 24 24"><use href="#i-down"/></svg></span></button><small>Drag to aim</small></div>
+    <div class="fine-aim"><span class="control-label">Aim</span><button id="fineAim" class="ui-button" type="button" aria-label="Aim adjustment. Drag up or down, or use the arrow keys."><span aria-hidden="true"><svg class="ico aim-before" viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="aim-ruler"></span><svg class="ico aim-after" viewBox="0 0 24 24"><use href="#i-down"/></svg></span></button><small>Drag to aim</small></div>
   </aside>
   <footer class="game-hud" aria-label="Shot controls">
     <button class="ui-button hud-toggle" id="toggleHud" type="button" aria-expanded="false" aria-controls="score" title="Expand game details"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg><span>Details</span></button>
@@ -622,6 +623,7 @@
     <label class="ui-field"><span>Difficulty</span><span class="ui-select-wrap"><select class="ui-select" id="difficulty"><option value="Beginner">Beginner</option><option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option><option value="Expert">Expert</option></select></span></label>
     <div class="sound-row"><div><strong>Shot guides</strong><small>Aim line, object-ball path and pocket highlight</small></div><button class="ui-button" id="guidesToggle" type="button" aria-pressed="true">Guides on</button></div>
     <div class="sound-row"><div><strong id="ballOnLabel">Ball on chip</strong><small id="ballOnDescription">Shows the ball to play next in snooker and nine-ball.</small></div><button class="ui-button" id="ballOnToggle" type="button" aria-labelledby="ballOnLabel" aria-describedby="ballOnDescription" aria-pressed="true">Chip on</button></div>
+    <label class="ui-field"><span>Screen</span><span class="ui-select-wrap"><select class="ui-select" id="screenOrientation"><option value="auto" selected>Auto</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></span></label>
     <div class="sound-row"><div><strong id="shotReplayLabel">Incredible shot replays</strong><small id="shotReplayDescription">Automatically replay standout shots in offline games.</small></div><button class="ui-button" id="shotReplayToggle" type="button" aria-labelledby="shotReplayLabel" aria-describedby="shotReplayDescription" aria-pressed="true">Replays on</button></div>
     </fieldset><fieldset><legend>Room &amp; equipment</legend>
     <label class="ui-field"><span>Cue</span><span class="ui-select-wrap"><select class="ui-select" id="cueStyle"><option value="Classic Maple">Classic Maple</option><option value="Rosewood">Rosewood</option><option value="Carbon Black" selected>Carbon Black</option></select></span></label>

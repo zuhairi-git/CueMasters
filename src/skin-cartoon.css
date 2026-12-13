@@ -103,7 +103,7 @@
 }
 /* Everything drawn over the table is the same grape-and-sunshine set in both themes. */
 /* @tokens toontable */
-:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
   --ink: #ffffff;
   --ink-soft: #d9d2ff;
   --ink-gold: #ffd23f;
@@ -141,7 +141,7 @@
 
 /* The materials. Where the club has wood, brass and weave, Toon Town has flat paint, and where the club
    has soft shadows it has a slab of outline colour underneath. */
-:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast) {
+:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint) {
   --display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Baloo 2", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
   --font: 15px ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Nunito", "Segoe UI", system-ui, sans-serif;
   --radius: 14px;
@@ -190,7 +190,7 @@
 /* ---------- Sticker paper: one recipe for every panel ---------- */
 [data-experience=cartoon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 3px solid var(--line);
   border-radius: var(--panel-radius);
   background-image: none;
@@ -362,9 +362,9 @@
 
 /* ---------- Match HUD: a toy dashboard round the table ---------- */
 @media (min-width: 601px) {
-  [data-experience=cartoon] header.game-hud > :is(.game-heading, #score, nav) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
-  [data-experience=cartoon] header.game-hud .game-city, [data-experience=cartoon] .final-match .game-city { color: var(--ink-gold); font-weight: 900; text-shadow: none; }
-  [data-experience=cartoon] header.game-hud #score .player-score .player-name { font-weight: 900; letter-spacing: 0; }
+  [data-experience=cartoon]:where(:not([data-layout="phone-landscape"])) header.game-hud > :is(.game-heading, #score, nav) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
+  [data-experience=cartoon]:where(:not([data-layout="phone-landscape"])) header.game-hud .game-city, [data-experience=cartoon]:where(:not([data-layout="phone-landscape"])) .final-match .game-city { color: var(--ink-gold); font-weight: 900; text-shadow: none; }
+  [data-experience=cartoon]:where(:not([data-layout="phone-landscape"])) header.game-hud #score .player-score .player-name { font-weight: 900; letter-spacing: 0; }
 }
 [data-experience=cartoon] .final-match header.game-hud > .game-heading { border-color: var(--plate-fill); }
 [data-experience=cartoon] footer.game-hud, [data-experience=cartoon] .camera-zoom.game-hud { border: 3px solid var(--line); border-radius: 22px; }
@@ -400,13 +400,13 @@
 [data-experience=cartoon] #cameraZoom::-webkit-slider-thumb { background: var(--plate-fill); box-shadow: 0 0 0 3px var(--line); }
 [data-experience=cartoon] #cameraZoom::-moz-range-thumb { background: var(--plate-fill); box-shadow: 0 0 0 3px var(--line); }
 [data-experience=cartoon] #fineAim { border: 3px solid var(--line); border-radius: 14px; background: var(--pane-strong); box-shadow: none; }
+[data-experience=cartoon]:where([data-layout^="phone"]) header.game-hud > #score { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
+[data-experience=cartoon]:where([data-layout^="phone"]) .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
+[data-experience=cartoon]:where([data-layout^="phone"]) header.game-hud #careerObjective { border-radius: 999px; }
+[data-experience=cartoon]:where([data-layout^="phone"]) .compact-hud .game-hud .player-score, [data-experience=cartoon]:where([data-layout^="phone"]) .compact-hud .game-hud .player-score.active { border-radius: 14px; }
+[data-experience=cartoon]:where([data-layout^="phone"]) .mobile-ball-on { border: 3px solid var(--line); border-radius: 14px; box-shadow: none; }
+[data-experience=cartoon]:where([data-layout^="phone"]) .game-hud #mobileMenu { border: 3px solid var(--line); border-radius: 14px; background-color: var(--plate-fill); color: var(--ink-on-gold); }
 @media (max-width: 600px) {
-  [data-experience=cartoon] header.game-hud > #score { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane); background-image: none; box-shadow: 0 5px 0 var(--line); }
-  [data-experience=cartoon] .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
-  [data-experience=cartoon] header.game-hud #careerObjective { border-radius: 999px; }
-  [data-experience=cartoon] .compact-hud .game-hud .player-score, [data-experience=cartoon] .compact-hud .game-hud .player-score.active { border-radius: 14px; }
-  [data-experience=cartoon] .mobile-ball-on { border: 3px solid var(--line); border-radius: 14px; box-shadow: none; }
-  [data-experience=cartoon] .game-hud #mobileMenu { border: 3px solid var(--line); border-radius: 14px; background-color: var(--plate-fill); color: var(--ink-on-gold); }
   [data-experience=cartoon] footer.game-hud, [data-experience=cartoon] .compact-hud footer.game-hud { border-radius: 20px; }
   [data-experience=cartoon] .camera-zoom.game-hud { border: 3px solid var(--line); border-radius: 16px; box-shadow: none; }
 }
@@ -415,7 +415,7 @@
 /* The table stands on the same sunburst as the lobby instead of the club's dark floor. */
 [data-experience=cartoon] #svgTable { background: radial-gradient(circle at 50% 50%, transparent 0 38%, var(--page) 96%), repeating-conic-gradient(from 0deg at 50% 50%, var(--page-glow) 0 9deg, var(--page) 9deg 18deg) var(--page); }
 html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page); }
-[data-experience=cartoon] #pocketPicker:not([hidden]), [data-experience=cartoon] :is(.fullscreen-notice, .shot-highlight, .game-status-toast):not([hidden]) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane-strong); }
+[data-experience=cartoon] #pocketPicker:not([hidden]), [data-experience=cartoon] :is(.fullscreen-notice, .shot-highlight, .game-status-toast, .orientation-hint):not([hidden]) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane-strong); }
 [data-experience=cartoon] .shot-highlight:not([hidden]) { border-color: var(--plate-fill); box-shadow: 0 0 0 3px var(--line), 0 6px 0 3px var(--line); }
 [data-experience=cartoon] .shot-highlight-art { filter: none; }
 [data-experience=cartoon] .shot-highlight-copy strong { font-weight: 900; letter-spacing: 0; text-shadow: none; text-transform: none; }

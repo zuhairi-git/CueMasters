@@ -63,16 +63,24 @@ const cornerCap = 152, sideCap = 128;
 // Ball artwork is drawn 35 mm in radius and scaled to the ball of the game on the table.
 const ballArt = 35;
 
-export function svgViewport(w: number, h: number, top: number, bottom: number, zoom = 1) {
-  const landscape = w > h;
+/**
+ * Frames the table in the rectangle the HUD leaves free: between `top` and `bottom`, and between the
+ * side rails at `left` and `right` (a phone held sideways docks its controls there). On a landscape screen
+ * the table lies whichever way round it comes out larger in that rectangle; an upright screen keeps it upright.
+ */
+export function svgViewport(w: number, h: number, top: number, bottom: number, zoom = 1, left = 0, right = w) {
+  const availableWidth = Math.max(1, right - left - 20);
+  const availableHeight = Math.max(1, bottom - top);
+  const fit = (landscape: boolean) => Math.min(availableWidth / ((landscape ? length : width) + .30), availableHeight / ((landscape ? width : length) + .30));
+  // An upright screen keeps the table upright, as it always has: otherwise opening the phone console's details,
+  // or the address bar sliding in, would spin the table mid-aim and part from the 3D view's framing.
+  const landscape = w > h && fit(true) >= fit(false);
   const tableWidth = (landscape ? length : width) + .30;
   const tableHeight = (landscape ? width : length) + .30;
-  const availableWidth = Math.max(1, w - 20);
-  const availableHeight = Math.max(1, bottom - top);
-  const scale = Math.min(availableWidth / tableWidth, availableHeight / tableHeight) * zoom;
+  const scale = fit(landscape) * zoom;
   const maxPanX = Math.max(0, (tableWidth * scale - availableWidth) / 2);
   const maxPanY = Math.max(0, (tableHeight * scale - availableHeight) / 2);
-  return { landscape, scale, cx: w / 2, cy: (top + bottom) / 2, maxPanX, maxPanY };
+  return { landscape, scale, cx: (left + right) / 2, cy: (top + bottom) / 2, maxPanX, maxPanY };
 }
 export class SvgTable {
   private view = svgViewport(1280, 720, 100, 620);
@@ -108,11 +116,12 @@ export class SvgTable {
       const g = document.createElementNS(ns, 'g'); layer.append(g); return g;
     });
   }
-  resize(w: number, h: number, top: number, bottom: number, zoom = 1) {
+  resize(w: number, h: number, top: number, bottom: number, zoom = 1, left = 0, right = w) {
     this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-    this.view = svgViewport(w, h, top, bottom, zoom);
+    this.view = svgViewport(w, h, top, bottom, zoom, left, right);
     this.panBy(0, 0);
   }
+  get landscape() { return this.view.landscape; }
   panBy(dx: number, dy: number) {
     const v = this.view;
     this.panX = Math.max(-v.maxPanX, Math.min(v.maxPanX, this.panX + dx));
@@ -126,12 +135,15 @@ export class SvgTable {
     const v = this.view;
     return { x: v.cx + this.panX + (v.landscape ? z : x) * v.scale, y: v.cy + this.panY + (v.landscape ? x : -z) * v.scale };
   }
-  pick(sx: number, sy: number, rails = false) {
+  /** The table point under a screen point, on or off the table: the exact inverse of project(). */
+  locate(sx: number, sy: number) {
     const v = this.view;
     const dx = sx - v.cx - this.panX;
     const dy = sy - v.cy - this.panY;
-    const x = (v.landscape ? dy : dx) / v.scale;
-    const z = (v.landscape ? dx : -dy) / v.scale;
+    return { x: (v.landscape ? dy : dx) / v.scale, z: (v.landscape ? dx : -dy) / v.scale };
+  }
+  pick(sx: number, sy: number, rails = false) {
+    const { x, z } = this.locate(sx, sy);
     const margin = rails ? .16 : 0;
     if (Math.abs(x) > width / 2 + margin || Math.abs(z) > length / 2 + margin) return;
     return {x, z};

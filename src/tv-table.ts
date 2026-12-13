@@ -18,12 +18,13 @@ const tint = (color: string, share: number) => mix(color, '#ffffff', share);
 const frameX = width / 2 + 0.14, frameZ = length / 2 + 0.14, frameRadius = 0.105;
 const noseX = width / 2 - noseInset, noseZ = length / 2 - noseInset, cushionDepth = 0.065;
 
-export function tvViewport(screenWidth: number, screenHeight: number, top: number, bottom: number) {
-  const landscape = screenWidth > screenHeight;
+/** Like svgViewport: the free rectangle runs from `left` to `right`; a landscape screen lays the table the way it comes out larger. */
+export function tvViewport(screenWidth: number, screenHeight: number, top: number, bottom: number, left = 0, right = screenWidth) {
+  const availableWidth = right - left - 48;
   const availableHeight = Math.max(1, bottom - top);
-  const scale = Math.max(1, Math.min((screenWidth - 48) / ((landscape ? length : width) + 0.32),
-    availableHeight / ((landscape ? width : length) + 0.32)));
-  return { landscape, scale, cx: screenWidth / 2, cy: (top + bottom) / 2 };
+  const fit = (landscape: boolean) => Math.min(availableWidth / ((landscape ? length : width) + 0.32), availableHeight / ((landscape ? width : length) + 0.32));
+  const landscape = screenWidth > screenHeight && fit(true) >= fit(false);
+  return { landscape, scale: Math.max(1, fit(landscape)), cx: (left + right) / 2, cy: (top + bottom) / 2 };
 }
 
 export interface TableState {
@@ -57,15 +58,16 @@ export class TvTable {
     this.context = context;
   }
 
-  resize(screenWidth: number, screenHeight: number, top: number, bottom: number) {
+  resize(screenWidth: number, screenHeight: number, top: number, bottom: number, left = 0, right = screenWidth) {
     this.screenWidth = Math.max(1, screenWidth);
     this.screenHeight = Math.max(1, screenHeight);
     // Cap the backing buffer for 4K televisions and low-memory TV browsers.
     this.pixelRatio = Math.min(1, 1920 / this.screenWidth, 1080 / this.screenHeight);
     this.canvas.width = Math.round(this.screenWidth * this.pixelRatio);
     this.canvas.height = Math.round(this.screenHeight * this.pixelRatio);
-    this.view = tvViewport(this.screenWidth, this.screenHeight, top, bottom);
+    this.view = tvViewport(this.screenWidth, this.screenHeight, top, bottom, left, right);
   }
+  get landscape() { return this.view.landscape; }
 
   project(x: number, z: number) {
     const { landscape, scale, cx, cy } = this.view;
