@@ -34,9 +34,12 @@ import { buildMatchSummary, cloneMatchStats, closeVisit, createMatchStats, curre
 import { profileSnapshot, recordMatch, type MatchSummary } from './progression';
 import { dailyFor, dailyState, recordDaily, shareText } from './daily';
 import { dayAt } from './result-progress';
+import { installCoach } from './coach-mark';
+import { canEaseUp, easedDifficulty, recordStageResult, stageKey, stageLosses } from './ease-up';
 import { showProgression, type Progression } from './result-card';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
+import { createRush, rushLives, scorePlace, scoreShot, type RushState } from './pocket-rush';
 import { constrainOrbit } from './camera-bounds';
 import {
   ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine, NullEngine,
@@ -49,7 +52,7 @@ import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
 import { chooseShot } from './opponent';
 import { ShotHighlights, ShotRecording, type ShotHighlight } from './shot-highlights';
-import { breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
+import { breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, poolMarks, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
 
 // Pocket and cushion geometry differs per game, so settle it before any table is built.
 configureTable((launch.state?.snooker ?? ('game' in launch.mode && launch.mode.game === 'snooker')) ? 'snooker' : 'pool');
@@ -690,7 +693,9 @@ let mode = launch.mode;
 let venue: CareerTable | undefined;
 /** Challenges and the Daily Table play by the same rules: a set layout, attempts or a clock, and stars. */
 const challengeMode = () => mode.kind === 'challenge' || mode.kind === 'daily';
-const isTournament = () => 'city' in mode || challengeMode();
+// Pocket Rush plays by fixed arcade rules too: no settings that change the game, no re-rack, one player.
+const rushMode = () => mode.kind === 'rush';
+const isTournament = () => 'city' in mode || challengeMode() || rushMode();
 // The Daily Table is the challenge of its date, laid out in that day's mirror image. A stored date
 // that is not today still plays its own table: a session saved before midnight resumes as that day's.
 let dailyCache: { date: string; table: ReturnType<typeof dailyFor>; challenge: NonNullable<ReturnType<typeof getChallenge>> } | undefined;
@@ -706,14 +711,14 @@ function dailyTable() {
 const activeChallenge = () => mode.kind === 'challenge' ? getChallenge(mode.game, mode.challenge) : dailyTable()?.challenge;
 const currentGame = (): Game => snooker ? 'snooker' : nineBall ? 'nineball' : 'pool';
 const tableKind = () => snooker ? 'snooker' : 'pool';
-let difficulty: Difficulty = mode.kind === 'computer' ? careerDifficulty(mode.city, mode.stage) : mode.kind === 'training' ? mode.difficulty : 'Medium';
+let difficulty: Difficulty = mode.kind === 'computer' ? easedDifficulty(careerDifficulty(mode.city, mode.stage), mode.relaxed) : mode.kind === 'training' ? mode.difficulty : 'Medium';
 const equippedCareerCue = mode.kind === 'computer' ? careerCue(mode.game) : undefined;
 let careerAttempts = 0;
 let careerBanked = false;
 let careerClean = true;
 let careerRacks: [number, number] = [0, 0];
 let versusComputer = mode.kind === 'computer' || mode.kind === 'training' && mode.opponent === 'computer';
-const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || snooker || nineBall);
+const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || rushMode() || snooker || nineBall);
 let onlineMode = mode.kind === 'online';
 let awaitingOnline = onlineMode && (!launch.state || launch.awaitingOnline === true);
 let circuitMessage = '';
@@ -744,6 +749,9 @@ let matchStats = createMatchStats(snooker ? 'snooker' : nineBall ? 'nineball' : 
 let finishedMatchId: string | undefined;
 // Object balls that reached the bottom of a pocket this shot: each one steps the pot chime up.
 let shotPotCount = 0;
+// Pocket Rush: the score, lives, rack, run and pocket multipliers, and the object balls this shot dropped, in order, with their pockets.
+let rush: RushState | undefined = mode.kind === 'rush' ? createRush() : undefined;
+let rushPots: { ball: number; pocket: number }[] = [];
 let balls = rack(false, Math.random);
 const pocketDrops = new Map<number, ReturnType<typeof startPocketDrop>>();
 const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -811,8 +819,11 @@ function recognizeShot(potted: readonly number[], legal: boolean) {
 function shotSound(kind: Parameters<typeof sound.queue>[0], strength: number, ball?: typeof balls[number]) {
   if (kind === 'pocket' && ball) {
     const index = balls.indexOf(ball);
-    pocketDrops.set(index, startPocketDrop(ball, strength));
+    const drop = startPocketDrop(ball, strength);
+    pocketDrops.set(index, drop);
     if (index > 0) shotRecording?.markPot();
+    // Pocket Rush scores each ball by the pocket it fell in, in the order they fell.
+    if (index > 0 && rush) rushPots.push({ ball: index, pocket: pockets.indexOf(drop.pocket) });
   } else sound.queue(kind, strength);
 }
 
@@ -830,7 +841,8 @@ function updatePocketDrops(dt: number) {
       if (index > 0) {
         sound.potChime((currentVisit(matchStats, turn)?.balls ?? 0) + shotPotCount++);
         if (humanSeat(turn)) haptic('pot');
-        showPocketPopup(index, drop.pocket);
+        // Pocket Rush shows what each ball earned once the shot settles: a scratch can still void it.
+        if (!rush) showPocketPopup(index, drop.pocket);
       }
     }
     if (drop.elapsed >= pocketDropDuration) pocketDrops.delete(index);
@@ -841,15 +853,15 @@ const snookerColours = ['#ef3348', '#e5bb25', '#26754d', '#754735', '#275d9e', '
  * "+1" (pool) or the ball's value (snooker) rising out of the pocket. Legality is only known once the
  * balls stop, so every object ball shows; the score settles it. Nothing under reduced motion.
  */
-function showPocketPopup(index: number, pocket: { x: number; z: number }) {
+function showPocketPopup(index: number, pocket: { x: number; z: number }, text?: string) {
   if (replayMotion.matches || document.hidden) return;
   const point = tableScreenPoint(pocket.x, pocket.z, radius);
   if (!point) return;
   const popup = document.createElement('span');
   popup.className = 'pocket-pop';
   popup.setAttribute('aria-hidden', 'true');
-  popup.textContent = '+' + (snooker ? index <= 15 ? 1 : index - 14 : 1);
-  if (snooker) {
+  popup.textContent = text ?? '+' + (snooker ? index <= 15 ? 1 : index - 14 : 1);
+  if (snooker && text === undefined) {
     // The number keeps its readable ink on the chip; the ball's colour is the swatch beside it.
     const swatch = document.createElement('i');
     swatch.style.setProperty('--ball', snookerColours[index <= 15 ? 0 : index - 15]);
@@ -891,6 +903,8 @@ function seatAvatar(seat: number) {
 
 function legalTargets() {
   const active = balls.flatMap((ball, index) => index && !ball.pocketed ? [index] : []);
+  // Pocket Rush has no groups and no order: every ball on the table is fair game.
+  if (rush) return active;
   if (nineBall) return nineBallTargets(balls.map(ball => ball.pocketed));
   if (!snooker) return poolTargets(balls.map(ball => ball.pocketed), groups[turn]);
   const reds = active.filter(index => index <= 15);
@@ -900,7 +914,7 @@ function legalTargets() {
 }
 // Only eight-ball asks for a called pocket, and only for the black.
 function needsCalledPocket() {
-  return !snooker && !nineBall && legalTargets().includes(8);
+  return !snooker && !nineBall && !rush && legalTargets().includes(8);
 }
 
 const playerDetails = document.querySelector<HTMLDialogElement>('#playerDetails')!;
@@ -1210,6 +1224,9 @@ function runChip(seat: number) {
     const remaining = snookerRemainingPoints(balls.map(ball => ball.pocketed), colourAfterRed);
     const needed = snookersNeeded(scores[1 - seat] - scores[seat], remaining);
     if (needed) parts.push(['player-run-need', t('Snookers needed: {count}', { count: needed })]);
+  } else if (rush) {
+    // Pocket Rush's run carries over misses never, and over re-racks always.
+    if (rush.run >= 2) parts.push(['', t('Run {count}', { count: rush.run })]);
   } else if (visit && visit.balls >= 2) parts.push(['', t('Run {count}', { count: visit.balls })]);
   if (!parts.length) return;
   const chip = document.createElement('span');
@@ -1222,10 +1239,40 @@ function runChip(seat: number) {
   }
   return chip;
 }
+const formatScore = (value: number) => value.toLocaleString(document.documentElement.lang || 'en');
+/** Pocket Rush's second plate: the rack being played and the lives left, in words and as marks. */
+function rushPlate(state: RushState) {
+  const plate = document.createElement('div');
+  plate.className = 'player-score rush-plate';
+  const marker = document.createElement('span');
+  marker.className = 'group-marker open svg-group-marker';
+  marker.setAttribute('aria-hidden', 'true');
+  marker.append(...ballBadge(8).childNodes);
+  const name = document.createElement('strong');
+  name.className = 'player-name';
+  const label = document.createElement('span');
+  label.className = 'player-name-text';
+  label.textContent = t('Rack {number}', { number: state.rack });
+  name.append(label);
+  const detail = document.createElement('span');
+  detail.className = 'player-group';
+  detail.textContent = t('Lives: {count}', { count: state.lives });
+  const marks = document.createElement('span');
+  marks.className = 'potted-balls rush-lives';
+  marks.setAttribute('aria-hidden', 'true');
+  for (let life = 0; life < rushLives; life++) {
+    const mark = document.createElement('i');
+    mark.className = 'rush-life';
+    if (life < state.lives) mark.dataset.left = '';
+    marks.append(mark);
+  }
+  plate.append(marker, name, detail, marks);
+  return plate;
+}
 function showScore() {
   showBallOn();
   if (playerDetails.open) renderPlayerDetails();
-  const seats = [0, 1].map(seat => {
+  const seats: HTMLElement[] = [0, 1].map(seat => {
     const item = document.createElement('button');
     item.type = 'button';
     item.setAttribute('aria-haspopup', 'dialog');
@@ -1273,6 +1320,13 @@ function showScore() {
       tray.classList.add('empty');
       tray.textContent = snooker ? 'Snooker' : t('Groups unassigned');
     }
+    if (rush) {
+      // Pocket Rush: the score on the player's plate, the best to beat on its tray.
+      detail.dataset.score = formatScore(rush.score);
+      detail.textContent = t('Score · {score}', { score: formatScore(rush.score) });
+      tray.className = 'potted-balls empty';
+      tray.textContent = t('Best: {score}', { score: formatScore(Math.max(rush.score, profileSnapshot().records.bestRush)) });
+    }
     item.append(marker, name, detail, tray);
     if (turn === seat && !finished) {
       const turnBadge = document.createElement('span');
@@ -1288,6 +1342,8 @@ function showScore() {
     }
     return item;
   });
+  // Pocket Rush has one player: the second plate carries the rack and the lives left.
+  if (rush) seats[1] = rushPlate(rush);
   if (hudLayout() !== 'wide') {
     if (challengeMode()) {
       score.replaceChildren(seats[0], mobileBallOn);
@@ -1483,9 +1539,71 @@ function soClose(seat: number, legalPots: number, foul: boolean, targets: readon
   showCallout(t('So close!'), 'near');
 }
 
+/** The pocket nearest a ball, by its index in `pockets`. */
+const nearestPocket = (ball: { x: number; z: number }) => pockets.reduce((closest, pocket, index) =>
+  Math.hypot(pocket.x - ball.x, pocket.z - ball.z) < Math.hypot(pockets[closest].x - ball.x, pockets[closest].z - ball.z) ? index : closest, 0);
+/**
+ * Pocket Rush (brief 3.7): one player, no turns, no fouls but the scratch. Each ball scores by its pocket in
+ * the order it dropped; a miss or a scratch costs a life; an empty table racks again with the run carried on.
+ */
+function finishRushShot(state: RushState, potted: number[], scratch: boolean) {
+  // Balls that dropped before a reload were not seen falling: they count by the pocket they lie nearest.
+  const dropped = rushPots.filter(entry => potted.includes(entry.ball) && entry.pocket >= 0);
+  for (const index of potted) if (!dropped.some(entry => entry.ball === index)) dropped.push({ ball: index, pocket: nearestPocket(balls[index]) });
+  rushPots = [];
+  const kind = recognizeShot(scratch ? [] : potted, !scratch);
+  const result = scoreShot(state, dropped, scratch);
+  recordSettledShot(0, { potted: scratch ? [] : potted, foul: scratch, highlight: kind, visitContinues: !result.lifeLost });
+  // What each ball earned rises from its pocket, one after another.
+  result.events.forEach((event, place) => {
+    if (event.kind === 'pot') window.setTimeout(() => showPocketPopup(event.ball, pockets[event.pocket], '+' + formatScore(event.points)), place * 140);
+  });
+  const rerack = result.events.find(event => event.kind === 'rack');
+  if (result.lifeLost) haptic('foul');
+  if (!result.gameOver) {
+    if (rerack && rerack.bonus > 0) showCallout(t('Rack cleared! +{points}', { points: formatScore(rerack.bonus) }), 'great');
+    else if (result.lifeLost) showCallout(state.lives === 1 ? t('Last life!') : t('Life lost · {count} left', { count: state.lives }), 'warn');
+    else if (result.events.some(event => event.kind === 'pot' && event.multiplier === 5)) showCallout(t('×5 pocket!'), 'great');
+    else {
+      potStreak = state.run - dropped.length;
+      cheerShot(0, dropped.length, true);
+    }
+  }
+  if (result.gameOver) {
+    finished = true;
+    winner = undefined;
+    placement = undefined;
+  } else if (result.cleared) {
+    // A fresh rack and fresh multipliers, with the cue ball in hand behind the head string.
+    resetMatch(true);
+  } else {
+    if (scratch) {
+      respot(0);
+      // respot() steps along the table when the spot is taken, which can carry the cue ball over the
+      // head string: ball in hand starts behind it, so look for room on the head side instead.
+      if (balls[0].z > poolMarks.headString) {
+        const free = (z: number) => balls.every((ball, other) => !other || ball.pocketed || Math.hypot(ball.x - balls[0].x, ball.z - z) >= 2 * radius + 0.001);
+        for (let z = poolMarks.headString; z > -length / 2 + radius; z -= 0.005) {
+          if (!free(z)) continue;
+          balls[0].z = z;
+          ballMeshes[0].position.z = z;
+          break;
+        }
+      }
+      placement = 'break';
+      if (canControl() && viewMode) viewToggle.click();
+    }
+    breaking = false;
+  }
+  potStreak = state.run;
+  showScore();
+  showReadyStatus();
+  saveGame();
+}
 function finishShot() {
   const potted = balls.flatMap((ball, index) => index && ball.pocketed && !previouslyPocketed[index] ? [index] : []);
   const scratch = balls[0].pocketed;
+  if (rush) { finishRushShot(rush, potted, scratch); return; }
   if (mode.kind === 'computer' && turn === 0 && scratch) careerClean = false;
   const challenge = activeChallenge();
   if (challenge) {
@@ -1665,7 +1783,7 @@ const slowScale = 0.35, slowRamp = 0.15, slowCap = 2.5;
 let slowMotion = { scale: 1, elapsed: 0 };
 /** The ball whose pot would end the match on this shot, if there is one. */
 function decidingBall() {
-  if (activeChallenge()) return;
+  if (activeChallenge() || rush) return;
   if (mode.kind === 'computer') {
     // In a series only the rack that can win it counts.
     const { racksToWin } = careerStage(mode.city, mode.stage, mode.game);
@@ -1811,10 +1929,16 @@ function selectTip(event: PointerEvent) {
   const bounds = spinBall.getBoundingClientRect();
   setTip(2 * (event.clientX - bounds.left) / bounds.width - 1, 1 - 2 * (event.clientY - bounds.top) / bounds.height);
 }
+// The first-run coach and the one-time rule cards (coach.ts): told what the player does, and once a frame what the table looks like.
+const coach = installCoach({
+  element: document.querySelector<HTMLElement>('#coachMark')!, stroke, tip, footer: footerEl,
+  cueBall: () => tableScreenPoint(balls[0].x, balls[0].z, radius), name: playerName,
+});
 tip.onclick = () => {
   if (!canControl() || rolling || strike || strokePointer !== undefined) return;
   spinDialog.showModal();
   tip.setAttribute('aria-expanded', 'true');
+  coach.spinOpened();
 };
 spinDialog.addEventListener('close', () => {
   tip.setAttribute('aria-expanded', 'false');
@@ -1867,10 +1991,12 @@ function fire(strength: number) {
   shotTargets = legalTargets();
   previouslyPocketed = balls.map(ball => ball.pocketed);
   shotPotCount = 0;
+  rushPots = [];
   slowMotion = { scale: 1, elapsed: 0 };
   shotPower = Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0));
   if (activeChallenge()?.timeLimit) challengeClockRunning = true;
   strike = 0.19;
+  coach.shot(humanSeat(turn));
 }
 stroke.onpointerdown = event => {
   if (!event.isPrimary || event.button !== 0 || rolling || strike || !canControl() || finished) return;
@@ -1935,6 +2061,7 @@ const fineAimScale = () => (radius / tableSpecs.pool.ball) ** 2;
 function adjustFineAim(degrees: number) {
   const angle = Math.atan2(aim.x, aim.z) + degrees * Math.PI / 180;
   aim.set(Math.sin(angle), 0, Math.cos(angle));
+  coach.aimed();
 }
 fineAim.onpointerdown = event => {
   if (!canFineAim() || aimPointer !== undefined || !event.isPrimary || event.button !== 0) return;
@@ -2017,7 +2144,7 @@ function showReadyStatus() {
     const stage = careerStage(mode.city, mode.stage, mode.game);
     const counter = stage.racksToWin > 1 ? t(snooker ? 'Frames won: You {player} · Computer {computer}'
       : 'Racks won: You {player} · Computer {computer}', { player: careerRacks[0], computer: careerRacks[1] }) : '';
-    objective.textContent = [t(stage.objective), counter, careerClean ? t(careerGoal) : ''].filter(Boolean).join(' · ');
+    objective.textContent = [mode.relaxed ? t('Relaxed') : '', t(stage.objective), counter, careerClean ? t(careerGoal) : ''].filter(Boolean).join(' · ');
   }
   if (tvEnabled) { updateTvControls(); return; }
   if (shotReplay) {
@@ -2030,6 +2157,7 @@ function showReadyStatus() {
   }
   if (finished) {
     setStatus(mode.kind === 'daily' ? t(winner === 0 ? 'Table cleared' : 'Not this time')
+      : rush ? t('Game over · {score} points', { score: formatScore(rush.score) })
       : challenge ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
       : winner !== undefined
       ? t(wonByForfeit ? '{player} wins by forfeit!' : '{player} wins!', { player: playerName(winner) })
@@ -2176,7 +2304,10 @@ function aimAtPointer(event: PointerEvent, starting = false) {
     return;
   }
   const next = new Vector3(hit.x - balls[0].x, 0, hit.z - balls[0].z);
-  if (next.lengthSquared() > radius * radius) aim = (aimPointerCueSide ? next.negate() : next).normalize();
+  if (next.lengthSquared() > radius * radius) {
+    aim = (aimPointerCueSide ? next.negate() : next).normalize();
+    coach.aimed();
+  }
 }
 
 function tableHit(event: PointerEvent, includeRails = false) {
@@ -2326,6 +2457,7 @@ for (const controlCanvas of [canvas, tvCanvas]) {
       if (direction) {
         aim.set(direction.x, 0, direction.z);
         aimTargetPointer = target;
+        coach.aimed();
         return;
       }
     }
@@ -2414,12 +2546,15 @@ function resetMatch(continueCareer = false) {
   if (!continueCareer) clearShotHighlight();
   shotHighlights = shotRecording = onlineHighlight = settledShot = cpuSweep = undefined;
   // The next rack of a series, or a challenge's next attempt, carries on the same match.
-  if (continueCareer) closeVisit(matchStats);
+  // Pocket Rush's next rack carries on the run as well, so its visit stays open.
+  if (continueCareer) { if (!rush) closeVisit(matchStats); }
   else {
     matchId = mintMatchId();
     matchStats = createMatchStats(currentGame());
+    if (rushMode()) rush = createRush();
   }
   shotPotCount = 0;
+  rushPots = [];
   slowMotion = { scale: 1, elapsed: 0 };
   pocketDrops.clear();
   wonByForfeit = false;
@@ -2486,9 +2621,9 @@ function showMatchIntro() {
   const challenge = activeChallenge();
   const stage = mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game) : undefined;
   document.body.classList.toggle('final-match', Boolean(stage?.final));
-  if (!challenge && !stage || tvEnabled) { matchIntro.hidden = true; return; }
+  if (!challenge && !stage && !rushMode() || tvEnabled) { matchIntro.hidden = true; return; }
   const text = (selector: string, value: string) => { matchIntro.querySelector<HTMLElement>(selector)!.textContent = value; };
-  matchIntro.dataset.kind = stage?.final ? 'final' : challenge ? 'challenge' : 'match';
+  matchIntro.dataset.kind = stage?.final ? 'final' : challenge || rushMode() ? 'challenge' : 'match';
   // A match is billed with both players' portraits either side of the VS medallion.
   const bout = matchIntro.querySelector<HTMLElement>('.intro-bout')!;
   bout.hidden = !stage;
@@ -2497,7 +2632,8 @@ function showMatchIntro() {
     text('.intro-eyebrow', stage.final ? t('{city} · The Final', { city: t(mode.city.name) })
       : t(mode.city.name) + ' · ' + t('Game {number}', { number: mode.stage + 1 }));
     text('.intro-title', t(stage.title));
-    text('.intro-versus', stage.champion ? t('You vs {champion}', { champion: stage.champion }) : t('You vs Computer') + ' · ' + t(difficulty));
+    text('.intro-versus', (stage.champion ? t('You vs {champion}', { champion: stage.champion }) : t('You vs Computer') + ' · ' + t(difficulty))
+      + (mode.relaxed ? ' · ' + t('Relaxed') : ''));
     text('.intro-detail', [t(stage.objective), stage.twist ? t(stage.twist) : ''].filter(Boolean).join(' '));
   } else if (challenge) {
     const daily = dailyTable()?.table;
@@ -2506,6 +2642,11 @@ function showMatchIntro() {
     text('.intro-title', t(challenge.title));
     text('.intro-versus', challenge.timeLimit ? t('{seconds} seconds on the clock', { seconds: challenge.timeLimit }) : t('First-try clear earns three stars'));
     text('.intro-detail', t(challenge.objective));
+  } else if (rushMode()) {
+    text('.intro-eyebrow', t('Score attack') + ' · ' + t('8-Ball table'));
+    text('.intro-title', t('Pocket Rush'));
+    text('.intro-versus', t('Three lives · pockets up to ×5'));
+    text('.intro-detail', t('Pot balls in a row to grow your run. Pockets pay ×1 to ×5 and turn clockwise after every pot; a miss or a scratch costs a life.'));
   }
   matchIntro.hidden = false;
   introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : 2800);
@@ -2672,10 +2813,12 @@ function nextCareerStage() {
   const progress = careerProgress(game);
   return careerStages.findIndex((_, index) => careerStageStatus(city, index, progress, game) === 'Unlocked');
 }
-function restartCareerStage(stage: number) {
+/** Plays a career stage from the result card; `relaxed` is "Ease up". Any other restart plays the stage's own computer. */
+function restartCareerStage(stage: number, relaxed = false) {
   if (mode.kind !== 'computer' || !finished || stage < 0) return;
-  mode = { ...mode, stage, matchId: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') };
-  difficulty = careerDifficulty(mode.city, stage);
+  const { relaxed: _wasRelaxed, ...stageMode } = mode;
+  mode = { ...stageMode, stage, matchId: Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'), ...(relaxed ? { relaxed } : {}) };
+  difficulty = easedDifficulty(careerDifficulty(mode.city, stage), relaxed);
   labelGame(mode);
   circuitMessage = '';
   resetMatch();
@@ -2683,7 +2826,10 @@ function restartCareerStage(stage: number) {
 }
 document.querySelector<HTMLButtonElement>('#noticeRetry')!.onclick = () => {
   if (mode.kind === 'computer' && winner !== 0) restartCareerStage(mode.stage);
-  if (challengeMode()) { circuitMessage = ''; resetMatch(); saveGame(); }
+  if (challengeMode() || rushMode()) { circuitMessage = ''; resetMatch(); saveGame(); }
+};
+document.querySelector<HTMLButtonElement>('#noticeEaseUp')!.onclick = () => {
+  if (mode.kind === 'computer' && winner !== 0) restartCareerStage(mode.stage, true);
 };
 document.querySelector<HTMLButtonElement>('#noticeNext')!.onclick = () => restartCareerStage(nextCareerStage());
 /** The spoiler-free Daily Table line with the day's official stars: the share sheet, else the clipboard. */
@@ -2808,7 +2954,8 @@ function gameState(): SavedGame {
     matchId, stats: matchStats.game === currentGame() ? matchStats : createMatchStats(currentGame()),
     ...(mode.kind === 'computer' ? { careerClean, careerRacks }
       : challengeMode() ? { careerAttempts, careerBanked, challengeTime,
-        ...(finished ? { newStars: starsGained } : {}), ...(finished && mode.kind === 'daily' ? { dailyOfficial } : {}) } : {}) };
+        ...(finished ? { newStars: starsGained } : {}), ...(finished && mode.kind === 'daily' ? { dailyOfficial } : {}) } : {}),
+    ...(rush ? { rush } : {}) };
 }
 function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = false) {
   if (!animatePockets) {
@@ -2825,6 +2972,8 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
   // changes on every load: mark it reported so a reload can never count it again.
   else if (s.finished) finishedMatchId = matchId;
   matchStats = s.stats ? cloneMatchStats(s.stats) : createMatchStats(s.snooker ? 'snooker' : s.nineBall ? 'nineball' : 'pool');
+  // A Pocket Rush resumes exactly: score, lives, rack, run and where each multiplier stands.
+  rush = !rushMode() ? undefined : s.rush ? { ...s.rush, multipliers: [...s.rush.multipliers] } : createRush();
   if (!preserveLocalAim && spaceCharge !== undefined) clearStroke();
   if (animatePockets && (rolling || s.rolling || strike || s.strike)) {
     s.balls.forEach((ball, index) => {
@@ -3315,6 +3464,7 @@ function summaryMode(): MatchSummary['mode'] {
     case 'challenge': return 'challenge';
     case 'daily': return 'daily';
     case 'online': return 'online';
+    case 'rush': return 'rush';
     default: return onlineMode ? 'online' : 'casual';
   }
 }
@@ -3332,6 +3482,7 @@ function currentMatchSummary(): MatchSummary | undefined {
     matchId, game: currentGame(), mode: summaryMode(), won: hotSeat ? null : winner === seat, vsComputer: computer, seat,
     ...(computer ? { difficulty: difficulties.indexOf(difficulty) } : {}),
     ...(challengeMode() ? { stars: winner === 0 ? challengeRating : 0 } : {}),
+    ...(rush ? { score: rush.score } : {}),
   });
 }
 /**
@@ -3345,6 +3496,8 @@ function onMatchFinished() {
   if (!finished || finishedMatchId === matchId) return;
   finishedMatchId = matchId;
   closeVisit(matchStats);
+  // Career losses in a row on this stage (ease-up.ts): two offer "Ease up" on the result card; a win clears them.
+  if (mode.kind === 'computer' && winner !== undefined) recordStageResult(stageKey(mode.game, mode.city.id, mode.stage), matchId, winner === 0);
   const summary = currentMatchSummary();
   progression = undefined;
   if (!summary) return;
@@ -3354,6 +3507,11 @@ function onMatchFinished() {
   catch (error) { console.warn('CueMasters could not record this match.', error); return; }
   // A restored match that was already counted (same matchId) pays nothing and shows no progress.
   if (record.duplicate) return;
+  // The result card says "New high score!" when this game beat the world's best, after a reload too.
+  if (rush && record.newBests.some(best => best.key === 'bestRush')) {
+    rush.newBest = true;
+    saveGame();
+  }
   if (record.coins > 0) {
     awardCoins(record.coins, summary.game);
     // Level-up coins are announced with the level-up, not in the match's coins-won roll.
@@ -3377,7 +3535,7 @@ function showResultStats(visible: boolean) {
   const items: [string, string][] = [
     [t('Pots'), String(own.pots)],
     [t('Pot %'), own.shots ? t('{percent}%', { percent: potPercent(own) }) : '–'],
-    [t('Fouls'), String(own.fouls)],
+    rush ? [t('Rack'), String(rush.rack)] : [t('Fouls'), String(own.fouls)],
     snooker ? [t('Best break'), String(own.highestBreak)] : [t('Best run'), String(own.longestRun)],
   ];
   row.replaceChildren(...items.map(([label, value]) => {
@@ -3390,6 +3548,61 @@ function showResultStats(visible: boolean) {
     return item;
   }));
 }
+/** The best five Pocket Rush scores on the result card, created the first time a game ends. */
+let rushScoresList: HTMLElement | undefined;
+/** Pocket Rush's result card: the score big, the rack reached, a new high score and the world's top five. */
+function showRushResult(visible: boolean) {
+  if (!rush || !visible) {
+    if (rushScoresList) rushScoresList.hidden = true;
+    delete notice.dataset.mode;
+    return;
+  }
+  notice.dataset.mode = 'rush';
+  notice.dataset.outcome = 'win';
+  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = t('Pocket Rush');
+  document.querySelector<HTMLElement>('#noticeTitle')!.textContent = formatScore(rush.score);
+  const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
+  cheer.hidden = !rush.newBest;
+  cheer.textContent = t('New high score!');
+  document.querySelector<HTMLElement>('#noticeDetail')!.textContent = t('Reached rack {number}', { number: rush.rack });
+  showResultStats(true);
+  const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
+  circuitButton.hidden = false;
+  circuitButton.textContent = t('Return to games');
+  const retry = document.querySelector<HTMLButtonElement>('#noticeRetry')!;
+  retry.hidden = false;
+  retry.textContent = t('Play again');
+  if (!rushScoresList) {
+    rushScoresList = document.createElement('div');
+    rushScoresList.className = 'result-rush-best';
+    document.querySelector('#noticeStats')!.after(rushScoresList);
+  }
+  const scores = profileSnapshot().games.pool.rushScores;
+  const place = scorePlace(scores, rush.score);
+  const heading = document.createElement('span');
+  heading.className = 'result-rush-heading';
+  heading.id = 'noticeRushHeading';
+  heading.textContent = t('Top scores');
+  const list = document.createElement('ol');
+  list.setAttribute('aria-labelledby', heading.id);
+  list.replaceChildren(...scores.map((value, index) => {
+    const item = document.createElement('li');
+    if (index + 1 === place) {
+      item.dataset.current = '';
+      item.setAttribute('aria-current', 'true');
+    }
+    const rank = document.createElement('span');
+    rank.className = 'result-rush-place';
+    rank.textContent = String(index + 1);
+    const amount = document.createElement('span');
+    amount.className = 'result-rush-score';
+    amount.textContent = formatScore(value);
+    item.append(rank, amount);
+    return item;
+  }));
+  rushScoresList.replaceChildren(heading, list);
+  rushScoresList.hidden = !scores.length;
+}
 function updateGameNotice() {
   if (shotReplay) return;
   if (finished) onMatchFinished();
@@ -3399,7 +3612,7 @@ function updateGameNotice() {
   const humanLost = kind === 'win' && (versusComputer && !onlineMode || challengeMode()) && winner !== undefined && winner !== 0;
   const names = [playerName(0), playerName(1)];
   const avatars = [seatAvatar(0), seatAvatar(1)];
-  const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage, matchId]);
+  const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage, matchId, rush?.score, rush?.newBest]);
   if (key === noticeKey) return;
   noticeKey = key;
   resultBackdrop.hidden = notice.hidden = !kind;
@@ -3411,7 +3624,8 @@ function updateGameNotice() {
     showProgression(progressKey ? progression : undefined);
   }
   if (kind === 'win') {
-    resultPlayers.replaceChildren(...names.map((name, seat) => {
+    // Pocket Rush is played alone: one portrait, no winner.
+    resultPlayers.replaceChildren(...(rush ? names.slice(0, 1) : names).map((name, seat) => {
       const player = document.createElement('div');
       player.className = 'result-player';
       player.innerHTML = '<span class="result-portrait"><span class="result-rays"></span>' + avatarMarkup(avatars[seat]) + '</span>';
@@ -3430,7 +3644,11 @@ function updateGameNotice() {
       return player;
     }));
   }
-  if (kind === 'win' && winningPlayer !== undefined && (!isTournament() || winningPlayer === 0) && !humanLost && !celebratedWin) {
+  if (rush && kind === 'win') {
+    // A Pocket Rush ends without a loser: the fanfare is for a new high score.
+    if (!celebratedWin && rush.newBest) celebrateWin();
+    celebratedWin = true;
+  } else if (kind === 'win' && winningPlayer !== undefined && (!isTournament() || winningPlayer === 0) && !humanLost && !celebratedWin) {
     celebratedWin = true;
     celebrateWin();
   } else if (humanLost && !celebratedWin) {
@@ -3461,6 +3679,9 @@ function updateGameNotice() {
   retry.hidden = kind !== 'win' || (mode.kind !== 'computer' && !challengeMode()) || (mode.kind === 'computer' && winner === 0);
   // Another go at the Daily Table is practice: the day's first result stands.
   retry.textContent = t(mode.kind === 'daily' ? 'Play again' : mode.kind === 'challenge' && winner === 0 ? 'Replay' : 'Try again');
+  // Lost this career game twice in a row: offer the same game against a computer one step weaker.
+  document.querySelector<HTMLButtonElement>('#noticeEaseUp')!.hidden = kind !== 'win' || mode.kind !== 'computer' || winner !== 1
+    || !canEaseUp(stageLosses(stageKey(mode.game, mode.city.id, mode.stage)), careerDifficulty(mode.city, mode.stage));
   const share = document.querySelector<HTMLButtonElement>('#noticeShare')!;
   share.hidden = kind !== 'win' || mode.kind !== 'daily';
   share.textContent = t('Share result');
@@ -3480,7 +3701,7 @@ function updateGameNotice() {
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
   notice.dataset.outcome = !kind ? '' : isTournament() || humanLost ? winner === 0 ? 'win' : 'loss' : 'win';
-  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career')
+  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career') + (mode.relaxed ? ' · ' + t('Relaxed') : '')
     : winningPlayer === undefined ? t('HONOURS EVEN') : humanLost ? t('GOOD GAME') : t('VICTORY');
   const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
   cheer.hidden = !humanLost;
@@ -3496,6 +3717,48 @@ function updateGameNotice() {
       : t(winner === undefined ? 'Match drawn' : winner === 0 ? 'Game cleared' : 'Game failed')
     : winningPlayer === undefined ? t('Match drawn') : t('{player} wins!', { player: playerName(winningPlayer) });
   document.querySelector<HTMLElement>('#noticeDetail')!.textContent = isTournament() ? circuitMessage || t('Saving tournament result…') : wonByForfeit ? t('Your opponent left and their timer expired.') : onlineMode && online.seat !== 0 ? t('What a game! Waiting for the host to start the next round.') : winningPlayer === undefined ? t('A close match. Time for a rematch?') : t('What a finish. Ready for another round?');
+  showRushResult(Boolean(kind));
+}
+// Pocket Rush's multipliers: a small chip on the rail beside each pocket, placed every frame like the
+// ball-in-hand marker, so it follows every view, zoom, pan and the table turned for a sideways phone.
+const rushPockets = document.createElement('div');
+rushPockets.className = 'rush-pockets';
+rushPockets.setAttribute('role', 'list');
+rushPockets.hidden = true;
+const rushChips = pockets.map(() => {
+  const chip = document.createElement('span');
+  chip.className = 'rush-pocket';
+  chip.setAttribute('role', 'listitem');
+  return chip;
+});
+rushPockets.append(...rushChips);
+document.body.append(rushPockets);
+const pocketNames = ['Head · left', 'Middle · left', 'Foot · left', 'Head · right', 'Middle · right', 'Foot · right'];
+let rushChipsKey = '';
+function updateRushPockets(hidden: boolean) {
+  rushPockets.hidden = hidden;
+  if (hidden || !rush) return;
+  const key = rush.multipliers.join() + document.documentElement.lang;
+  if (key !== rushChipsKey) {
+    rushChipsKey = key;
+    rushPockets.setAttribute('aria-label', t('Pocket multipliers'));
+    rushChips.forEach((chip, index) => {
+      const multiplier = rush!.multipliers[index];
+      chip.textContent = '×' + multiplier;
+      chip.dataset.multiplier = String(multiplier);
+      chip.setAttribute('aria-label', t('{pocket}: ×{multiplier}', { pocket: t(pocketNames[index]), multiplier }));
+    });
+  }
+  pockets.forEach((pocket, index) => {
+    // A little outside the pocket, on the rail, so the chip never hides a ball dropping in.
+    const point = tableScreenPoint(pocket.x + Math.sign(pocket.x) * 0.04, pocket.z + Math.sign(pocket.z) * 0.04, railTop);
+    const chip = rushChips[index];
+    chip.hidden = !point;
+    if (!point) return;
+    const left = Math.round(point.x) + 'px', top = Math.round(point.y) + 'px';
+    if (chip.style.left !== left) chip.style.left = left;
+    if (chip.style.top !== top) chip.style.top = top;
+  });
 }
 engine.runRenderLoop(() => {
   if (spaceCharge !== undefined) {
@@ -3689,6 +3952,14 @@ engine.runRenderLoop(() => {
       ballHand.style.top = point.y + 'px';
     }
   }
+  updateRushPockets(!rush || finished || Boolean(displayFrame));
+  coach.frame({
+    enabled: !tvEnabled && !onlineMode, canAct: canControl() && !finished, moving: rolling || strike > 0,
+    blocked: Boolean(shotReplay) || viewMode || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')),
+    game: currentGame(), challenge: challengeMode() || mode.kind === 'rush', versusComputer, finished,
+    ballInHand: placement === 'foul', callEight: callEligible && calledPocket === undefined, cueBallPocketed: balls[0].pocketed,
+    firstContact, targets: shotTargets, groups, control: spaceCharge !== undefined ? 'space' : strokeVertical() ? 'rail' : 'bar',
+  });
 });
 /** Where a point on the table is on screen, in page pixels; nothing when it is behind the 3D camera. */
 function tableScreenPoint(x: number, z: number, height: number) {

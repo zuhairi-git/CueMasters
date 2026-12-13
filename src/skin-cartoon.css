@@ -103,7 +103,7 @@
 }
 /* Everything drawn over the table is the same grape-and-sunshine set in both themes. */
 /* @tokens toontable */
-:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --ink: #ffffff;
   --ink-soft: #d9d2ff;
   --ink-gold: #ffd23f;
@@ -141,7 +141,7 @@
 
 /* The materials. Where the club has wood, brass and weave, Toon Town has flat paint, and where the club
    has soft shadows it has a slab of outline colour underneath. */
-:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=cartoon], :root[data-experience=cartoon][data-theme], :root[data-experience=cartoon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --display: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Baloo 2", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
   --font: 15px ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Nunito", "Segoe UI", system-ui, sans-serif;
   --radius: 14px;
@@ -190,7 +190,7 @@
 /* ---------- Sticker paper: one recipe for every panel ---------- */
 [data-experience=cartoon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), .coach-mark:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 3px solid var(--line);
   border-radius: var(--panel-radius);
   background-image: none;

@@ -112,7 +112,7 @@
 }
 /* Everything drawn over the table keeps one dark walnut palette in every theme. */
 /* @tokens table */
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, #cueLoader {
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark, #cueLoader {
   --ink: #f6ecd6;
   --ink-soft: #d9cbab;
   --ink-gold: #f2c75c;
@@ -143,7 +143,7 @@
 }
 
 /* The older stylesheets read these names; point them at the checked tokens. The materials live here too. */
-:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop {
+:root, :root[data-theme], .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark {
   --text: var(--ink);
   --muted: var(--ink-soft);
   --accent: var(--ink-gold);
@@ -174,7 +174,7 @@
   --well: inset 0 1px 4px rgba(72, 48, 22, .22);
   --engrave: 0 1px 0 rgba(255, 255, 255, .6);
 }
-.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop { color: var(--ink); color-scheme: dark; }
+.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark { color: var(--ink); color-scheme: dark; }
 /* hud.css gives the HUD its own button colours per theme; keep them on the checked table values. */
 :root[data-theme="midnight"] .game-hud, :root[data-theme="ivory"] .game-hud { --panel: #2c1d14; --surface: #0b1410; --control: #3b281c; --hover: #4b3424; }
 
@@ -197,7 +197,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 /* One recipe for every panel: a slab of wood with a brass edge that stands off the surface behind it. */
 .mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), .coach-mark:not([hidden]), footer.game-hud, .camera-zoom.game-hud {
   background-color: var(--pane);
   background-image: var(--sheen), var(--wood);
   background-size: auto, 512px 512px;
@@ -411,6 +411,12 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   .mode-card:hover { transform: translateY(-3px); border-color: var(--brass-hi); box-shadow: var(--rim), 0 5px 0 var(--drop), 0 22px 36px rgba(0, 0, 0, .5); }
   .mode-card:hover .mode-art .art { transform: scale(1.07) rotate(-3deg); }
   .mode-card:hover:active { transform: translateY(2px); }
+}
+/* Pocket Rush sits under the three small plaques on a phone held upright: one slim row, emblem beside its words. */
+@media (max-width: 600px) {
+  .mode-card.mode-rush { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 14px; text-align: left; }
+  .mode-rush .mode-art { width: 52px; }
+  .mode-rush .mode-copy { justify-items: start; }
 }
 
 /* ---------- Keys and plates ---------- */
@@ -907,6 +913,51 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 .shot-callout[data-tone="warn"]:not([data-tone="great"]) { border-color: var(--ink-danger); color: var(--ink-danger); }
 /* A near miss is neither praise nor a foul: plain ink on the marker. */
 .shot-callout[data-tone="near"]:not([data-tone="great"]) { border-color: var(--edge); color: var(--ink); }
+/* The first-run coach and the one-time rule cards (coach-mark.ts): a small toast-like bubble over the cloth,
+   with an arrow at the control it is about. The script places it (left/top, data-side, --coach-arrow);
+   drags pass through it to the table and only its "Got it" key takes a tap. */
+.coach-mark { position: fixed; z-index: 4; left: 0; top: 0; width: max-content; max-width: min(320px, calc(100vw - 24px)); pointer-events: none; }
+.coach-mark:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 9px 9px 9px 14px;
+  border-color: var(--brass-lo);
+  border-radius: var(--panel-radius);
+  background-color: var(--pane-strong);
+  color: var(--ink);
+  text-align: start;
+}
+.coach-step { grid-column: 1; color: var(--ink-gold); font: 800 .66rem/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.coach-text { grid-column: 1; margin: 0; color: var(--ink); font-size: .86rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.coach-mark .coach-dismiss { grid-column: 2; grid-row: 1 / span 2; min-height: 36px; padding-inline: 12px; font-size: .8rem; pointer-events: auto; }
+@media (pointer: coarse) { .coach-mark .coach-dismiss { min-width: 44px; min-height: 44px; } }
+/* The arrow: a square of the bubble's own pane turned on its point, its two outer edges in the bubble's border. */
+.coach-mark:not([hidden])::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 0 solid;
+  border-color: inherit;
+  background: var(--pane-strong);
+}
+.coach-mark[data-side="above"]::after { bottom: -7px; left: var(--coach-arrow); border-right-width: inherit; border-bottom-width: inherit; transform: translateX(-50%) rotate(45deg); }
+.coach-mark[data-side="below"]::after { top: -7px; left: var(--coach-arrow); border-left-width: inherit; border-top-width: inherit; transform: translateX(-50%) rotate(45deg); }
+.coach-mark[data-side="left"]::after { right: -7px; top: var(--coach-arrow); border-top-width: inherit; border-right-width: inherit; transform: translateY(-50%) rotate(45deg); }
+.coach-mark[data-side="right"]::after { left: -7px; top: var(--coach-arrow); border-bottom-width: inherit; border-left-width: inherit; transform: translateY(-50%) rotate(45deg); }
+.coach-mark[data-side="free"]::after { content: none; }
+/* A coach mark leans towards its control; never under reduced motion or low graphics, and Neon Arcade keeps still. */
+.coach-mark[data-side="above"] { --coach-nudge: 0 4px; }
+.coach-mark[data-side="below"] { --coach-nudge: 0 -4px; }
+.coach-mark[data-side="left"] { --coach-nudge: 4px 0; }
+.coach-mark[data-side="right"] { --coach-nudge: -4px 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-fx="low"]):not([data-experience="neon"]) .coach-mark[data-kind="coach"]:not([hidden]):not([data-side="free"]) { animation: coach-nudge 1.6s ease-in-out infinite; }
+}
+@keyframes coach-nudge { 50% { translate: var(--coach-nudge, 0 0); } }
+html[data-fx="low"] .coach-mark { background-image: none; }
 /* Points rising out of the pocket ride a small chip, so the number reads over every cloth. */
 .pocket-pop {
   position: fixed;
@@ -966,6 +1017,42 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 /* Phones have narrow plates: the break and the snookers needed stack. */
 :root[data-layout^="phone"] header.game-hud #score .player-run { flex-direction: column; gap: 0; border-radius: 8px; }
 :root[data-layout^="phone"] header.game-hud #score .player-run > span + span { padding-left: 0; border-left: 0; }
+/* Pocket Rush: a multiplier chip on the rail by each pocket (the ×5 in gold), the plate with the rack and the
+   lives left, the score on the result card and the world's top five beneath it. Still, so nothing to calm. */
+.rush-pockets[hidden], .rush-pocket[hidden] { display: none; }
+.rush-pocket {
+  position: fixed;
+  /* Under the points rising from a pocket (2) and the result card (3). */
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  padding: 1px 6px;
+  border: 1px solid var(--brass-lo);
+  border-radius: 999px;
+  background: var(--pane-strong);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+  color: var(--ink);
+  font: 800 .72rem/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.rush-pocket[data-multiplier="5"] { border-color: var(--ink-gold); color: var(--ink-gold); }
+header.game-hud #score .rush-plate { cursor: default; }
+.rush-lives { display: flex; align-items: center; gap: 4px; }
+.rush-life { flex: none; width: 9px; height: 9px; border: 1px solid var(--ink-gold); border-radius: 50%; }
+.rush-life[data-left] { background: var(--ink-gold); }
+.game-notice[data-mode="rush"] #noticeTitle { color: var(--ink-gold); font-variant-numeric: tabular-nums; }
+.result-rush-best:not([hidden]) { display: grid; gap: 4px; padding: 6px 8px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); }
+.result-rush-best[hidden] { display: none; }
+.result-rush-heading { color: var(--ink-soft); font: 700 .62rem var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.result-rush-best ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.result-rush-best li { display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 2px 0; border-radius: 4px; }
+.result-rush-place { color: var(--ink-soft); font-size: .62rem; }
+.result-rush-score { max-width: 100%; overflow: hidden; color: var(--ink); font: 800 .9rem/1.1 var(--display); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.result-rush-best li[data-current] { box-shadow: inset 0 0 0 1px var(--ink-gold); }
+.result-rush-best li[data-current] .result-rush-score { color: var(--ink-gold); }
 /* Match intro: the bill for tonight's game. */
 .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, rgba(16, 52, 40, .92), rgba(4, 12, 9, .97) 75%); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .match-intro[data-kind="final"]:not([hidden]) { background: radial-gradient(ellipse at center, rgba(74, 52, 12, .92), rgba(4, 12, 9, .97) 72%); }
@@ -1017,6 +1104,9 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 .result-stars .star { width: clamp(44px, 14vw, 58px); height: clamp(44px, 14vw, 58px); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .45)); }
 .result-reward { display: inline-flex; align-items: center; justify-self: center; gap: 8px; padding: 5px 16px 5px 8px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); color: var(--ink-gold); font: 800 1.35rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .result-reward[hidden] { display: none; }
+/* "Ease up" after two losses in a row: the key says what it does in a second, quieter line. */
+.game-notice .result-ease-up:not([hidden]) { display: grid; justify-items: center; gap: 1px; padding-block: 6px; }
+.game-notice .result-ease-up small { color: var(--ink-soft); font-size: .72rem; line-height: 1.3; white-space: normal; text-wrap: balance; }
 /* After a loss, the best thing the match said about the player. */
 .result-cheer:not([hidden]) { color: var(--ink-gold); font: 700 .95rem/1.3 var(--display); letter-spacing: .02em; text-wrap: balance; }
 /* Match stats: one compact recessed row, so the card still fits a phone held sideways. */

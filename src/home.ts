@@ -274,6 +274,8 @@ function savedSession(game: Game): typeof launch | undefined {
       return { mode: { kind: 'training', game, opponent: mode.opponent, difficulty: mode.difficulty, ...(mode.quick === true ? { quick: true } : {}) }, state: saved.state };
     }
     if (mode?.kind === 'daily' && validDaily(mode.date, game)) return { mode: { kind: 'daily', game, date: mode.date }, state: saved.state };
+    // Pocket Rush is played on the eight-ball table and always carries its own score and lives.
+    if (game === 'pool' && mode?.kind === 'rush' && saved.state.rush) return { mode: { kind: 'rush', game: 'pool' }, state: saved.state };
     if (mode?.kind === 'challenge' && getChallenge(game, mode.challenge)) {
       return { mode: { kind: 'challenge', game, challenge: mode.challenge }, state: saved.state };
     }
@@ -283,7 +285,8 @@ function savedSession(game: Game): typeof launch | undefined {
       const stage = mode.stage ?? 0;
       const fullMatch = mode.game === game || (game === 'pool' && mode.game === undefined && (stage === 0 || stage === 7));
       if (fullMatch && Number.isInteger(stage) && careerStageStatus(city, stage, careerProgress(game), game) !== 'Locked' && (mode.stage !== undefined || !saved.state.finished)) {
-        return { mode: { kind: 'computer', game, city, stage, matchId: mode.matchId }, state: saved.state };
+        // An eased-up rematch stays relaxed when it is resumed.
+        return { mode: { kind: 'computer', game, city, stage, matchId: mode.matchId, ...(mode.relaxed === true ? { relaxed: true } : {}) }, state: saved.state };
       }
     }
   } catch {}
@@ -295,6 +298,7 @@ export function labelGame(mode: Mode) {
     : mode.kind === 'challenge' ? t(getChallenge(mode.game, mode.challenge)!.title)
     : mode.kind === 'daily' ? t('Daily Table #{number}', { number: dailyNumber(dayDate(mode.date) ?? new Date()) })
     : mode.kind === 'training' ? (mode.quick ? t('Quick Play') : t('Training')) + (mode.game === 'nineball' ? ' · ' + t('9-Ball') : '')
+    : mode.kind === 'rush' ? t('Pocket Rush')
     : t('Invite play');
   document.querySelector<HTMLElement>('#gameCity')!.textContent = name;
   document.querySelector<HTMLElement>('#gameMenuContext')!.textContent = name;
@@ -353,6 +357,8 @@ export async function chooseGame() {
     const gameName = () => t(gameLabel(game));
 
     const gameButtons = [...modes.querySelectorAll<HTMLButtonElement>('button[data-game]')];
+    const rushCard = document.querySelector<HTMLButtonElement>('#rushModeCard')!;
+    rushCard.querySelector<HTMLElement>('.mode-art')!.innerHTML = '<svg class="art" viewBox="-38 -38 76 82" aria-hidden="true" focusable="false">' + ballArtwork(8) + '</svg>';
     // Each game is picked by its own ball: the eight, the nine and a snooker red.
     for (const button of gameButtons) {
       const ball = button.dataset.game === 'snooker' ? ballArtwork(1, true) : ballArtwork(button.dataset.game === 'nineball' ? 9 : 8);
@@ -381,6 +387,13 @@ export async function chooseGame() {
       });
       document.querySelector<HTMLElement>('#challengesModeProgress')!.textContent = game === 'nineball' ? ''
         : t('{stars} of {total} stars', { stars: gameStars(game), total: starTotal });
+      // Pocket Rush always plays on the eight-ball table, whichever game is picked; an unfinished one resumes.
+      const rushSession = savedSession('pool');
+      const rushUnfinished = rushSession?.mode.kind === 'rush' && !rushSession.state?.finished ? rushSession : undefined;
+      const bestRush = profileSnapshot().records.bestRush;
+      document.querySelector<HTMLElement>('#rushModeProgress')!.textContent = [game === 'pool' ? '' : t('8-Ball table'),
+        rushUnfinished ? t('Resume') : bestRush ? t('Best: {score}', { score: formatNumber(bestRush) }) : ''].filter(Boolean).join(' · ');
+      rushCard.onclick = () => rushUnfinished ? resolve(rushUnfinished) : start({ kind: 'rush', game: 'pool' });
       const session = savedSession(game);
       resume.hidden = !session;
       resume.onclick = session ? () => resolve(session) : null;

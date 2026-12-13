@@ -202,6 +202,22 @@ A solo score attack on the pool table. Fifteen balls, the cue ball in hand behin
   lock (Android, installed apps); where it cannot, a dismissable "Turn your phone" hint appears.
 - The manifest and the native configs allow every orientation.
 
+### 3.9 Onboarding and fairness
+
+- **First-run coach** (`src/coach.ts`, shown by `src/coach-mark.ts`): three coach marks, one at a time, each completed
+  by doing the gesture: "Drag on the table to aim" (first aim change), the pull-back tip worded for the control in use
+  (the shot bar, the shot rail, or Space once the player presses it; first shot), then "Tap the cue ball icon to add
+  spin" (opening the spin dialog, or two more shots). "Got it" skips a tip. Never on the opponent's turn, during a
+  replay, a dialog or the match intro, never online and never in TV mode. Stored once per device (`cue-master-coach-v1`).
+- **One-time rule cards**: the first ball in hand, the first foul (with the reason the game detected), the 8-ball group
+  assignment, calling the eight's pocket, the nine-ball lowest-ball rule and snooker's red-then-colour rule. One card at
+  a time, queued until the balls stop, put away by "Got it" or the player's next shot. Stored per device
+  (`cue-master-rules-v1`). Not in challenges, the Daily Table or Pocket Rush.
+- **Ease up** (`src/ease-up.ts`): losing the same Computer Career game twice in a row (counted per world, game, city
+  and stage; a win resets it) adds "Ease up" to the result card: the same game against a computer one step weaker
+  (never below Beginner). A relaxed win clears the stage and pays as usual; the intro, the objective line and the
+  result card say "Relaxed", a resumed match stays relaxed, and the next game is normal again.
+
 ## 4. Sources
 
 Mobile pool and competitive casual: Miniclip support centre (basic controls, spin, Pool Pass, leagues, XP, minigames,

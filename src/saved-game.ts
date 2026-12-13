@@ -2,6 +2,7 @@ import type { Ball } from './physics';
 import { shotHighlights, type ShotHighlight } from './shot-highlights';
 import type { Groups } from './pool-rules';
 import { validMatchStats, type MatchStats } from './match-stats';
+import { validRush, type RushState } from './pocket-rush';
 
 export interface SavedGame {
   version: 1; balls: Ball[]; snooker: boolean; nineBall?: boolean; versusComputer: boolean; onlineMode: boolean;
@@ -24,6 +25,8 @@ export interface SavedGame {
   /** Saves from before match stats load without these; the game mints an id and starts empty stats. */
   matchId?: string;
   stats?: MatchStats;
+  /** Pocket Rush: score, lives, rack, run and the pocket multipliers. Only an offline, solo eight-ball table carries it. */
+  rush?: RushState;
 }
 export function validGame(value: unknown): value is SavedGame {
   if (!value || typeof value !== 'object') return false;
@@ -59,5 +62,15 @@ export function validGame(value: unknown): value is SavedGame {
     && (s.placement === undefined || s.placement === 'break' || s.placement === 'foul')
     && Array.isArray(s.aim) && s.aim.length === 2 && s.aim.every(v => finite(v, 1)) && Math.hypot(...s.aim) > 0.9
     && Array.isArray(s.tip) && s.tip.length === 2 && s.tip.every(v => finite(v, 0.78))
-    && finite(s.strike, 0.2) && s.strike >= 0 && finite(s.shotPower, 1) && s.shotPower >= 0;
+    && finite(s.strike, 0.2) && s.strike >= 0 && finite(s.shotPower, 1) && s.shotPower >= 0
+    && (s.rush === undefined || validRushTable(s));
+}
+/** A Pocket Rush save: its own state, on a solo eight-ball table, with as many balls left as the table shows between shots. */
+function validRushTable(s: SavedGame) {
+  const rush = s.rush;
+  if (!validRush(rush) || s.snooker || s.nineBall || s.versusComputer || s.onlineMode || s.turn !== 0) return false;
+  // The game ends exactly when the last life goes, with no winner; only a finished game can hold a new high score.
+  if ((rush.lives === 0) !== s.finished || s.winner !== undefined || (rush.newBest && !s.finished)) return false;
+  const onTable = s.balls.filter((ball, index) => index > 0 && !ball.pocketed).length;
+  return s.rolling || s.strike > 0 ? onTable <= rush.left : onTable === rush.left;
 }

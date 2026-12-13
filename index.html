@@ -432,6 +432,14 @@
               <span class="mode-text" id="trainingModeText">Practice shots or play the computer at any difficulty.</span>
             </span>
           </button>
+          <button class="mode-card mode-rush" id="rushModeCard" type="button" aria-labelledby="rushModeTitle" aria-describedby="rushModeText rushModeProgress">
+            <span class="mode-art" aria-hidden="true"></span>
+            <span class="mode-copy">
+              <span class="mode-title" id="rushModeTitle">Pocket Rush</span>
+              <span class="mode-text" id="rushModeText">Score attack on the 8-ball table: three lives and pockets worth up to ×5.</span>
+              <span class="mode-progress" id="rushModeProgress"></span>
+            </span>
+          </button>
         </div>
         <section class="lobby-panel week-card" aria-labelledby="weekTitle">
           <div class="week-head"><h2 id="weekTitle">This week</h2><span class="week-reset">Resets Monday</span></div>
@@ -499,6 +507,7 @@
   </aside>
   <div id="orientationHint" class="orientation-hint" role="status" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-orbit"/></svg><span id="orientationHintText"></span><button class="ui-button toast-dismiss" id="dismissOrientationHint" type="button" aria-label="Dismiss notification"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div id="shotCallout" class="shot-callout" role="status" hidden></div>
+  <div id="coachMark" class="coach-mark" role="status" hidden><span class="coach-step"></span><p class="coach-text"></p><button class="ui-button coach-dismiss" type="button">Got it</button></div>
   <button id="matchIntro" class="match-intro" type="button" aria-label="Start match" hidden>
     <span class="intro-card">
       <span class="intro-eyebrow"></span>
@@ -547,6 +556,7 @@
     </div>
     <section id="noticeProgress" class="result-progress" aria-label="Cue Level progress" hidden></section>
     <button class="ui-button ui-button--primary" id="noticeRematch" type="button" hidden>Play again</button><button class="ui-button ui-button--primary" id="noticeCircuit" type="button" hidden>Return to cities</button><button class="ui-button" id="noticeRetry" type="button" hidden>Try again</button>
+    <button class="ui-button result-ease-up" id="noticeEaseUp" type="button" hidden><span>Ease up</span><small>The computer plays one step weaker for this game</small></button>
     <button class="ui-button" id="noticeNext" type="button" hidden>Next game</button>
     <button class="ui-button" id="noticeShop" type="button" hidden>Equipment shop</button>
     <button class="ui-button" id="noticeShare" type="button" hidden>Share result</button>

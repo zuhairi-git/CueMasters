@@ -174,6 +174,11 @@ const pairs = [
   // chip rising from a pocket, the near-miss callout, the loss line and the match stats row.
   ...['--ink-gold', '--ink-danger'].map(ink => ({ where: 'run and break tab under the active plate', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
   { where: 'points chip rising from a pocket', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'], finish: 'flat' },
+  // Pocket Rush: the multiplier chips on the rail by each pocket (the ×5 in gold), the life marks on its plate
+  // (marks, not text: 3:1), the score in gold on the result card and the world's top five in their well.
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'Pocket Rush multiplier chip by a pocket', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
+  { where: 'Pocket Rush life marks on the rack plate', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'], min: 3 },
+  ...['--ink', '--ink-soft', '--ink-gold'].map(ink => ({ where: 'Pocket Rush score and top five on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
   { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
   { where: 'encouraging line on a lost result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'] },
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'match stats row on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
@@ -188,6 +193,11 @@ const pairs = [
   // "Release to cancel" chip laid over the cue tray while a pull is too short to shoot.
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'turn-your-phone hint over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
   { where: 'release-to-cancel chip over the cue tray', themes: ['table'], ink: '--ink', on: ['--baize-deep', '--pane-strong'], over: ['felt'] },
+  // Onboarding and fairness: the coach mark and rule card over the cloth (its tip/"Good to know" label in gold),
+  // and the two-line "Ease up" key on the result card.
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'coach mark and rule card over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
+  ...['--control', '--hover'].flatMap(surface => ['--ink', '--ink-soft'].map(ink => (
+    { where: '"Ease up" key and its explanation on the result card (' + surface + ')', themes: ['table'], ink, on: [surface], over: ['none'] }))),
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'winning card while the band of light crosses it', themes: ['table'], ink, on: ['--pane-strong', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
   ...introWashes.flatMap(wash => mainInks.map(ink => (
     { where: 'match intro (' + wash + ')', themes: ['table'], ink, on: [wash], over: ['felt'], finish: 'flat' }))),

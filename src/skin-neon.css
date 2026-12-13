@@ -110,7 +110,7 @@
 }
 /* Everything drawn over the table uses the Soft Glow set in both themes. */
 /* @tokens gridtable */
-:root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --ink: #e6eaf4;
   --ink-soft: #b4bdd3;
   --ink-gold: #8fdcea;
@@ -147,7 +147,7 @@
 }
 
 /* The materials: flat panels drawn in a hairline of light, with one faint halo instead of a shadow stack. */
-:root[data-experience=neon], :root[data-experience=neon][data-theme], :root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=neon], :root[data-experience=neon][data-theme], :root[data-experience=neon] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Consolas, "Liberation Mono", monospace;
   --radius: 6px;
   --panel-radius: 8px;
@@ -184,7 +184,7 @@
 /* ---------- Panels ---------- */
 [data-experience=neon] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), .coach-mark:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 1px solid var(--brass-lo);
   border-radius: var(--panel-radius);
   background-image: none;

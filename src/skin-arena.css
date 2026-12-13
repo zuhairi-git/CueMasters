@@ -99,7 +99,7 @@
 }
 /* Everything drawn over the table is the Prime Time graphics package in both themes. */
 /* @tokens arenatable */
-:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --ink: #f2f5fa;
   --ink-soft: #c3ccda;
   --ink-gold: #ffd866;
@@ -135,7 +135,7 @@
 }
 
 /* The materials: flat graphics panels. A panel's rim is the red edge down its left side. */
-:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop) {
+:root[data-experience=arena], :root[data-experience=arena][data-theme], :root[data-experience=arena] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
   --radius: 3px;
   --panel-radius: 4px;
   --wood: none;
@@ -172,7 +172,7 @@
 /* ---------- Panels ---------- */
 [data-experience=arena] :is(.mode-card, .selection-card, .wallet-chip, .home-games, #setupStatus:not(:empty), .install-help, .home-kicker, .lobby-panel,
 .ui-dialog, .game-notice:not([hidden]), #pocketPicker:not([hidden]), .fullscreen-notice:not([hidden]), .shot-highlight:not([hidden]),
-.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
+.game-status-toast:not([hidden]), .orientation-hint:not([hidden]), .coach-mark:not([hidden]), footer.game-hud, .camera-zoom.game-hud) {
   border: 1px solid var(--edge-soft);
   border-radius: var(--panel-radius);
   background-image: none;
