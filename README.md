@@ -162,6 +162,48 @@ lightweight Canvas 2D renderer. All views use the same physics and match state.
   Pocketed balls are bright; balls still on the table appear faint. Ball in hand and
   the winning player also have explicit banners.
 
+## Progress, daily play and Pocket Rush
+
+The design and the research behind these features are in the [game design brief](docs/game-design-brief.md).
+Everything is offline and stored per world (`worldKey`).
+
+- **Cue Level.** Every finished match pays XP, losses included (`src/progression.ts`): a base for playing,
+  pots, the win, shot highlights, new stars and a first-match-of-the-day bonus. Levels carry titles and pay
+  100 coins into the career wallet of the game just played. The header chip opens the **Trophy Room**:
+  level, streak, records, lifetime stats per game, career titles and challenge stars, and **accolades**
+  (`src/achievements.ts`), each with bronze, silver and gold tiers and a progress bar.
+- **Today.** The top of the main screen holds **Quick Play** (one tap to a rack against the computer, pitched
+  by level and win rate, `src/today.ts`), the **Daily Table** and the **play streak**.
+- **Daily Table** (`src/daily.ts`). One challenge per local date, picked by a seed and mirrored, the same for
+  every player in a world that day. Rookie Monday to Wednesday, Pro Thursday and Friday, Master at the weekend;
+  pool and snooker alternate. The first attempt is the official result, replays only improve a practice best,
+  and the result can be shared as a spoiler-free line.
+- **Play streak.** Any finished match counts for the day. Every seventh streak day earns a chalk (two at most),
+  which saves a missed day automatically. Nothing is sold and nothing nags.
+- **This week** (`src/weekly.ts`). Three goals per ISO week, 100 XP each and a bonus with a chalk for all three.
+  The card says "Resets Monday"; there are no countdowns.
+- **Pocket Rush** (`src/pocket-rush.ts`). A solo score attack on the pool table: each pocket carries a
+  multiplier (×1 to ×5) that rotates clockwise after every pot, points are 10 × multiplier × run, three lives,
+  and a cleared rack pays a bonus and re-racks. The best five scores per world are kept.
+- **In the match.** A run chip (pool) or live break with "snookers needed" (snooker), score popups at the
+  pocket, a pot chime that climbs with the run, "So close!" on a jaw rattle, slow motion on a close match ball
+  (offline), the computer visibly lining up its shot, and a stats row on the result card (`src/match-stats.ts`).
+  The result card counts up the XP, fills the level bar and lists new bests, accolades and weekly goals.
+- **First-run coach and rule cards** (`src/coach.ts`) teach the controls by doing them and explain each rule the
+  first time it matters. After two straight losses on a career stage, **Ease up** offers the same game against a
+  computer one step weaker (`src/ease-up.ts`).
+
+## Phones in both orientations
+
+`src/layout.ts` is the one source of truth for the HUD: `phone-portrait` (600 px wide or less),
+`phone-landscape` (landscape and 520 px high or less) or `wide`, written to `html[data-layout]` for the
+stylesheets. Held sideways, a phone gets a slim header, the shot console as a rail on the side chosen in
+Settings → Controls and zoom with fine aim on the other side; the table is framed between the rails and inside
+the safe areas. Turning the phone cancels any drag in progress and keeps the match and the aim. Pinch zooms the
+table. **Settings → Screen** chooses Auto, Portrait or Landscape (`src/orientation.ts`); a fixed choice asks the
+browser to lock, and where it cannot, a dismissable hint asks the player to turn the phone. The manifest and the
+iOS configuration allow every orientation.
+
 ## Languages
 
 Choose **English** or **Suomi** above the game modes. The browser remembers your choice.
@@ -199,7 +241,9 @@ rules, saved-state validation, cue clearance, aiming guides, QR decoding and two
 online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing of the club
 skin (`src/skin.css`), every world laid over it (`src/skin-<id>.css`, seasons included) and the world gate
 (`src/gate.css`) against WCAG AA in all themes. `tests/worlds.test.mjs` and the `tests/world-*.test.mjs` files
-check that each world is complete, draws well-formed artwork and never shares progress with another. `npm run build` includes TypeScript
+check that each world is complete, draws well-formed artwork and never shares progress with another.
+`tests/translations.test.mjs` fails when a string passed to `t()` has no Finnish entry or a translation drops a placeholder.
+The progression, daily, weekly, match-stats, Pocket Rush, coach, layout and orientation modules each have their own tests. `npm run build` includes TypeScript
 checking. Visual and touch/camera review is manual.
 
 ## Audio
