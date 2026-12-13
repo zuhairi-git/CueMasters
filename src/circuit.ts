@@ -20,7 +20,10 @@ export type Mode =
   // The Daily Table: the date-seeded challenge from daily.ts, the same for every player in the world that day.
   | { kind: 'daily'; game: Game; date: string }
   | { kind: 'online'; city: City }
-  | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string };
+  // relaxed: the player chose "Ease up" after losing this stage twice; the computer plays one step weaker.
+  | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string; relaxed?: boolean }
+  // Pocket Rush: a solo score attack on the pool table (brief 3.7).
+  | { kind: 'rush'; game: 'pool' };
 
 const computerKey = worldKey('billiard-computer-circuit-v1');
 
