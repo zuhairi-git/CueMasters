@@ -14,8 +14,11 @@ export type Circuit = 'online' | 'computer';
 export type Progress = Record<string, { wins: number; losses: number }>;
 export type Mode =
   | { kind: 'casual' }
-  | { kind: 'training'; game: Game; opponent: 'solo' | 'computer'; difficulty: Difficulty }
+  // Quick Play is a training match against the computer, started in one tap from the lobby.
+  | { kind: 'training'; game: Game; opponent: 'solo' | 'computer'; difficulty: Difficulty; quick?: boolean }
   | { kind: 'challenge'; game: Game; challenge: string }
+  // The Daily Table: the date-seeded challenge from daily.ts, the same for every player in the world that day.
+  | { kind: 'daily'; game: Game; date: string }
   | { kind: 'online'; city: City }
   | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string };
 
