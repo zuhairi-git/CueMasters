@@ -23,5 +23,7 @@ Rules:
   visual, describe what changed and which screens/sizes to look at instead of checking it yourself.
 - Any change to colours, backgrounds, textures, surfaces, themes or text must also follow the `contrast` skill:
   `tests/contrast.test.mjs` (part of `npm test`) has to keep every text/surface pairing at WCAG AA.
+- Any change to the match HUD, scoreboard, ball-on chip, a game mode or its rules must also follow the
+  `ball-visibility` skill: ownership of the balls and the next ball stay visible on every device.
 - If a layout or gameplay value needs checking, do it with a test or a Node script against `src/`
   (see `tests/load-source.mjs`), not in a browser.
