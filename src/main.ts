@@ -2064,7 +2064,7 @@ function fineAimCoordinate(event: PointerEvent) {
   return fineAimHorizontal ? event.clientX : event.clientY;
 }
 function describeFineAim() {
-  fineAim.setAttribute('aria-label', t(fineAimAcross() ? 'Aim adjustment. Drag left or right, or use the arrow keys.' : 'Aim adjustment. Drag up or down, or use the arrow keys.'));
+  fineAim.setAttribute('aria-label', t(fineAimAcross() ? 'Aim adjustment. Drag left or right, tap the end arrows for a fine step, or use the arrow keys.' : 'Aim adjustment. Drag up or down, tap the end arrows for a fine step, or use the arrow keys.'));
 }
 describeFineAim();
 // A smaller ball leaves less room for error, so fine steps shrink with its cross-section.
@@ -2074,23 +2074,74 @@ function adjustFineAim(degrees: number) {
   aim.set(Math.sin(angle), 0, Math.cos(angle));
   coach.aimed();
 }
+// The chevrons at each end of the strip are step buttons: a tap nudges the aim by one fine step and a hold
+// repeats it, for precise aiming where a drag is too coarse. The zone reaches at least a full touch target in
+// from each end, and a drag that starts there still turns into an ordinary drag once it travels.
+const fineAimStep = 0.05;
+const fineAimStepZone = 44;
+const fineAimStepDelay = 380;
+const fineAimStepRepeat = 70;
+const fineAimDragSlop = 8;
+let fineAimStepTimer: number | undefined;
+let fineAimStepping: -1 | 1 | undefined;
+let fineAimStart = 0;
+function fineAimStepDirection(event: PointerEvent): -1 | 1 | undefined {
+  const box = fineAim.getBoundingClientRect();
+  const before = fineAim.querySelector('.aim-before')!.getBoundingClientRect();
+  const after = fineAim.querySelector('.aim-after')!.getBoundingClientRect();
+  const position = fineAimCoordinate(event);
+  const [start, end] = fineAimHorizontal ? [box.left, box.right] : [box.top, box.bottom];
+  const reach = Math.min((end - start) / 3, fineAimStepZone);
+  const beforeEdge = Math.max(start + reach, (fineAimHorizontal ? before.right : before.bottom) + 6);
+  const afterEdge = Math.min(end - reach, (fineAimHorizontal ? after.left : after.top) - 6);
+  // Left nudges the aim the same way as dragging left; up nudges it the same way as dragging up.
+  if (position <= beforeEdge) return fineAimHorizontal ? -1 : 1;
+  if (position >= afterEdge) return fineAimHorizontal ? 1 : -1;
+  return undefined;
+}
+function stepFineAim() {
+  if (fineAimStepping === undefined || !canFineAim()) return stopFineAimStep();
+  adjustFineAim(fineAimStepping * fineAimStep * fineAimScale());
+}
+function stopFineAimStep() {
+  window.clearTimeout(fineAimStepTimer);
+  window.clearInterval(fineAimStepTimer);
+  fineAimStepTimer = undefined;
+  fineAimStepping = undefined;
+  fineAim.classList.remove('is-stepping-before', 'is-stepping-after');
+}
 fineAim.onpointerdown = event => {
   if (!canFineAim() || aimPointer !== undefined || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   aimPointer = event.pointerId;
   fineAimHorizontal = fineAimAcross();
-  fineAimPosition = fineAimCoordinate(event);
+  fineAimPosition = fineAimStart = fineAimCoordinate(event);
   fineAim.setPointerCapture(event.pointerId);
+  const direction = fineAimStepDirection(event);
+  if (direction === undefined) return;
+  fineAimStepping = direction;
+  fineAim.classList.add((direction === -1) === fineAimHorizontal ? 'is-stepping-before' : 'is-stepping-after');
+  stepFineAim();
+  fineAimStepTimer = window.setTimeout(() => {
+    fineAimStepTimer = window.setInterval(stepFineAim, fineAimStepRepeat);
+  }, fineAimStepDelay);
 };
 fineAim.onpointermove = event => {
   if (!fineAim.hasPointerCapture(event.pointerId) || aimPointer !== event.pointerId) return;
   const position = fineAimCoordinate(event);
+  if (fineAimStepping !== undefined) {
+    if (Math.abs(position - fineAimStart) < fineAimDragSlop) return;
+    stopFineAimStep();
+  }
   const direction = fineAimHorizontal ? 1 : -1;
   if (canFineAim()) adjustFineAim((position - fineAimPosition) * direction * 0.08 * fineAimScale());
   fineAimPosition = position;
 };
 function endFineAim(event: PointerEvent) {
-  if (aimPointer === event.pointerId) aimPointer = undefined;
+  if (aimPointer === event.pointerId) {
+    aimPointer = undefined;
+    stopFineAimStep();
+  }
   if (fineAim.hasPointerCapture(event.pointerId)) fineAim.releasePointerCapture(event.pointerId);
 }
 fineAim.onpointerup = endFineAim;

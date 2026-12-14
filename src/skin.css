@@ -852,6 +852,9 @@ footer.game-hud #tip { border: 2px solid var(--brass); outline: 1px solid var(--
 #cameraZoom::-moz-range-thumb { background: var(--brass); box-shadow: 0 0 0 2px var(--pane-strong), 0 2px 3px rgba(0, 0, 0, .6); }
 #fineAim { border-color: var(--edge-soft); border-radius: 8px; background: var(--pane-strong); box-shadow: var(--well); color: var(--ink-soft); }
 #fineAim .ico { width: 11px; height: 11px; }
+/* The end chevrons step the aim: larger, and lit while held, so they read as tappable. */
+#fineAim .ico { width: 14px; height: 14px; transition: color .1s, transform .1s; }
+#fineAim.is-stepping-before .aim-before, #fineAim.is-stepping-after .aim-after { color: var(--ink-gold); scale: 1.35; }
 body.tv-mode #tvStep, body.tv-mode #tvHelp { color: var(--ink); }
 body.tv-mode #tvPower { color: var(--ink-link); }
 
