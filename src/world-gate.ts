@@ -200,6 +200,11 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       progress.textContent = standing;
       door.querySelector<HTMLElement>('.world-door__cta')!.textContent = translate(here ? 'Keep playing' : door.dataset.cta ?? 'Enter');
       door.toggleAttribute('data-here', here);
+      // Pointing at a door, or tabbing to it, brings up that world's backgrounds and panels below, even when
+      // every door fits on screen and none is scrolled to the middle. It stays up when the pointer leaves,
+      // so the player can go down and pick one.
+      door.onpointerenter = () => renderBackdrops(gate, id);
+      door.onfocus = () => renderBackdrops(gate, id);
       door.onclick = () => {
         if (id === experience && returning) { close(); return; }
         if (options.leaving?.confirm && id !== experience) { ask(door, id); return; }
