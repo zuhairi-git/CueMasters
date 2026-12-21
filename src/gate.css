@@ -426,3 +426,95 @@ button.world-chip[aria-disabled="true"] { border-style: dashed; cursor: not-allo
 .menu-switch-world { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 12px; }
 .world-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .world-row strong { display: block; }
+
+/* ---------- Lobby backgrounds (lobby-backdrop.ts) ---------- */
+/* One pattern per option, drawn from three colours: the world's page, its glow and its faint "bubble" ink.
+   On the lobby they are the world's own tokens, so every theme of a world keeps its contrast; on the
+   gate's previews they are that world's default colours (its skin isn't loaded while another world plays). */
+html .city-picker[data-bd] { --bd-page: var(--page); --bd-glow: var(--page-glow); --bd-bubble: var(--bubble); }
+.backdrop-swatch[data-bd^="cartoon-"] { --bd-page: #8fdcff; --bd-glow: #a9e6ff; --bd-bubble: rgba(255, 255, 255, .45); }
+.backdrop-swatch[data-bd^="neon-"] { --bd-page: #0d0f1c; --bd-glow: #1a1e3a; --bd-bubble: rgba(127, 211, 227, .14); }
+.backdrop-swatch[data-bd^="arena-"] { --bd-page: #0a0f18; --bd-glow: #16263d; --bd-bubble: rgba(255, 255, 255, .07); }
+:is(html .city-picker, .backdrop-swatch)[data-bd] { background-color: var(--bd-page); background-size: auto; }
+/* Toon Town */
+:is(html .city-picker, .backdrop-swatch)[data-bd="cartoon-sunburst"] {
+  background-image: radial-gradient(circle at 50% 24%, transparent 0 34%, var(--bd-page) 88%), repeating-conic-gradient(from 0deg at 50% 24%, var(--bd-glow) 0 9deg, var(--bd-page) 9deg 18deg);
+}
+:is(html .city-picker, .backdrop-swatch)[data-bd="cartoon-polka"] {
+  background-image: radial-gradient(circle, var(--bd-bubble) 0 22%, transparent 24%), radial-gradient(circle, var(--bd-bubble) 0 22%, transparent 24%), radial-gradient(ellipse at 50% 20%, var(--bd-glow), var(--bd-page) 75%);
+  background-size: 48px 48px, 48px 48px, auto;
+  background-position: 0 0, 24px 24px, center;
+}
+.backdrop-swatch[data-bd="cartoon-polka"] { background-size: 16px 16px, 16px 16px, auto; background-position: 0 0, 8px 8px, center; }
+:is(html .city-picker, .backdrop-swatch)[data-bd="cartoon-candy"] {
+  background-image: radial-gradient(ellipse at 50% 20%, transparent 30%, var(--bd-page) 90%), repeating-linear-gradient(135deg, var(--bd-glow) 0 26px, var(--bd-page) 26px 52px);
+}
+.backdrop-swatch[data-bd="cartoon-candy"] { background-image: repeating-linear-gradient(135deg, var(--bd-glow) 0 7px, var(--bd-page) 7px 14px); }
+:is(html .city-picker, .backdrop-swatch)[data-bd="cartoon-sky"] { background-image: radial-gradient(ellipse 90% 70% at 50% 10%, var(--bd-glow), var(--bd-page) 70%); }
+/* Neon */
+:is(html .city-picker, .backdrop-swatch)[data-bd="neon-grid"] {
+  background-image: linear-gradient(var(--bd-bubble) 1px, transparent 1px), linear-gradient(90deg, var(--bd-bubble) 1px, transparent 1px), radial-gradient(ellipse at 50% 0%, var(--bd-glow), var(--bd-page) 70%);
+  background-size: 44px 44px, 44px 44px, auto;
+}
+.backdrop-swatch[data-bd="neon-grid"] { background-size: 10px 10px, 10px 10px, auto; }
+:is(html .city-picker, .backdrop-swatch)[data-bd="neon-horizon"] {
+  background-image: linear-gradient(180deg, transparent 58%, var(--bd-page) 58.5%, transparent 59%), repeating-linear-gradient(180deg, transparent 0 18px, var(--bd-bubble) 18px 19px), radial-gradient(ellipse 70% 45% at 50% 60%, var(--bd-glow), var(--bd-page) 75%);
+}
+.backdrop-swatch[data-bd="neon-horizon"] { background-image: repeating-linear-gradient(180deg, transparent 0 5px, var(--bd-bubble) 5px 6px), radial-gradient(ellipse 70% 45% at 50% 60%, var(--bd-glow), var(--bd-page) 75%); }
+:is(html .city-picker, .backdrop-swatch)[data-bd="neon-pixels"] {
+  background-image: radial-gradient(circle, var(--bd-bubble) 0 1.5px, transparent 2px), radial-gradient(ellipse at 50% 0%, var(--bd-glow), var(--bd-page) 70%);
+  background-size: 18px 18px, auto;
+}
+.backdrop-swatch[data-bd="neon-pixels"] { background-size: 6px 6px, auto; }
+:is(html .city-picker, .backdrop-swatch)[data-bd="neon-haze"] { background-image: radial-gradient(ellipse 60% 50% at 20% 10%, var(--bd-glow), transparent 70%), radial-gradient(ellipse 60% 50% at 85% 90%, var(--bd-glow), transparent 70%); }
+/* Arena */
+:is(html .city-picker, .backdrop-swatch)[data-bd="arena-floodlight"] {
+  background-image: repeating-linear-gradient(115deg, var(--bd-bubble) 0 2px, transparent 2px 26px), radial-gradient(ellipse 80% 60% at 50% 0%, var(--bd-glow), var(--bd-page) 72%);
+}
+.backdrop-swatch[data-bd="arena-floodlight"] { background-image: repeating-linear-gradient(115deg, var(--bd-bubble) 0 1px, transparent 1px 7px), radial-gradient(ellipse 80% 60% at 50% 0%, var(--bd-glow), var(--bd-page) 72%); }
+:is(html .city-picker, .backdrop-swatch)[data-bd="arena-carbon"] {
+  background-image: repeating-linear-gradient(45deg, var(--bd-bubble) 0 3px, transparent 3px 6px), repeating-linear-gradient(-45deg, var(--bd-bubble) 0 3px, transparent 3px 6px), radial-gradient(ellipse at 50% 0%, var(--bd-glow), var(--bd-page) 70%);
+}
+:is(html .city-picker, .backdrop-swatch)[data-bd="arena-spotlights"] {
+  background-image: conic-gradient(from 160deg at 12% -5%, transparent 0 10deg, var(--bd-glow) 18deg 30deg, transparent 38deg), conic-gradient(from 170deg at 88% -5%, transparent 0 12deg, var(--bd-glow) 20deg 32deg, transparent 40deg), linear-gradient(var(--bd-page), var(--bd-page));
+}
+:is(html .city-picker, .backdrop-swatch)[data-bd="arena-night"] { background-image: radial-gradient(ellipse 120% 40% at 50% 110%, var(--bd-glow), var(--bd-page) 70%); }
+
+/* The strip under the carousel: the backgrounds of the world in the middle. */
+.world-gate__backdrops { display: grid; justify-items: center; gap: 8px; width: min(100%, 560px); }
+.world-gate__backdrops:not([data-world]) { visibility: hidden; }
+.world-gate__backdrop-label { color: var(--ink-soft); font: 800 .68rem/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.world-gate__swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.world-gate__swatch {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 84px;
+  padding: 4px 4px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-soft);
+  font: 700 .7rem/1.15 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.world-gate__swatch .backdrop-swatch { display: block; position: relative; width: 72px; height: 46px; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18), 0 4px 10px rgba(0, 0, 0, .35); }
+.world-gate__swatch[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+.world-gate__swatch:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+@media (hover: hover) { .world-gate__swatch:hover { color: var(--ink); } }
+@media (max-width: 420px) { .world-gate__swatch { width: 70px; } .world-gate__swatch .backdrop-swatch { width: 60px; height: 40px; } }
+@media (max-height: 640px) { .world-gate__backdrops { display: none; } }
+
+/* A door whose world has a match waiting. */
+.world-door__saved:not([hidden]) {
+  display: inline-block;
+  justify-self: start;
+  width: fit-content;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: 800 .66rem/1.2 system-ui, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}

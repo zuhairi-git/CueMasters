@@ -1,14 +1,24 @@
 import { createCircuit, playerIdFor } from './circuit.mjs';
 import { allowsOrigin } from './origins.mjs';
 import { WebSocketServer, WebSocket } from 'ws';
-import { expireShotClock, pauseShotClock, resumeShotClock, shotTimeMs, updateShotClock } from './shot-clock.mjs';
+import { autopilotFor } from './bots.mjs';
+import { expireShotClock, introGraceMs, pauseShotClock, resumeShotClock, shotTimeMs, updateShotClock } from './shot-clock.mjs';
 
-export function attachOnline(server, circuit = createCircuit()) {
+const avatarPattern = /^member-\d{1,2}(-tone-\d)?$/;
+const cleanAvatar = value => typeof value === 'string' && avatarPattern.test(value) ? value : undefined;
+
+/**
+ * league (optional, see league.mjs): ranks every city match, and when a player has waited
+ * botWaitMs in a city queue with nobody to play, seats one of the league's bots opposite them.
+ * The player's device is the host either way; it plays the bot's shots with the autopilot it is sent.
+ */
+export function attachOnline(server, circuit = createCircuit(), { league, botWaitMs = 8000 } = {}) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
   const players = new Map();
   const rooms = new Map();
   const queues = new Map();
   const dequeue = ws => {
+    clearTimeout(ws.botTimer);
     queues.get(ws.cityQueue)?.delete(ws);
     ws.cityQueue = undefined;
   };
@@ -26,13 +36,30 @@ export function attachOnline(server, circuit = createCircuit()) {
       if (host?.peer) { send(host, { type: 'timeout', turn: room.clock.turn }); sendClock(room); }
     }
   };
+  // A bot never has a socket: this stands in for it at the table and drops whatever is sent to it.
+  const botSeat = room => room.botSeat ??= { bot: true, playerId: room.bot.id, playerName: room.bot.name, avatar: room.bot.avatar, readyState: -1 };
+  const seatOf = (room, id) => room.bot?.id === id ? botSeat(room) : players.get(id);
   const settle = (room, winner) => {
-    try { return circuit.finish(room, winner); }
+    const settled = Boolean(room.result);
+    let result;
+    try { result = circuit.finish(room, winner); }
     catch (error) {
       console.error('Could not save tournament result:', error);
       for (const id of [room.hostId, room.guestId]) send(players.get(id) ?? {}, { type: 'circuit-save-error' });
     }
+    if (result && league && !settled) {
+      try {
+        room.ranking = league.record(room, winner, { firstWin: result.firstWin });
+        for (const id of [room.hostId, room.guestId]) {
+          const ws = players.get(id);
+          if (ws) league.noteProfile(id, { name: ws.playerName, avatar: ws.avatar });
+        }
+      } catch (error) { console.error('Could not save ranking:', error); }
+    }
+    if (room.bot) league?.release(room.bot.id);
+    return result;
   };
+  const rankOf = id => league ? (({ rank, rating, tier }) => ({ rank, rating, tier }))(league.profile(id)) : undefined;
   const sendDeparture = room => {
     const departure = room.departure;
     const remaining = Math.max(0, departure.deadline - Date.now());
@@ -59,7 +86,11 @@ export function attachOnline(server, circuit = createCircuit()) {
       const winnerId = seat === 0 ? room.guestId : room.hostId;
       if (room.state?.finished) {
         rooms.delete(winnerId);
+        if (room.bot) league?.release(room.bot.id);
         if (peer) send(peer, { type: 'ended', message: 'Opponent left. Create a new invite to play again.' });
+      } else if (room.bot) {
+        // Walking away from a bot concedes the match straight away; there is nobody to wait for.
+        settle(room, 1 - seat);
       } else {
         const now = Date.now();
         const clock = room.clock;
@@ -74,7 +105,7 @@ export function attachOnline(server, circuit = createCircuit()) {
     send(ws, { type: 'left' });
   };
   const pair = room => {
-    const host = players.get(room.hostId), guest = players.get(room.guestId);
+    const host = players.get(room.hostId), guest = seatOf(room, room.guestId);
     if (!host || !guest) return;
     host.peer = guest;
     guest.peer = host;
@@ -82,11 +113,23 @@ export function attachOnline(server, circuit = createCircuit()) {
     host.isHost = true;
     guest.isHost = false;
     resumeShotClock(room);
+    if (!room.state) room.graceUntil = Date.now() + introGraceMs;
     const match = { type: 'paired', resume: Boolean(room.state), state: room.state, city: room.city, result: room.result };
-    send(host, { ...match, seat: 0, peerId: guest.playerId, peerName: guest.playerName });
-    send(guest, { ...match, seat: 1, peerId: host.playerId, peerName: host.playerName });
+    const ranks = room.city ? { host: rankOf(host.playerId), guest: rankOf(guest.playerId) } : {};
+    send(host, { ...match, seat: 0, peerId: guest.playerId, peerName: guest.playerName, peerAvatar: guest.avatar, rank: ranks.host, peerRank: ranks.guest, autopilot: room.bot ? autopilotFor(room.bot) : undefined });
+    send(guest, { ...match, seat: 1, peerId: host.playerId, peerName: host.playerName, peerAvatar: host.avatar, rank: ranks.guest, peerRank: ranks.host });
     sendClock(room);
     if (room.clock?.expired) send(host, { type: 'timeout', turn: room.clock.turn });
+  };
+  // Nobody else came to this city in time: sit a bot down opposite the waiting player.
+  const seatBot = (ws, city) => {
+    if (ws.cityQueue !== city || rooms.has(ws.playerId) || ws.readyState !== WebSocket.OPEN) return;
+    const bot = league.pickOpponent(ws.playerId, city);
+    if (!bot) { ws.botTimer = setTimeout(() => seatBot(ws, city), botWaitMs); return; }
+    dequeue(ws);
+    const room = { hostId: ws.playerId, guestId: bot.id, city, bot, updated: Date.now() };
+    rooms.set(ws.playerId, room);
+    pair(room);
   };
   server.on('upgrade', (request, socket, head) => {
     if (request.url?.split('?')[0] !== '/play') return;
@@ -110,6 +153,7 @@ export function attachOnline(server, circuit = createCircuit()) {
         if (players.has(id)) { send(ws, { type: 'error', message: 'This player ID is already open in another tab.' }); ws.close(); return; }
         ws.playerId = id;
         ws.playerName = typeof data.name === 'string' ? data.name.trim().slice(0, 24) || 'Player' : 'Player';
+        ws.avatar = cleanAvatar(data.avatar);
         players.set(id, ws);
         clearTimeout(registrationTimeout);
         send(ws, { type: 'registered', playerId: id });
@@ -137,10 +181,12 @@ export function attachOnline(server, circuit = createCircuit()) {
           queue.add(ws);
           ws.cityQueue = data.city;
           send(ws, { type: 'city-waiting' });
+          if (league) ws.botTimer = setTimeout(() => seatBot(ws, data.city), botWaitMs);
           return;
         }
         dequeue(host);
         const room = { hostId: host.playerId, guestId: ws.playerId, city: data.city, updated: Date.now() };
+        // Real players go first: whoever was waiting longest is matched with the newcomer.
         rooms.set(host.playerId, room);
         rooms.set(ws.playerId, room);
         pair(room);
@@ -170,8 +216,8 @@ export function attachOnline(server, circuit = createCircuit()) {
           if (room.city && data.state?.finished === true && (winner === 0 || winner === 1)) {
             const result = settle(room, winner);
             if (result) {
-              send(ws, { type: 'circuit-result', result });
-              send(ws.peer, { type: 'circuit-result', result });
+              send(ws, { type: 'circuit-result', result, ranking: room.ranking?.[ws.playerId] });
+              send(ws.peer, { type: 'circuit-result', result, ranking: room.ranking?.[ws.peer.playerId] });
             }
           }
           if (Date.now() - (room.lastClockSent ?? 0) >= 500) { sendClock(room); room.lastClockSent = Date.now(); }
@@ -183,7 +229,8 @@ export function attachOnline(server, circuit = createCircuit()) {
         else send(ws.peer, { type: 'input', input: data.input });
       } else if (data.type === 'profile') {
         if (typeof data.name === 'string') ws.playerName = data.name.trim().slice(0, 24) || 'Player';
-        if (ws.peer) send(ws.peer, { type: 'profile', name: ws.playerName });
+        if ('avatar' in data) ws.avatar = cleanAvatar(data.avatar);
+        if (ws.peer) send(ws.peer, { type: 'profile', name: ws.playerName, avatar: ws.avatar });
       } else if (data.type === 'leave') leave(ws);
     });
     ws.on('close', () => {
@@ -202,7 +249,10 @@ export function attachOnline(server, circuit = createCircuit()) {
     ws.on('error', () => {});
   });
   const heartbeat = setInterval(() => {
-    for (const [id, room] of rooms) if (Date.now() - room.updated > 10 * 60 * 1000) rooms.delete(id);
+    for (const [id, room] of rooms) if (Date.now() - room.updated > 10 * 60 * 1000) {
+      rooms.delete(id);
+      if (room.bot) league?.release(room.bot.id);
+    }
     for (const ws of sockets.clients) {
       if (!ws.alive) { ws.terminate(); continue; }
       ws.alive = false;

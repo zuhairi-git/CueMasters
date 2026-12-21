@@ -10,6 +10,7 @@ import { icon } from './icons';
 import { installSettingsTabs, setSwitch } from './settings-tabs';
 import { menuSoundsEnabled, setGraphicsFeel, setMenuSounds } from './feel';
 import { haptic, hapticsEnabled, hapticsSupported, pullSensitivity, setHaptics, setPullSensitivity } from './touch-feel';
+import { chooseBackdrop, savedBackdrop } from './lobby-backdrop';
 
 const tvKey = 'billiard-tv';
 const soundKey = '3dbilliard-sound';
@@ -229,16 +230,15 @@ function installHomeBackground(settings: HTMLDialogElement) {
     renderName();
   }
 
-  try {
-    const saved = localStorage.getItem(backgroundKey);
-    const choice = choices.find(button => button.dataset.backgroundChoice === saved);
-    if (choice) apply(choice);
-  } catch {}
+  // The club's background is also chosen on the world gate (lobby-backdrop.ts): both stay in step.
+  const show = (id: string) => { const choice = choices.find(button => button.dataset.backgroundChoice === id); if (choice) apply(choice); };
+  show(savedBackdrop('premium'));
+  window.addEventListener('cue-home-background', event => show((event as CustomEvent<string>).detail));
 
   for (const choice of choices) {
     choice.onclick = () => {
       apply(choice);
-      try { localStorage.setItem(backgroundKey, backdrop.dataset.background!); } catch {}
+      chooseBackdrop('premium', choice.dataset.backgroundChoice!);
     };
   }
   for (const option of screenOptions) {

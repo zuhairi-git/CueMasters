@@ -79,6 +79,30 @@ header.game-hud > .game-heading {
   font-size: .8rem;
 }
 .online-medals li span { color: #e4b757; }
+.online-ladder ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.online-ladder li {
+  display: grid;
+  grid-template-columns: 2.6em 28px minmax(0, 1fr);
+  grid-template-areas: "place face name" "place face detail";
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: .8rem;
+}
+.online-ladder .ladder-place { grid-area: place; font-weight: 700; font-variant-numeric: tabular-nums; }
+.online-ladder .ladder-avatar { grid-area: face; width: 28px; height: 28px; }
+.online-ladder .ladder-avatar .avatar-illustration { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.online-ladder .ladder-avatar svg { width: 100%; height: 100%; }
+.online-ladder .ladder-name { grid-area: name; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-ladder .ladder-detail { grid-area: detail; font-size: .72rem; font-variant-numeric: tabular-nums; }
 .brand-ball {
   display: grid;
   place-items: center;
@@ -728,3 +752,62 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
 .game-hud .score-ball.just-potted { animation: tray-pop .26s cubic-bezier(.3, 1.6, .5, 1); }
 @media (prefers-reduced-motion: reduce) { .pot-flight { display: none; } .game-hud .score-ball.just-potted { animation: none; } }
 html[data-fx="low"] .game-hud .score-ball.just-potted { animation: none; }
+
+/* ---------- Matchmaking radar (Online dialog, while the server looks for an opponent) ---------- */
+.match-search:not([hidden]) { display: grid; justify-items: center; gap: 8px; margin: 4px 0 14px; text-align: center; }
+.search-radar {
+  position: relative;
+  width: 176px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink-gold) 14%, transparent), transparent 70%), var(--pane-inset);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink-gold) 45%, transparent), 0 0 24px color-mix(in srgb, var(--ink-gold) 18%, transparent);
+}
+.search-ring { position: absolute; inset: 0; margin: auto; border: 1px solid color-mix(in srgb, var(--ink-gold) 30%, transparent); border-radius: 50%; }
+.search-ring:nth-child(1) { width: 34%; height: 34%; }
+.search-ring:nth-child(2) { width: 62%; height: 62%; }
+.search-ring:nth-child(3) { width: 90%; height: 90%; }
+.search-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--ink-gold) 55%, transparent), transparent 70deg, transparent);
+  animation: search-sweep 2.4s linear infinite;
+}
+.search-me, .search-face { position: absolute; display: block; overflow: hidden; border-radius: 50%; }
+.search-me { inset: 0; width: 52px; height: 52px; margin: auto; box-shadow: 0 0 0 2px var(--ink-gold), 0 4px 12px rgba(0, 0, 0, .45); }
+.search-me::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink-gold) 60%, transparent);
+  animation: search-ping 1.6s ease-out infinite;
+}
+.search-face { width: 30px; height: 30px; opacity: 0; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink-gold) 70%, transparent); }
+.search-face[data-spot="0"] { top: 10%; left: 58%; }
+.search-face[data-spot="1"] { top: 56%; left: 76%; }
+.search-face[data-spot="2"] { top: 70%; left: 22%; }
+.search-face[data-spot="3"] { top: 20%; left: 12%; }
+.search-face.is-blip { animation: search-blip 2s ease-in-out both; }
+.search-me .avatar-illustration, .search-face .avatar-illustration { display: block; width: 100%; height: 100%; }
+.search-me svg, .search-face svg { width: 100%; height: 100%; }
+.search-title { margin: 4px 0 0; font: 800 1.05rem var(--display); letter-spacing: .03em; }
+.search-dots span { animation: search-dot 1.2s ease-in-out infinite; }
+.search-dots span:nth-child(2) { animation-delay: .2s; }
+.search-dots span:nth-child(3) { animation-delay: .4s; }
+.search-detail { margin: 0; font-variant-numeric: tabular-nums; }
+@keyframes search-sweep { to { transform: rotate(360deg); } }
+@keyframes search-ping { 70%, 100% { box-shadow: 0 0 0 22px transparent; } }
+@keyframes search-blip { 0% { opacity: 0; transform: scale(.4); } 18%, 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.85); } }
+@keyframes search-dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .search-sweep, .search-me::after, .search-dots span { animation: none; }
+  .search-face.is-blip { animation: none; opacity: 1; }
+}
+
+/* ---------- Match found: the online bill flips to a go signal ---------- */
+.intro-title.is-go { animation: intro-go .55s var(--press, ease-out) both; }
+@keyframes intro-go { 0% { transform: scale(1.5); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .intro-title.is-go { animation: none; } }

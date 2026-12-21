@@ -85,3 +85,21 @@ test('fi.json states every source once, one pair per line', async () => {
   assert.deepEqual(repeated, []);
   assert.equal(sources.length, Object.keys(finnish).length);
 });
+
+test('every other locale translates exactly the Finnish sources and keeps their placeholders', async () => {
+  const files = (await readdir(new URL('locales/', root))).filter(file => file.endsWith('.json') && file !== 'fi.json');
+  assert.ok(files.length >= 8, `only ${files.length} extra locales`);
+  for (const file of files) {
+    const catalog = JSON.parse(await readFile(new URL(`locales/${file}`, root), 'utf8'));
+    const missing = Object.keys(finnish).filter(source => !Object.prototype.hasOwnProperty.call(catalog, source));
+    const extra = Object.keys(catalog).filter(source => !Object.prototype.hasOwnProperty.call(finnish, source));
+    const broken = Object.entries(catalog).filter(([source, translated]) => placeholders(source).join() !== placeholders(translated).join());
+    assert.deepEqual({ file, missing, extra, broken }, { file, missing: [], extra: [], broken: [] });
+  }
+});
+
+test('the language picker offers every locale file', async () => {
+  const i18n = await readFile(new URL('i18n.ts', root), 'utf8');
+  const files = (await readdir(new URL('locales/', root))).filter(file => file.endsWith('.json'));
+  for (const file of files) assert.match(i18n, new RegExp(`from './locales/${file.replace('.', '\\.')}'`), file);
+});

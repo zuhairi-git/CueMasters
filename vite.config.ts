@@ -5,14 +5,19 @@ import { resolve } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { attachOnline } from './server/online.mjs';
 import { createCircuit } from './server/circuit.mjs';
+import { createLeague } from './server/league.mjs';
 import { prefetchGame } from './scripts/prefetch-game.mjs';
 
 function configureCircuit(server) {
   const circuit = createCircuit(process.env.CIRCUIT_DATA_FILE || '.billiard-circuit.json');
+  // The house bots, as on the real server (server/start.mjs). CUE_BOTS=off leaves them out.
+  const league = process.env.CUE_BOTS === 'off' ? undefined
+    : createLeague({ file: process.env.LEAGUE_DATA_FILE || '.billiard-league.json', circuit });
+  league?.start(Number(process.env.CUE_BOT_ROUND_MS) || 60000, Number(process.env.CUE_BOT_MATCHES_PER_ROUND) || 40);
   server.middlewares.use((request, response, next) => {
-    if (!circuit.handleRequest(request, response)) next();
+    if (!circuit.handleRequest(request, response) && !league?.handleRequest(request, response)) next();
   });
-  if (server.httpServer) attachOnline(server.httpServer, circuit);
+  if (server.httpServer) attachOnline(server.httpServer, circuit, { league, botWaitMs: Number(process.env.CUE_BOT_WAIT_MS) || 8000 });
 }
 
 function offlineAssets(): Plugin {

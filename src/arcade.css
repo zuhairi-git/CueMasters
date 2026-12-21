@@ -629,6 +629,49 @@ button.selection-card:active { transform: scale(.985); }
   }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud #shotClock.urgent { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
 
+  /* One plate, three parts: logo | world name over the city | shot clock. The world chip loses its
+     pill here (a dashed pill read as broken while the world is locked mid-match) and the city lines
+     up under the world's name, not under its mark. */
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud > .game-heading { column-gap: 12px; padding: 5px 6px 5px 5px; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > .brand-home {
+    padding-right: 12px;
+    border-right: 1px solid var(--edge-soft);
+    border-radius: 0;
+  }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld {
+    min-height: 0;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+    font: 800 .92rem/1.15 var(--display);
+    letter-spacing: .02em;
+  }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld > .world-chip__mark { width: 16px; height: 16px; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld[aria-disabled="true"] { cursor: default; }
+  @media (hover: hover) {
+    :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld:not([aria-disabled="true"]):hover .world-chip__name { text-decoration: underline; text-underline-offset: 3px; }
+  }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-heading > .game-brand > .game-city {
+    margin-top: 2px;
+    padding-left: 22px;
+    font-size: .62rem;
+    letter-spacing: .16em;
+  }
+  /* No city (a casual or practice table): the world name sits in the middle of the plate. */
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > .game-city:empty { display: none; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand:has(> .game-city:empty) > #gameWorld { grid-row: 1 / span 2; align-self: center; }
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-heading > #shotClock:not([hidden]) {
+    min-width: 3.4em;
+    margin-left: 2px;
+    padding: 7px 10px;
+    font: 800 1.05rem/1 var(--display);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
   /* Centre strip: one-line scoreboard. */
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud > #score {
     display: flex;

@@ -38,3 +38,10 @@ test('disconnect and reconnect preserve remaining shot time', () => {
   assert.equal(expireShotClock(room, 70999), false);
   assert.equal(expireShotClock(room, 71000), true);
 });
+test('a fresh pairing holds the first shot clock until the match-found bill is over', () => {
+  const room = { graceUntil: 4500 };
+  updateShotClock(room, ready, 1000);
+  assert.equal(room.clock.deadline, 34500, 'the first turn still gets its full 30 seconds after the bill');
+  updateShotClock(room, {...ready, turn: 1}, 40000);
+  assert.equal(room.clock.deadline, 70000, 'later turns are not held');
+});

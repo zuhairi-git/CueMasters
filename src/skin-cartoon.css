@@ -283,7 +283,6 @@
 [data-experience=cartoon] .ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):active:enabled,
 [data-experience=cartoon] .ui-button.is-pressed:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):enabled,
 [data-experience=cartoon] :is(.home-back, .home-action):is(:active, .is-pressed) { transform: translateY(3px) scale(.97); filter: none; box-shadow: var(--key-down); }
-[data-experience=cartoon] .settings-languages [aria-pressed="true"] { background-color: var(--plate-fill); color: var(--ink-on-gold); }
 [data-experience=cartoon] .install-help { border-radius: var(--panel-radius); }
 [data-experience=cartoon] .ui-select { background-color: var(--control); background-image: none; box-shadow: 0 3px 0 var(--line); font-weight: 700; }
 [data-experience=cartoon] .ui-check { font-weight: 700; }
@@ -631,3 +630,9 @@ html[data-fx="low"][data-experience=cartoon] .city-picker { background-image: no
   90% { opacity: .8; }
   100% { opacity: 0; transform: translate3d(-2vw, 112vh, 0); }
 }
+
+/* The lobby's stats bar and the stacked game rail keep the toy-box outline. */
+[data-experience=cartoon] .home-wallet:not(:empty) { border: 3px solid var(--line); border-radius: 22px; box-shadow: 0 4px 0 var(--line); }
+[data-experience=cartoon] .home-header .home-wallet > .wallet-chip + .wallet-chip { border-left: 3px solid var(--line); }
+[data-experience=cartoon] .home-games { border-radius: 24px; }
+[data-experience=cartoon] .home-games .home-back, [data-experience=cartoon] .home-games .home-back:not([aria-pressed="true"]) { border-radius: 18px; }

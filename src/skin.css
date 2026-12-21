@@ -465,7 +465,6 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   box-shadow: var(--key-down);
 }
 @media (hover: none) { .home-back:hover, .home-action:hover, .ui-button--primary:hover { filter: none; } }
-.settings-languages [aria-pressed="true"] { background-color: var(--plate-fill); color: var(--ink-on-gold); }
 .install-help { border-radius: 8px; color: var(--ink); }
 .ui-select { background-color: var(--control); background-image: var(--sheen); box-shadow: inset 0 1px 0 var(--edge-soft), 0 2px 0 var(--drop); }
 /* A check box is a square brass peg that drops into its hole. */
@@ -705,6 +704,9 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 #inviteLink, #spinValue { color: var(--ink-link); }
 .online-medals li span { color: var(--ink-gold); }
 .online-medals li .art { width: 14px; height: 19px; }
+.online-ladder li { border-color: var(--edge-soft); background: var(--pane-inset); }
+.online-ladder .ladder-place { color: var(--ink-gold); }
+.online-ladder .ladder-detail { color: var(--ink-soft); }
 .spin-direction { color: var(--ink-soft); }
 .avatar-choice { border-color: var(--edge-soft); background: var(--pane-inset); transition: transform .18s var(--press), box-shadow .18s ease-out, border-color .18s ease-out; }
 .avatar-choice[aria-pressed="true"] { border-color: var(--ink-gold); box-shadow: 0 0 0 2px var(--ink-gold), 0 3px 0 2px var(--drop); }
@@ -1396,4 +1398,75 @@ html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel,
   border-radius: 3px;
   background: var(--ink-gold);
   pointer-events: none;
+}
+
+/* ---------- Lobby header: one stats bar, a world switch, no repeats ---------- */
+/* Rank, coins and stars share one wooden bar, split by brass hairlines, instead of three loose boxes. */
+.home-wallet:not(:empty) {
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge-soft);
+  border-radius: 10px;
+  background-color: var(--pane);
+  background-image: var(--sheen), var(--wood);
+  background-size: auto, 512px 512px;
+  box-shadow: var(--rim), var(--lift);
+}
+.home-header .home-wallet > .wallet-chip {
+  flex: 1 1 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.home-header .home-wallet > .wallet-chip + .wallet-chip { border-left: 1px solid var(--edge-soft); }
+/* The world chip says it can be switched: a small chevron after the name. */
+.home-header > #worldChip { gap: 8px; padding-right: 12px; }
+.home-header > #worldChip::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 2px;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+/* The lobby header already names the world, so the circuit screen doesn't repeat it under Back. */
+#modeSetup > .setup-world { display: none; }
+#modeSetup > .career-nav { margin-bottom: clamp(10px, 2vh, 18px); }
+@media (max-width: 680px) {
+  /* Upright phones: the world chip sits under the wordmark like a subtitle, as wide as the logo. */
+  .home-header > #worldChip { min-height: 38px; padding-block: 3px; font-size: .82rem; }
+  .home-header > .home-wallet { justify-content: stretch; }
+  .home-header .home-wallet > .wallet-chip { min-height: 48px; padding-inline: 8px; }
+}
+
+/* ---------- Game picker: a wide rail, each ball above its name ---------- */
+.home-games { width: min(100%, 560px); }
+.home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 8px 6px 7px;
+  font-size: .86rem;
+  letter-spacing: .1em;
+  white-space: nowrap;
+}
+.home-games .game-ball { width: 34px; height: 34px; }
+.home-games .game-name { line-height: 1; }
+@media (max-width: 520px) {
+  .home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) { min-height: 66px; padding-inline: 4px; font-size: .8rem; letter-spacing: .06em; }
+  .home-games .game-ball { width: 30px; height: 30px; }
+}
+/* Very small phones used to drop the balls; stacked, they fit, just smaller. */
+@media (max-width: 340px) { .home-games .game-ball { display: block; width: 26px; height: 26px; } }
+/* Phones held sideways keep the rail short. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) { flex-direction: row; min-height: 40px; gap: 8px; }
+  .home-games .game-ball { width: 24px; height: 24px; }
 }

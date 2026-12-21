@@ -6,6 +6,59 @@ import { worldStanding } from './career';
 import { translate } from './i18n';
 import { remoteKey } from './tv-controls';
 import { stepDoor, worldMark, type DoorKey } from './world-mark';
+import { worldKey } from './experience';
+import { backdrops, chooseBackdrop, savedBackdrop } from './lobby-backdrop';
+
+/** An unfinished match saved in a world, in any of its games: the door says it is waiting. */
+function savedMatchIn(world: Experience) {
+  return ['pool', 'nineball', 'snooker'].some(game => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(worldKey('cue-master-session-' + game, world)) ?? 'null');
+      return Boolean(saved?.state && !saved.state.finished);
+    } catch { return false; }
+  });
+}
+
+/**
+ * The background strip under the carousel: the lobby backgrounds of the world in the middle, each a little
+ * preview painted in that world's colours. Picking one saves it for that world, and repaints the lobby
+ * behind the gate straight away when it is the world being played.
+ */
+function renderBackdrops(gate: HTMLElement, world: Experience) {
+  const strip = gate.querySelector<HTMLElement>('.world-gate__backdrops');
+  if (!strip) return;
+  if (strip.dataset.world === world) return;
+  strip.dataset.world = world;
+  strip.dataset.worldMark = world;
+  strip.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent =
+    translate('Lobby background · {world}', { world: translate(worlds[world].name) });
+  const current = savedBackdrop(world);
+  const buttons = backdrops[world].map(option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'world-gate__swatch';
+    button.setAttribute('aria-pressed', String(option.id === current));
+    const preview = document.createElement('span');
+    preview.setAttribute('aria-hidden', 'true');
+    if (world === 'premium') {
+      preview.className = 'backdrop-swatch background-art';
+      preview.dataset.background = option.id;
+    } else {
+      preview.className = 'backdrop-swatch';
+      preview.dataset.bd = world + '-' + option.id;
+    }
+    const name = document.createElement('span');
+    name.className = 'world-gate__swatch-name';
+    name.textContent = translate(option.name);
+    button.append(preview, name);
+    button.onclick = () => {
+      chooseBackdrop(world, option.id);
+      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+    };
+    return button;
+  });
+  strip.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...buttons);
+}
 
 /** A string as another world words it, in the player's language. */
 const said = (world: Experience, text: string, values?: Record<string, string | number>) =>
@@ -93,6 +146,8 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       dots?.querySelectorAll<HTMLElement>('.world-gate__dot').forEach((dot, at) => dot.setAttribute('aria-current', String(at === index)));
       // Only the door nearest the middle stands forward, even when its neighbours are mostly in view.
       doors.forEach((door, at) => door.toggleAttribute('data-centred', at === index));
+      const world = doors[index]?.dataset.world;
+      if (isExperience(world)) renderBackdrops(gate, world);
     }
 
     for (const door of doors) {
@@ -108,6 +163,17 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       const tag = door.querySelector<HTMLElement>('.world-door__here')!;
       tag.textContent = translate('You are here');
       tag.hidden = !here;
+      // A match left unfinished in that world waits for the player: the door says so.
+      let saved = door.querySelector<HTMLElement>('.world-door__saved');
+      if (!saved) {
+        saved = document.createElement('span');
+        saved.className = 'world-door__saved';
+        saved.id = id + 'DoorSaved';
+        tag.after(saved);
+        door.setAttribute('aria-describedby', (door.getAttribute('aria-describedby') ?? '') + ' ' + saved.id);
+      }
+      saved.textContent = translate('Saved match waiting');
+      saved.hidden = !savedMatchIn(id);
       const live = seasonOn(worlds[id], new Date());
       const season = door.querySelector<HTMLElement>('.world-door__season');
       if (season) {
@@ -282,6 +348,7 @@ export function openWorldGate(options: WorldGateOptions = {}) {
 
     confirm.hidden = true;
     delete gate.dataset.confirming;
+    delete gate.querySelector<HTMLElement>('.world-gate__backdrops')?.dataset.world;
     gate.hidden = false;
     // A returning player starts on the world they are in, first visits on the first world.
     centre(doors.find(door => door.dataset.world === experience && returning) ?? doors[0], 'auto');

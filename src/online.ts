@@ -4,19 +4,46 @@ import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { fetchOnlineProgress, getPlayerSecret, onlineMedalName, onlineMedals } from './circuit';
 import { inviteUrl, isNative, isNativeMobile, onlineUrl } from './platform';
+import { avatarMarkup, playerAvatar } from './player-avatars';
+import { avatarId, members, parseAvatar, skinTones } from './avatar-art';
 
 export type CircuitResult = { winner: number; firstWin: boolean };
+/** A place on the ranked ladder (server/league.mjs). */
+export type Rank = { rank: number; rating: number; tier: string };
+/** How a ranked match moved the player: rating change, new tier and the coins it paid. */
+export type Ranking = { rating: number; change: number; tier: string; prize: number };
+/**
+ * Sent with a pairing when the opponent is one of the server's house players. This device is the
+ * host, so it plays their shots: at this computer level, with their personality's power, aim and tempo.
+ */
+export type Autopilot = { difficulty: string; style: string; power: number; aim: number; tempo: number };
+type LadderEntry = Rank & { name: string; avatar?: string; wins: number; losses: number; coins: number; medals: number };
+
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const readRank = (value: any): Rank | undefined =>
+  value && finite(value.rank) && finite(value.rating) && typeof value.tier === 'string' ? { rank: value.rank, rating: value.rating, tier: value.tier } : undefined;
+const readAutopilot = (value: any): Autopilot | undefined =>
+  value && ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert'].includes(value.difficulty) && typeof value.style === 'string'
+    && finite(value.power) && finite(value.aim) && finite(value.tempo)
+    ? { difficulty: value.difficulty, style: value.style, power: Math.min(1.3, Math.max(0.7, value.power)), aim: Math.min(2, Math.max(0.5, value.aim)), tempo: Math.min(4, Math.max(0.3, value.tempo)) }
+    : undefined;
+const readAvatar = (value: unknown) => typeof value === 'string' && parseAvatar(value) ? value : undefined;
 
 export class OnlineGame {
   seat: number | undefined;
   playerId = '';
   peerId = '';
   peerName = 'Player';
+  /** The opponent's own portrait, when they shared one. */
+  peerAvatar?: string;
+  rank?: Rank;
+  peerRank?: Rank;
+  autopilot?: Autopilot;
   name = 'Player';
   connected = false;
   active = false;
   onPaired: (resume?: unknown, city?: string) => void = () => {};
-  onCircuitResult: (result?: CircuitResult) => void = () => {};
+  onCircuitResult: (result?: CircuitResult, ranking?: Ranking) => void = () => {};
   onCircuitSaveError = () => {};
   onProfile = () => {};
   onTimeout: (turn: number) => void = () => {};
@@ -43,6 +70,9 @@ export class OnlineGame {
   private nativeScanning = false;
   private secret = getPlayerSecret();
   private city?: string;
+  private cityName = '';
+  private search = document.querySelector<HTMLElement>('#matchSearch');
+  private searchTimer = 0;
   private findButton = document.querySelector<HTMLButtonElement>('#findCityMatch')!;
   private medalRequest?: AbortController;
 
@@ -56,7 +86,7 @@ export class OnlineGame {
       this.name = nameInput.value.trim().slice(0, 24) || 'Player';
       nameInput.value = this.name;
       try { localStorage.setItem('billiard-player-name', this.name); } catch {}
-      this.send({ type: 'profile', name: this.name });
+      this.send({ type: 'profile', name: this.name, avatar: playerAvatar(0) });
       this.onProfile();
     };
     document.querySelector<HTMLButtonElement>('#scanInvite')!.onclick = () => { void this.startScanner(); };
@@ -94,6 +124,12 @@ export class OnlineGame {
       window.addEventListener('online', () => this.reconnectOnResume());
     }
     document.querySelector<HTMLButtonElement>('#openOnline')!.onclick = () => this.open();
+    document.querySelector<HTMLButtonElement>('#cancelSearch')?.addEventListener('click', () => {
+      this.stopSearch();
+      this.findButton.disabled = false;
+      this.send({ type: 'leave' });
+      this.message.textContent = t('Search stopped.');
+    });
     document.querySelector<HTMLButtonElement>('#hostOnline')!.onclick = () => { void this.host(); };
     document.querySelector<HTMLButtonElement>('#joinOnline')!.onclick = () => { void this.join(); };
     document.querySelector<HTMLButtonElement>('#copyInvite')!.onclick = async () => {
@@ -126,8 +162,14 @@ export class OnlineGame {
     void this.connect().catch(() => {});
   }
 
+  /** Tell the opponent and the ladder about a new portrait. */
+  shareAvatar() {
+    this.send({ type: 'profile', name: this.name, avatar: playerAvatar(0) });
+  }
+
   async refreshMedals() {
     if (!this.dialog.open) return;
+    void this.refreshLadder(this.medalRequest?.signal);
     this.medalRequest?.abort();
     const pending = this.medalRequest = new AbortController();
     const section = document.querySelector<HTMLElement>('#onlineMedalSection')!;
@@ -150,8 +192,88 @@ export class OnlineGame {
     }
   }
 
+  /** The ranked ladder: the top players (people and house players alike) and where this player stands. */
+  private async refreshLadder(signal?: AbortSignal) {
+    const section = document.querySelector<HTMLElement>('#onlineLadderSection');
+    if (!section) return;
+    try {
+      const response = await fetch(onlineUrl('/leaderboard'), { method: 'POST', headers: { 'X-Player-Secret': this.secret }, signal });
+      if (!response.ok) throw new Error('Ladder unavailable');
+      const data = await response.json() as { total: number; players: LadderEntry[]; me?: LadderEntry };
+      if (signal?.aborted || !Array.isArray(data.players)) return;
+      const row = (entry: LadderEntry) => {
+        const item = document.createElement('li');
+        const place = document.createElement('span');
+        place.className = 'ladder-place';
+        place.textContent = '#' + entry.rank;
+        const face = document.createElement('span');
+        face.className = 'ladder-avatar';
+        face.innerHTML = avatarMarkup(readAvatar(entry.avatar) ?? 'member-1');
+        const who = document.createElement('span');
+        who.className = 'ladder-name';
+        who.textContent = String(entry.name).slice(0, 24);
+        const detail = document.createElement('span');
+        detail.className = 'ladder-detail';
+        detail.textContent = t('{tier} · {rating}', { tier: t(entry.tier), rating: entry.rating }) + ' · '
+          + t('{wins}W {losses}L', { wins: entry.wins, losses: entry.losses }) + ' · ' + t('{coins} coins', { coins: entry.coins });
+        item.append(place, face, who, detail);
+        return item;
+      };
+      document.querySelector<HTMLOListElement>('#onlineLadder')!.replaceChildren(...data.players.slice(0, 10).map(row));
+      const me = data.me;
+      const mine = document.querySelector<HTMLElement>('#onlineLadderMe')!;
+      mine.textContent = me && (me.wins || me.losses)
+        ? t('Your rank: #{rank} of {total} · {tier} · {rating}', { rank: me.rank, total: data.total, tier: t(me.tier), rating: me.rating })
+        : t('Win a city match online to join the ladder of {total} players.', { total: data.total });
+      section.hidden = false;
+    } catch {
+      if (!signal?.aborted) section.hidden = true;
+    }
+  }
+
+  /**
+   * The matchmaking radar: the player's portrait in the middle, a sweep going round, and faces from the
+   * club blinking up on the rings while the server looks for someone to play.
+   */
+  private startSearch() {
+    const search = this.search;
+    if (!search) return;
+    window.clearInterval(this.searchTimer);
+    const started = performance.now();
+    const faces = [...search.querySelectorAll<HTMLElement>('.search-face')];
+    search.querySelector<HTMLElement>('.search-me')!.innerHTML = avatarMarkup(playerAvatar(0));
+    const detail = search.querySelector<HTMLElement>('#matchSearchDetail')!;
+    let tick = 0;
+    const update = () => {
+      const seconds = Math.floor((performance.now() - started) / 1000);
+      const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      detail.textContent = (this.cityName ? t(this.cityName) + ' · ' : '') + t('Searching {time}', { time: clock });
+      // Every other second a different face lights up on the radar, in a new portrait.
+      if (tick++ % 2 === 0) {
+        const face = faces[(tick >> 1) % faces.length];
+        face.innerHTML = avatarMarkup(avatarId(Math.floor(Math.random() * members.length), Math.floor(Math.random() * skinTones.length)));
+        face.classList.remove('is-blip');
+        void face.offsetWidth;
+        face.classList.add('is-blip');
+      }
+    };
+    update();
+    this.searchTimer = window.setInterval(update, 500);
+    search.hidden = false;
+    this.findButton.hidden = true;
+  }
+
+  private stopSearch() {
+    window.clearInterval(this.searchTimer);
+    if (!this.search || this.search.hidden) return;
+    this.search.hidden = true;
+    this.search.querySelectorAll<HTMLElement>('.search-face').forEach(face => { face.replaceChildren(); face.classList.remove('is-blip'); });
+    this.findButton.hidden = !this.city;
+  }
+
   setCircuit(city?: { id: string; name: string }) {
     this.city = city?.id;
+    this.cityName = city?.name ?? '';
     document.querySelector<HTMLElement>('#casualInviteControls')!.hidden = Boolean(city) || this.profileOnly;
     document.querySelector<HTMLElement>('#onlineTitle')!.textContent = city ? t(city.name) + ' · ' + t('Online tournament') : t('Your player profile');
     this.findButton.hidden = !city;
@@ -207,7 +329,7 @@ export class OnlineGame {
     this.connection = new Promise<void>((resolve, reject) => {
       const secret = this.secret;
       const timeout = window.setTimeout(() => socket.close(), 10000);
-      socket.onopen = () => this.send({ type: 'register', secret, name: this.name });
+      socket.onopen = () => this.send({ type: 'register', secret, name: this.name, avatar: playerAvatar(0) });
       socket.onmessage = event => {
         let data;
         try { data = JSON.parse(event.data); } catch { return; }
@@ -224,7 +346,9 @@ export class OnlineGame {
           this.message.textContent = t('Waiting for your opponent to join…');
         } else if (data.type === 'city-waiting') {
           this.message.textContent = t('Waiting for another player to join this city…');
+          this.startSearch();
         } else if (data.type === 'paired') {
+          this.stopSearch();
           this.reconnectUntil = 0;
           this.departureDeadline = undefined;
           if (!data.resume) { this.clockRemaining = 30000; this.clockRunning = false; }
@@ -232,13 +356,18 @@ export class OnlineGame {
           this.seat = data.seat;
           this.peerId = data.peerId;
           this.peerName = data.peerName || 'Player';
+          this.peerAvatar = readAvatar(data.peerAvatar);
+          this.rank = readRank(data.rank);
+          this.peerRank = readRank(data.peerRank);
+          this.autopilot = data.seat === 0 ? readAutopilot(data.autopilot) : undefined;
           this.message.textContent = t('Connected to player {id}', { id: this.peerId });
           this.findButton.disabled = true;
           if (this.dialog.open) this.dialog.close();
           this.onPaired(data.resume ? data.state : undefined, data.city);
           if (data.result) this.onCircuitResult(data.result);
         } else if (data.type === 'circuit-result') {
-          this.onCircuitResult(data.result);
+          const ranking = data.ranking;
+          this.onCircuitResult(data.result, ranking && finite(ranking.rating) && finite(ranking.change) && finite(ranking.prize) && typeof ranking.tier === 'string' ? ranking : undefined);
         } else if (data.type === 'circuit-save-error') {
           this.onCircuitSaveError();
         } else if (data.type === 'state') this.onState(data.state);
@@ -250,7 +379,7 @@ export class OnlineGame {
           }
         } else if (data.type === 'timeout') this.onTimeout(data.turn);
         else if (data.type === 'input') this.onInput(data.input);
-        else if (data.type === 'profile') { this.peerName = data.name; this.onProfile(); }
+        else if (data.type === 'profile') { this.peerName = data.name; this.peerAvatar = readAvatar(data.avatar); this.onProfile(); }
         else if (data.type === 'departure') {
           this.active = false;
           this.seat = data.seat;
@@ -272,12 +401,14 @@ export class OnlineGame {
         } else if (data.type === 'left') {
           this.acknowledgeLeave?.();
         } else if (data.type === 'error') {
+          this.stopSearch();
           this.findButton.disabled = this.active;
           this.message.textContent = t(data.message);
         }
       };
       socket.onclose = () => {
         clearTimeout(timeout);
+        this.stopSearch();
         this.connected = false;
         this.connection = undefined;
         const wasActive = this.active;
@@ -450,6 +581,7 @@ export class OnlineGame {
     }
     this.active = false;
     this.seat = undefined;
+    this.autopilot = undefined;
     this.departureDeadline = undefined;
     this.message.textContent = t('Left the online game.');
   }

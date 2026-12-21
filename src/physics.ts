@@ -312,8 +312,12 @@ export function strikeBall(ball: Ball, dx: number, dz: number, speed: number, ti
   tipY /= tipScale;
   ball.vx = dx * speed;
   ball.vz = dz * speed;
-  ball.spinX = dx * speed * tipY * 1.8;
-  ball.spinZ = dz * speed * tipY * 1.8;
+  // Draw and follow. The tip marker reaches 78% of the radius, past where a real tip would miscue
+  // (about half the radius, which gives about 1.25x the ball's speed at the cloth). 1.3 puts the edge of
+  // the marker just past that: a medium stroke with full draw comes back about a metre, and only a
+  // full-power screw from close range crosses the table. (1.8 sent most hard draw shots the full length.)
+  ball.spinX = dx * speed * tipY * 1.3;
+  ball.spinZ = dz * speed * tipY * 1.3;
   ball.sideSpin = -tipX * speed * 0.65 / radius;
 }
 

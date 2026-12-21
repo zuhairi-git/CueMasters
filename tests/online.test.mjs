@@ -10,6 +10,7 @@ import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { attachOnline } from '../server/online.mjs';
 import { createCircuit } from '../server/circuit.mjs';
+import { introGraceMs } from '../server/shot-clock.mjs';
 import { loadSource } from './load-source.mjs';
 
 const { onlineMedals } = await loadSource('circuit');
@@ -135,8 +136,9 @@ test('online IDs, host authority, profile names, and refresh reconnection', { ti
   now += 10000;
   host.send({type: 'leave'});
   await host.next('left');
-  assert.deepEqual(await rejoined.next('departure'), {type: 'departure', remaining: 20000, seat: 1, peerName: 'Alice'});
-  now += 20000;
+  // A fresh pairing's first turn starts after the match-found bill, so it has the grace on top.
+  assert.deepEqual(await rejoined.next('departure'), {type: 'departure', remaining: 20000 + introGraceMs, seat: 1, peerName: 'Alice'});
+  now += 20000 + introGraceMs;
   assert.equal((await rejoined.next('ended')).winner, 1);
 });
 

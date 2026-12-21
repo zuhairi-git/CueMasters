@@ -61,8 +61,7 @@
   width: var(--home-logo-height);
   height: var(--home-logo-height);
 }
-.settings-languages { display: flex; flex-wrap: wrap; gap: 8px; }
-.settings-languages [aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.settings-languages { display: block; max-width: 22rem; }
 .city-picker h1, #setupTitle {
   margin: 0 0 28px;
   font: 500 clamp(2.3rem, 5vw, 4rem)/1.08 Georgia, serif;

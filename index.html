@@ -212,7 +212,7 @@
             </fieldset>
             <fieldset>
               <legend>Language</legend>
-              <div id="languagePicker" class="settings-languages" role="group" aria-label="Language"></div>
+              <span class="ui-select-wrap settings-languages"><select class="ui-select" id="languagePicker" aria-label="Language"></select></span>
             </fieldset>
             <fieldset class="modal-avatar-fieldset">
               <legend>Choose an avatar</legend>
@@ -399,6 +399,10 @@
         <button class="world-gate__step world-gate__step--next" data-step="1" type="button" tabindex="-1" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg></button>
       </div>
       <div class="world-gate__dots" aria-hidden="true"></div>
+      <div class="world-gate__backdrops" role="group" aria-labelledby="worldGateBackdropLabel">
+        <span class="world-gate__backdrop-label" id="worldGateBackdropLabel"></span>
+        <div class="world-gate__swatches"></div>
+      </div>
       <div class="world-gate__confirm" id="worldGateConfirm" role="alertdialog" aria-modal="true" aria-labelledby="worldGateConfirmTitle" aria-describedby="worldGateConfirmText" hidden>
         <strong id="worldGateConfirmTitle"></strong>
         <p id="worldGateConfirmText">Your match here is saved and waits for you.</p>
@@ -798,9 +802,25 @@
     <form method="dialog"><button class="ui-button modal-close" value="close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></form>
   </div>
   <p class="settings-note" id="careerProfile"></p>
+  <section id="matchSearch" class="match-search" aria-labelledby="matchSearchTitle" hidden>
+    <div class="search-radar" aria-hidden="true">
+      <span class="search-ring"></span><span class="search-ring"></span><span class="search-ring"></span>
+      <span class="search-sweep"></span>
+      <span class="search-face" data-spot="0"></span><span class="search-face" data-spot="1"></span><span class="search-face" data-spot="2"></span><span class="search-face" data-spot="3"></span>
+      <span class="search-me"></span>
+    </div>
+    <h3 id="matchSearchTitle" class="search-title">Looking for an opponent<span class="search-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></h3>
+    <p class="settings-note search-detail" id="matchSearchDetail" role="status"></p>
+    <button class="ui-button" id="cancelSearch" type="button">Stop searching</button>
+  </section>
   <section id="onlineMedalSection" aria-labelledby="onlineMedalTitle" hidden>
     <h3 id="onlineMedalTitle">Online city medals</h3>
     <ul id="onlineMedals" class="online-medals"></ul>
+  </section>
+  <section id="onlineLadderSection" class="online-ladder" aria-labelledby="onlineLadderTitle" hidden>
+    <h3 id="onlineLadderTitle">Ranked ladder</h3>
+    <p class="settings-note" id="onlineLadderMe"></p>
+    <ol id="onlineLadder"></ol>
   </section>
   <label class="profile-name" for="profileName">Your name<input class="ui-select" id="profileName" maxlength="24" autocomplete="nickname"></label>
   <fieldset class="modal-avatar-fieldset">

@@ -781,6 +781,8 @@ let firstContact: number | undefined;
 let shotTargets: number[] = [];
 let previouslyPocketed: boolean[] = [];
 let cpuWait = 0;
+/** The online autopilot has started its think for the current visit to the table. */
+let autopilotWaiting = false;
 // The computer turns its cue onto the chosen line before it strikes; a restore simply plans again.
 let cpuSweep: { from: number; swing: number; time: number; duration: number; shot: NonNullable<ReturnType<typeof chooseShot>> } | undefined;
 // One id per match: a career series of racks and a challenge's attempts are one match each.
@@ -964,8 +966,8 @@ const colourNames = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
 function seatAvatar(seat: number) {
   const local = playerAvatar(0);
   if (onlineMode) {
-    // Online profiles don't share portraits, so each opponent gets a face of their own that follows their name.
-    const peer = rivalAvatar(online.peerName || 'Player', local);
+    // The opponent's own portrait when they shared one; otherwise a face of their own that follows their name.
+    const peer = online.peerAvatar && online.peerAvatar !== local ? online.peerAvatar : rivalAvatar(online.peerName || 'Player', local);
     return seat === (online.seat === 0 ? 0 : 1) ? local : peer;
   }
   if (seat === 1 && versusComputer) {
@@ -1021,6 +1023,7 @@ if (gameMenuAvatar) {
 onAvatarChange(() => {
   syncModalAvatars();
   showScore();
+  online.shareAvatar();
 });
 syncModalAvatars();
 function renderPlayerDetails() {
@@ -1039,6 +1042,8 @@ function renderPlayerDetails() {
   if (online.playerId && detailsSeat === (online.seat ?? 0)) {
     summaryText += ' · ID: ' + online.playerId;
   }
+  const ladderRank = onlineMode ? detailsSeat === online.seat ? online.rank : online.peerRank : undefined;
+  if (ladderRank) summaryText += ' · ' + t('{tier} · {rating}', { tier: t(ladderRank.tier), rating: ladderRank.rating }) + ' · #' + ladderRank.rank;
   document.getElementById('playerDetailsSummary')!.textContent = summaryText;
   const container = document.getElementById('playerDetailsBalls')!;
   container.replaceChildren();
@@ -2110,7 +2115,7 @@ function fire(strength: number) {
   aimLocked = false;
   tableStroke = undefined;
   // The cue kicks in the hand for the player's own shots, harder for harder strokes.
-  if (onlineMode || !versusComputer || turn === 0) haptic('shot', strength);
+  if (onlineMode ? turn === online.seat : !versusComputer || turn === 0) haptic('shot', strength);
   if (onlineMode && online.seat === 1) {
     online.send({ type: 'input', input: { action: 'shoot', strength, aim: [aim.x, aim.z], tip: [tipX, tipY], position: [balls[0].x, balls[0].z], calledPocket } });
     return;
@@ -2808,6 +2813,10 @@ const matchIntro = document.querySelector<HTMLElement>('#matchIntro')!;
 let introTimer: number | undefined;
 /** The rank line under a seat's name on the match bill: level for the local player, then who the opponent is. */
 function introRank(seat: number, stage?: { champion?: string }) {
+  if (onlineMode) {
+    const rank = seat === online.seat ? online.rank : online.peerRank;
+    return rank ? t('{tier} · {rating}', { tier: t(rank.tier), rating: rank.rating }) : t('Online');
+  }
   if (seat === 0) return t('Level {level}', { level: profileSnapshot().level.level });
   if (stage?.champion) return t('City champion');
   return versusComputer ? t(difficulty) : t('Same device');
@@ -2865,7 +2874,45 @@ function showMatchIntro(opener = 0) {
   // Pocket Rush's intro carries its rules, so it stays up long enough to read them (a tap still skips it).
   introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : rushMode() ? 9000 : training ? 2200 : 2800);
 }
-matchIntro.onclick = () => { window.clearTimeout(introTimer); matchIntro.hidden = true; };
+/**
+ * Online, once the server has found an opponent: both players' portraits, names and ranks slide in
+ * under "Match found!", then the title flips to the go signal. The server holds the shot clock for
+ * this long (server/shot-clock.mjs), so the bill never costs anyone time on their first shot.
+ */
+const onlineIntroMs = 3200;
+let introGoTimer: number | undefined;
+function showOnlineIntro() {
+  window.clearTimeout(introTimer);
+  window.clearTimeout(introGoTimer);
+  if (tvEnabled) return;
+  const text = (selector: string, value: string) => { matchIntro.querySelector<HTMLElement>(selector)!.textContent = value; };
+  matchIntro.dataset.kind = 'match';
+  const bout = matchIntro.querySelector<HTMLElement>('.intro-bout')!;
+  bout.hidden = false;
+  // Your own seat always on the left.
+  const seats = online.seat === 1 ? [1, 0] : [0, 1];
+  bout.querySelectorAll<HTMLElement>('.intro-player').forEach((player, index) => {
+    const seat = seats[index];
+    player.querySelector<HTMLElement>('.intro-seat')!.innerHTML = avatarMarkup(seatAvatar(seat));
+    player.querySelector<HTMLElement>('.intro-name')!.textContent = playerName(seat);
+    player.querySelector<HTMLElement>('.intro-rank')!.textContent = introRank(seat);
+  });
+  matchIntro.querySelector<HTMLElement>('#matchIntroStakes')!.hidden = true;
+  const title = matchIntro.querySelector<HTMLElement>('.intro-title')!;
+  title.classList.remove('is-go');
+  text('.intro-eyebrow', mode.kind === 'online' ? t(mode.city.name) + ' · ' + t('Online tournament') : t('Online match'));
+  text('.intro-title', t('Match found!'));
+  text('.intro-versus', t('{one} vs {two}', { one: playerName(seats[0]), two: playerName(seats[1]) }));
+  text('.intro-detail', t('{player} breaks', { player: playerName(turn) }));
+  matchIntro.hidden = false;
+  introGoTimer = window.setTimeout(() => {
+    text('.intro-title', turn === online.seat ? t('Your break. Game on!') : t('Start the match!'));
+    title.classList.add('is-go');
+    haptic('shot', 0.3);
+  }, 1500);
+  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, onlineIntroMs);
+}
+matchIntro.onclick = () => { window.clearTimeout(introTimer); window.clearTimeout(introGoTimer); matchIntro.hidden = true; };
 function needsRerackConfirmation() {
   return !finished && (!breaking || rolling || strike > 0);
 }
@@ -3368,19 +3415,25 @@ online.onPaired = (resume, cityId) => {
   versusComputer = false;
   snooker = nineBall = false;
   if (validGame(resume)) applyGame(resume);
-  else resetMatch();
+  else { resetMatch(); showOnlineIntro(); }
   saveGame();
   const url = new URL(location.href);
   url.searchParams.delete('join');
   savePage({ game: currentGame(), view: 'match', panel: savedPage()?.panel }, url);
 };
-online.onCircuitResult = result => {
+online.onCircuitResult = (result, ranking) => {
   if (mode.kind === 'online' && result) {
     const won = online.seat === result.winner;
     circuitMessage = resultMessage(mode.city, won, result.firstWin);
     if (won && result.firstWin) {
       circuitMessage += ' ' + t('Online medal earned: {medal}.', { medal: onlineMedalName(mode.city) });
       void online.refreshMedals();
+    }
+    if (ranking) {
+      circuitMessage += ' ' + t('Rating {rating} ({change}) · {tier} · +{prize} coins.', {
+        rating: ranking.rating, change: (ranking.change > 0 ? '+' : '') + ranking.change, tier: t(ranking.tier), prize: ranking.prize,
+      });
+      if (online.rank) online.rank = { ...online.rank, rating: ranking.rating, tier: ranking.tier };
     }
   }
 };
@@ -4157,10 +4210,27 @@ engine.runRenderLoop(() => {
   document.querySelector<HTMLButtonElement>('#reset')!.disabled = isTournament() || onlineMode && (online.seat !== 0 || !online.active);
   const authoritative = !onlineMode || online.active && online.seat === 0;
   const cueBall = balls[0];
-  if (versusComputer && !onlineMode && turn === 1 && !finished && !rolling && !strike && !shotReplay && !settings.open && !endGameDialog.open && !snookerConcessionDialog.open && !isWorldGateOpen() && matchIntro.hidden) {
+  // Online against a house player, this device is the host and plays their shots for them.
+  const autopilot = onlineMode && online.active && online.seat === 0 ? online.autopilot : undefined;
+  const cpuTurn = (versusComputer && !onlineMode || autopilot) && turn === 1 && !finished && !rolling && !strike && !shotReplay
+    && (autopilot ? online.remainingMs() > 0 && matchIntro.hidden : !settings.open && !endGameDialog.open && !snookerConcessionDialog.open && !isWorldGateOpen() && matchIntro.hidden);
+  if (autopilot && !cpuTurn) autopilotWaiting = false;
+  if (cpuTurn && autopilot && !autopilotWaiting) {
+    // Each visit to the table starts with the player studying it for a moment, as long as their style does.
+    autopilotWaiting = true;
+    cpuSweep = undefined;
+    cpuWait = autopilot.tempo * (0.7 + Math.random() * 0.6);
+  }
+  if (cpuTurn) {
     cpuWait -= dt;
     if (cpuWait <= 0 && !cpuSweep) {
-      const shot = chooseShot(balls, legalTargets(), difficulty, Math.random, nineBall);
+      const level = autopilot ? autopilot.difficulty as Difficulty : difficulty;
+      let shot = chooseShot(balls, legalTargets(), level, Math.random, nineBall);
+      if (shot && autopilot) {
+        // Personality: powerhouses hit harder, gamblers and rookies wobble more on the aim.
+        const wobble = (autopilot.aim - 1) * 0.012 * (Math.random() * 2 - 1);
+        shot = { ...shot, angle: shot.angle + wobble, power: Math.min(0.97, Math.max(minimumShotPower, shot.power * autopilot.power)) };
+      }
       if (shot) {
         if (needsCalledPocket()) {
           calledPocket = shot.pocket ?? pockets.reduce((best, p, index) => Math.hypot(p.x - balls[8].x, p.z - balls[8].z) < Math.hypot(pockets[best].x - balls[8].x, pockets[best].z - balls[8].z) ? index : best, 0);

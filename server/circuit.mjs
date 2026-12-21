@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { allowsOrigin } from './origins.mjs';
 
 // Every world's towns: each has its own ids, so each world gets its own matchmaking queues and medals.
-const cities = ['cities.json', 'cities-cartoon.json', 'cities-neon.json', 'cities-arena.json']
+export const cities = ['cities.json', 'cities-cartoon.json', 'cities-neon.json', 'cities-arena.json']
   .flatMap(file => JSON.parse(readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')));
 
 export const playerIdFor = secret => typeof secret === 'string' && /^[a-f0-9]{64}$/.test(secret)
@@ -23,23 +23,30 @@ export function createCircuit(file) {
     return Boolean(city && (!city.requires || progress(id)[city.requires]?.wins));
   };
 
-  function finish(room, winner) {
+  const save = () => {
+    if (!file) return;
+    writeFileSync(file + '.tmp', JSON.stringify(records));
+    renameSync(file + '.tmp', file);
+  };
+
+  // persist: false leaves the write to a later save(), so the bot league can settle many matches at once.
+  function finish(room, winner, { persist = true } = {}) {
     if (!room.city || room.result) return room.result;
     const winnerId = winner === 0 ? room.hostId : room.guestId;
     const firstWin = !progress(winnerId)[room.city]?.wins;
-    const updated = { ...records };
+    const changes = {};
     for (const id of [room.hostId, room.guestId]) {
       const old = progress(id)[room.city] ?? { wins: 0, losses: 0 };
-      updated[id] = {
+      changes[id] = {
         ...progress(id),
         [room.city]: { wins: old.wins + Number(id === winnerId), losses: old.losses + Number(id !== winnerId) },
       };
     }
-    if (file) {
-      writeFileSync(file + '.tmp', JSON.stringify(updated));
+    if (file && persist) {
+      writeFileSync(file + '.tmp', JSON.stringify({ ...records, ...changes }));
       renameSync(file + '.tmp', file);
     }
-    records = updated;
+    Object.assign(records, changes);
     return room.result = { winner, firstWin };
   }
 
@@ -61,5 +68,5 @@ export function createCircuit(file) {
     return true;
   }
 
-  return { canEnter, finish, handleRequest };
+  return { canEnter, finish, handleRequest, progress, save };
 }

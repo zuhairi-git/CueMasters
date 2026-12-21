@@ -410,3 +410,26 @@ test('snooker pockets still accept straight and rail-hugging pots', () => {
     configureTable('pool');
   }
 });
+
+test('draw comes back a believable distance, not the length of the table', () => {
+  const P = physics;
+  const ball = z => ({ x: 0, z, vx: 0, vz: 0, pocketed: false, spinX: 0, spinZ: 0, sideSpin: 0 });
+  // Straight-in draw shot; the object ball leaves the table at contact so it can't kiss back.
+  const drawBack = (gap, power, tip) => {
+    const object = ball(1.1), cue = ball(1.1 - gap), balls = [cue, object];
+    P.strikeBall(cue, 0, 1, P.shotSpeed(power), 0, tip);
+    let contact, furthest = Infinity;
+    for (let i = 0; i < 4000 && balls.some(P.isMoving); i++) {
+      P.step(balls, 1 / 200);
+      if (contact === undefined && object.vz > 0) { contact = cue.z; object.pocketed = true; }
+      if (contact !== undefined) furthest = Math.min(furthest, cue.z);
+    }
+    return contact === undefined ? 0 : contact - furthest;
+  };
+  const medium = drawBack(0.3, 0.75, -0.78);
+  assert.ok(medium > 0.6 && medium < 1.6, `medium stroke, full draw, close: ${medium.toFixed(2)} m`);
+  const long = drawBack(1.5, 1, -0.78);
+  assert.ok(long > 0.4 && long < 1.6, `full power, full draw, 1.5 m away: ${long.toFixed(2)} m`);
+  assert.ok(drawBack(0.3, 0.55, -0.78) < 0.5, 'a soft stroke only draws a little');
+  assert.ok(drawBack(0.3, 0.75, -0.3) < 0.2, 'a touch of draw is a touch of draw');
+});

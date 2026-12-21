@@ -15,3 +15,5 @@ keystore.properties
 
 .billiard-circuit.json
 .billiard-circuit.json.tmp
+.billiard-league.json
+.billiard-league.json.tmp
