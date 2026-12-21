@@ -1,4 +1,4 @@
-// The world registry: both worlds are complete, and the club keeps everything it had before the worlds existed.
+// The world registry: every world is complete, and the club keeps everything it had before the worlds existed.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -102,4 +102,26 @@ test('the online circuit opens the first town of every world and keeps their lad
   circuit.finish({ hostId: host, guestId: guest, city: 'sunnybay' }, 0);
   assert.equal(circuit.canEnter(host, 'jungle'), true);
   assert.equal(circuit.canEnter(host, 'stockholm'), false);
+});
+
+test('the gate, the chips and the marks follow one order and one set of colours', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const gateCss = await readFile(new URL('../src/gate.css', import.meta.url), 'utf8');
+  const { markedWorlds, stepDoor } = await loadSource('world-mark');
+  // One order everywhere: the doors, the dots, the keys.
+  assert.deepEqual([...page.matchAll(/data-world="(\w+)" data-cta/g)].map(match => match[1]), [...experiences]);
+  assert.deepEqual(markedWorlds, [...experiences], 'every world has a mark');
+  for (const id of ['worldChip', 'gameWorld', 'menuSwitchWorld', 'worldGateClose', 'worldGateConfirm']) {
+    assert.equal(page.split('id="' + id + '"').length - 1, 1, id + ' appears once');
+  }
+  assert.ok((page.match(/data-world-chip[\s>]/g) ?? []).length >= 3, 'the header, the HUD and the town picker carry a world chip');
+  // The dots never look like doors to the scrapers above.
+  assert.doesNotMatch(page, /world-gate__dot[^>]*data-world=/);
+  for (const id of experiences) {
+    const block = gateCss.match(new RegExp('/\\* @tokens gate' + id + ' \\*/([^{]*)\\{([^}]*)\\}'));
+    assert.ok(block, id + ' has a token block');
+    assert.ok(block[1].includes('[data-world-mark="' + id + '"]'), id + ' dresses its chips and marks');
+    assert.match(block[2], /--mark-edge:\s*#[0-9a-f]{6};/i, id + ' outlines its mark');
+  }
+  assert.equal(stepDoor(0, 'right', experiences.length), 1);
 });

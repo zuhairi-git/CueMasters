@@ -1,0 +1,13 @@
+[package]
+name = "tauri-plugin-play-games"
+version = "0.1.0"
+edition = "2021"
+description = "Google Play Games Services v2 sign-in and Saved Games snapshots for Cue Master on Android"
+publish = false
+links = "tauri-plugin-play-games"
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

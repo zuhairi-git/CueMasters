@@ -7,7 +7,7 @@ export const premium: World = {
   id: 'premium',
   name: 'The Grand Club',
   tagline: 'Walnut, brass and baize. A members’ club for serious cue sport.',
-  paint: { style: 'realistic', stage: '#080f20', grain: true },
+  paint: { style: 'realistic', stage: '#080f20', grain: true, vignette: .5 },
   logo: 'billiard-logo',
   cities,
   finals: {

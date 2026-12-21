@@ -37,6 +37,8 @@ export interface TableState {
   guides: boolean;
   callEligible: boolean;
   calledPocket?: number;
+  /** Balls this shot may hit first; the 2D table crosses out a ghost ball on any other. */
+  legal?: readonly number[];
   snooker: boolean;
   tableStyle: string;
   venue?: CareerTable;

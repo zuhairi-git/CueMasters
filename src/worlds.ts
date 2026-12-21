@@ -61,6 +61,10 @@ export interface RealisticPaint {
   grain: boolean;
   /** The little table drawn on selection cards, where it should not be the club's walnut one. */
   card?: { sky: string; cabinet: string; felt: string; accent: string };
+  /** Colour of the light pooled on the 2D table's cloth; the club's warm lamp when unset. */
+  lamp?: string;
+  /** How far the 2D view darkens towards `stage` round the table (0-1); none when unset. */
+  vignette?: number;
 }
 /** Flat fills inside one outline, with two-tone shading: no gradients, lighting or textures. */
 export interface FlatPaint {
@@ -85,6 +89,8 @@ export interface FlatPaint {
   pocket: string;
   /** Aim line, and the object ball's path. */
   guides: [string, string];
+  /** The cross over a ghost ball the rules do not allow to be hit first. */
+  foul: string;
   /** The little table drawn on selection cards. */
   card: { sky: string; cabinet: string; felt: string; accent: string; balls: string[] };
 }

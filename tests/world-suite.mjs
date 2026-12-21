@@ -125,6 +125,11 @@ export async function worldSuite(id) {
     // Stripes and numbers roll with the ball: the renderer finds them by class.
     assert.match(ballArtwork(11), /class="sv-ball-caps"/);
     assert.match(ballArtwork(11), /class="sv-ball-mark"/);
+    // The table leans each ball's shadow and shine with the lamp: it finds them by class.
+    for (const ball of [0, 3, 11, 18]) {
+      assert.match(ballArtwork(ball, ball > 15, true), /class="sv-ball-shadow"/);
+      assert.match(ballArtwork(ball, ball > 15, true), /class="sv-ball-gloss"/);
+    }
     for (const cue of ['Carbon Black', 'Classic Maple', 'Rosewood', 'unknown']) wellFormed(cueArtwork(cue, true), 'the ' + cue + ' cue');
     assert.deepEqual(Object.keys(art.cityArt), cities.map(city => city.id));
     for (const [town, drawing] of Object.entries(art.cityArt)) wellFormed(drawing, 'the ' + town + ' postcard');

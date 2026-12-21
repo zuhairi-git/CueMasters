@@ -373,7 +373,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 }
 .mode-art .art { width: 88%; height: 88%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); transition: transform .35s var(--press); }
 .mode-copy { display: grid; justify-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-.mode-card .mode-title { display: block; margin: 0; padding: 0; color: var(--ink); font: 700 clamp(.8rem, 3.4vw, 1.08rem)/1.15 var(--display); letter-spacing: .07em; overflow-wrap: anywhere; text-shadow: var(--engrave); text-transform: uppercase; }
+.mode-card .mode-title { display: block; margin: 0; padding: 0; color: var(--ink); font: 700 clamp(.8rem, 3.4vw, 1.08rem)/1.15 var(--display); letter-spacing: .07em; overflow-wrap: normal; word-break: keep-all; hyphens: none; text-shadow: var(--engrave); text-transform: uppercase; }
 .mode-card .mode-text { display: none; margin: 0; padding: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.42; text-wrap: pretty; }
 .mode-progress { color: var(--ink-gold); font: 700 .7rem var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .mode-progress:empty { display: none; }
@@ -381,7 +381,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .mode-card.mode-computer { flex: 1 1 100%; flex-flow: row wrap; align-items: center; gap: 12px 14px; padding: 14px; border-color: var(--brass); text-align: left; }
 .mode-computer .mode-art { width: clamp(78px, 23vw, 124px); }
 .mode-computer .mode-copy { flex: 1 1 0; justify-items: start; gap: 5px; }
-.mode-card.mode-computer .mode-title { color: var(--ink-gold); font-size: clamp(1.2rem, 5.4vw, 1.8rem); }
+.mode-card.mode-computer .mode-title { color: var(--ink-gold); font-size: clamp(1.05rem, 4.4vw, 1.5rem); }
 .mode-card.mode-computer .mode-text { display: block; }
 .mode-cta {
   display: inline-flex;
@@ -479,10 +479,10 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .volume-row input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border: 1px solid var(--brass-lo); border-radius: 50%; background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop), 0 4px 6px rgba(0, 0, 0, .35); }
 .volume-row input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 20%, transparent); box-shadow: var(--well); }
 .volume-row input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 1px solid var(--brass-lo); border-radius: 50%; background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop), 0 4px 6px rgba(0, 0, 0, .35); }
-.spin-switch::before { border-color: var(--brass-lo); background: var(--pane-inset); box-shadow: var(--well); }
-.spin-switch span { background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop); }
-.spin-switch[aria-checked="true"]::before { background: var(--plate-fill); }
-.spin-switch[aria-checked="true"] span { background: var(--pane-strong); }
+.spin-switch::before, .ui-switch::before { border-color: var(--brass-lo); background: var(--pane-inset); box-shadow: var(--well); }
+.spin-switch span, .ui-switch span { background: radial-gradient(circle at 36% 30%, var(--brass-hi), var(--brass) 55%, var(--brass-lo)); box-shadow: 0 2px 0 var(--drop); }
+.spin-switch[aria-checked="true"]::before, .ui-switch[aria-checked="true"]::before { background: var(--plate-fill); }
+.spin-switch[aria-checked="true"] span, .ui-switch[aria-checked="true"] span { background: var(--pane-strong); }
 
 /* ---------- Selection screens: framed pictures on the club wall ---------- */
 #setupStatus:not(:empty) { display: inline-block; margin: 0; padding: 7px 14px; font-size: .86rem; }
@@ -732,6 +732,21 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 @media (hover: hover) { .avatar-choice:hover { transform: translateY(-3px) scale(1.08); } }
 .background-option[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--control); background-image: none; box-shadow: inset 0 0 0 1px var(--ink-gold), var(--key-down); color: var(--ink); text-shadow: var(--engrave); }
 .background-option small { color: var(--ink-soft); }
+/* Settings sheets: a tab rail in the dialog's own wood, the open tab inset with a brass edge. */
+.settings-world { border-bottom-color: var(--edge-soft); }
+.settings-tabs { border-color: var(--edge-soft); }
+.settings-tab { color: var(--ink-soft); }
+.settings-tab .ico, .settings-more .ico { color: var(--ink-gold); }
+.settings-tab[aria-selected="true"] { border-color: var(--edge-soft); background-color: var(--pane-inset); color: var(--ink); box-shadow: inset 3px 0 0 var(--ink-gold); }
+:root[data-layout="phone-portrait"] .settings-tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--ink-gold); }
+@media (hover: hover) { .settings-tab:hover:not([aria-selected="true"]), .settings-more:hover { background-color: var(--pane-control); color: var(--ink); } }
+.settings-more { color: var(--ink-link); }
+.settings-hint { color: var(--ink-soft); }
+.control-choice { border-color: var(--edge-soft); background-color: var(--control); background-image: none; color: var(--ink-soft); }
+.control-choice[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--control); background-image: none; box-shadow: inset 0 0 0 1px var(--ink-gold), var(--key-down); color: var(--ink); }
+.control-mini .mini-table { fill: var(--accent); }
+.control-mini .mini-bar { fill: var(--ink-gold); }
+.home-avatar .settings-badge { background-color: var(--plate-fill); color: var(--ink-on-gold); box-shadow: 0 0 0 2px var(--pane-strong); }
 /* The pause menu: a column of wide keys, each with its emblem in a brass ring. */
 #mobileGameMenu .hud-action { grid-template-columns: 42px minmax(0, 1fr) 12px; border-color: var(--edge-soft); border-radius: 8px; background-color: var(--control); background-image: var(--sheen), var(--wood); background-size: auto, 512px 512px; box-shadow: var(--key); color: var(--ink); text-shadow: var(--engrave); }
 #mobileGameMenu .hud-action > svg { width: 42px; height: 42px; padding: 10px; border: 1px solid var(--brass-lo); border-radius: 50%; background: var(--pane-inset); box-shadow: var(--well); color: var(--ink-gold); }
@@ -787,6 +802,14 @@ header.game-hud #score .player-turn::before { background: var(--plate-fill); }
 /* A brass diamond between the seats instead of a typed glyph. */
 header.game-hud #score::after { content: ""; width: 7px; height: 7px; background: var(--brass); font-size: 0; opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
 .player-avatar { box-shadow: 0 0 0 1px var(--brass-lo); }
+/* Turn ring round the active seat's portrait: it drains with the shot clock, green to gold to red.
+   Without a clock it is a steady gold ring. The "Playing" tag and #shotClock carry the same facts as text. */
+#score { --turn-ring: var(--ink-gold); --ring-track: rgba(255, 255, 255, .14); }
+#score[data-clock="calm"] { --turn-ring: var(--ink-good); }
+#score[data-clock="hurry"] { --turn-ring: var(--ink-gold); }
+#score[data-clock="urgent"] { --turn-ring: var(--ink-danger); }
+:where(:root[data-layout="wide"]) header.game-hud #score .player-score .player-avatar { flex-basis: 34px; width: 34px; height: 34px; }
+header.game-hud #score .player-score:not(.active) .player-avatar { opacity: .7; filter: saturate(.55); }
 .ball-on:not([hidden]) { border-color: color-mix(in srgb, var(--ink-gold) 55%, transparent); border-radius: 6px; background: linear-gradient(180deg, var(--pane-gold), transparent), var(--pane-strong); color: var(--ink); }
 .ball-on-title { color: var(--ink-gold); }
 .ball-on-next { border-left-color: var(--edge-soft); color: var(--ink-soft); }
@@ -1070,11 +1093,14 @@ header.game-hud #score .rush-plate { cursor: default; }
 .intro-versus { border-color: var(--edge); border-radius: 6px; background: var(--pane-control); color: var(--ink); }
 .intro-detail { color: var(--ink); }
 .intro-hint { color: var(--ink-soft); }
+.intro-name { color: var(--ink); }
+.intro-rank { color: var(--ink-soft); }
+.intro-stakes { border-color: var(--edge); background: var(--pane-control); color: var(--ink-gold); }
 /* The hint pulses, but never dims below readable. */
 @keyframes intro-pulse { 50% { opacity: .85; } }
 @media (prefers-reduced-motion: no-preference) {
-  .match-intro:not([hidden]) .intro-seat:first-child { animation: seat-in-left .5s var(--press) .1s backwards; }
-  .match-intro:not([hidden]) .intro-seat:last-child { animation: seat-in-right .5s var(--press) .1s backwards; }
+  .match-intro:not([hidden]) .intro-player:first-child { animation: seat-in-left .5s var(--press) .1s backwards; }
+  .match-intro:not([hidden]) .intro-player:last-child { animation: seat-in-right .5s var(--press) .1s backwards; }
   .match-intro:not([hidden]) .intro-vs { animation: stamp-in .4s var(--press) .42s backwards; }
 }
 @keyframes seat-in-left { from { opacity: 0; transform: translateX(-60px) scale(.8); } }
@@ -1240,6 +1266,12 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
   100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 34px)) scale(.25); }
 }
 @media (prefers-reduced-motion: reduce) { .firework, .victory-flash { display: none; } }
+/* Coins flying from the winner to the coin counter (src/coin-burst.ts); a background only, no text. */
+/* The 2D table's vignette is extra lighting: Low graphics leave it out. */
+html[data-fx="low"] .sv-vignette { display: none; }
+.coin-fly { position: fixed; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, var(--ink-gold) 45%, var(--brass-lo)); box-shadow: 0 1px 0 var(--drop); pointer-events: none; will-change: transform; }
+html[data-fx="low"] .coin-fly { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .coin-fly { display: none; } }
 
 /* ---------- Animated portraits ---------- */
 .avatar-illustration { display: block; background: var(--control); }
@@ -1321,6 +1353,8 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
   .mode-card .mode-title, .mode-card.mode-computer .mode-title { margin: 0; font-size: .86rem; }
   .mode-cta, .mode-computer .mode-cta { flex: 0 0 auto; min-width: 0; min-height: 44px; padding: 6px 14px; font-size: .86rem; }
   .intro-seat { width: 54px; }
+  .intro-player { gap: 3px; }
+  .intro-name { font-size: .82rem; }
   .intro-vs { width: 36px; height: 36px; font-size: .82rem; }
 }
 /* Touch screens get a full finger for every control, whatever the screen size. */
@@ -1338,4 +1372,28 @@ html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel,
 @media (prefers-reduced-motion: reduce) {
   .mode-card, .selection-card, .wallet-chip, .hud-action, .avatar-choice, .tone-swatch::before, .mode-art .art, .game-ball, .mode-cta, .ui-button, .home-back, .quick-play, .daily-play { transition: none; }
   .mode-card, .selection-card, .hud-action { transform: none; }
+}
+/* Phones: both plates wear the same plate; the player at the table is marked only by an underline,
+   80% of the plate and centred: no gold outline, glow or tint. Stated with an id and the layout so it outranks every
+   world skin's active plate. The plate stays filled so the name keeps its contrast on every world's backdrop. */
+:root[data-layout^="phone"] .compact-hud header.game-hud #score .player-score { position: relative; overflow: visible; --plate-edge: 1px; }
+[data-experience=cartoon]:root[data-layout^="phone"] .compact-hud header.game-hud #score .player-score { --plate-edge: 3px; }
+:root[data-layout^="phone"] .compact-hud header.game-hud #score .player-score.active {
+  border-color: var(--edge-soft);
+  background: var(--pane-strong);
+  box-shadow: var(--well);
+  transform: none;
+}
+[data-experience=cartoon]:root[data-layout^="phone"] .compact-hud header.game-hud #score .player-score.active { border-color: var(--line); box-shadow: none; }
+:root[data-layout^="phone"] .compact-hud header.game-hud #score .player-score.active::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  /* Laid over the plate's bottom border, not inside it. */
+  bottom: calc(-1 * var(--plate-edge));
+  width: 80%;
+  height: max(3px, var(--plate-edge));
+  border-radius: 3px;
+  background: var(--ink-gold);
+  pointer-events: none;
 }

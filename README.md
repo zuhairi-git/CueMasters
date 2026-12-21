@@ -10,8 +10,9 @@ and release configuration.
 
 ## Worlds
 
-Cue Master is one engine wearing four complete games. The first launch opens the **world gate**;
-**Switch world** on the home screen (or Settings → Display) returns to it.
+Cue Master is one engine wearing four complete games. The first launch opens the **world gate**.
+After that the world chip in the home header (the main route), **Switch world** at the foot of the home
+screen, and the world strip at the top of Settings all return to it.
 
 | World | Id | Look | Towns | Themes |
 | --- | --- | --- | --- | --- |
@@ -34,7 +35,30 @@ matchmaking queues and medals; invite games work across worlds because the rules
 the same.
 
 Switching reloads the page into the other world, exactly as leaving a match does, behind the
-destination's own loading screen. A world is:
+destination's own loading screen.
+
+**World marks.** Every world has a mark, a shape plus its colour, so it can be told apart without colour
+too: the Grand Club a gold rail diamond, Toon Town a yellow shiny ball, Neon Arcade a cyan lit ring and
+Pro Arena a red rack triangle. The shapes are in `src/world-mark.ts`; the colours are the world's own door
+tokens in `src/gate.css` (`--plate`, outlined in `--mark-edge`), reached through `[data-world-mark]`.
+`dressWorldChips` (run by `src/theme.ts`) puts the mark and the world's name on every `[data-world-chip]`:
+the home header, the match HUD (wide screens and TV), the town picker and the Settings strip. On phones the
+match names its world in the game menu's heading ("Toon Town · Sunny Bay") instead, so the compact strip
+keeps its room for the scoreboard and the next ball.
+
+**The gate.** Below 1180px wide the doors are a carousel: the current world opens centred, the next card
+peeks in, and swipes, the arrows, the dots, a mouse wheel, arrow keys or a TV remote (both directions,
+Home and End) move between them. A wide desktop shows all four in one row. Returning players get a ×
+close. A season that is running shows a "Season live" pill on its world's door.
+
+**From a match.** The HUD chip (wide screens and TV) and **Switch world** in the game menu open the gate
+over the match, which pauses its computer opponent, challenge clock and shot input while the gate is up.
+Choosing another world asks first, in the destination's colours: **Save and switch** keeps the match in
+this world's save, exactly as **Save and exit** does, and it is waiting on the next visit. A finished
+match just goes. A live online or invite match cannot wait in a save, so the chip says "Finish the online
+match to switch worlds." until it is over.
+
+A world is:
 
 | Piece | Where |
 | --- | --- |
@@ -43,6 +67,7 @@ destination's own loading screen. A world is:
 | Skin, laid over the club's base skin and downloaded on entry | `src/skin-<id>.css`, see `skins` in `src/bootstrap.ts` |
 | Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts`; flat emblems come from `src/art-emblems.ts` |
 | Loading screen and door | the inline styles and `#worldGate` in `index.html`, `src/gate.css` |
+| Mark | a glyph in `src/world-mark.ts` and `--mark-edge` in its `gate<id>` block in `src/gate.css` |
 
 To add a world, add its id to `experiences`, write its `world-<id>.ts`, give it a skin, artwork, a
 wordmark in `public/`, a loading screen and a door, and add its towns file to `server/circuit.mjs`.

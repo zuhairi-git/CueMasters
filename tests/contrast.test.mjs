@@ -161,11 +161,15 @@ const pairs = [
     { where: 'dialogs', themes: pageThemes, ink, on: ['--pane-strong'], over: [...everywhere, 'felt'] },
     { where: 'dialog field groups, detail cards and the invite box', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset'], over: [...everywhere, 'felt'] },
   ]),
+  // Settings sheets: a hovered tab and the "Sound, display & language" link light the rail with --pane-control.
+  ...['--ink', '--ink-link'].map(ink => ({ where: 'settings tabs: hovered tab and the sound & display link', themes: pageThemes, ink, on: ['--pane-strong', '--pane-control'], over: [...everywhere, 'felt'] })),
   // Match HUD and everything else drawn over the cloth
   ...everyInk.flatMap(ink => [
     { where: 'HUD rails, shot console and zoom rail', themes: ['table'], ink, on: ['--pane'], over: ['felt'] },
     { where: 'name plates, hint chips, callouts, pocket picker, toasts and result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] },
   ]),
+  // The turn ring round the active portrait drains green, gold, red with the shot clock: a mark, so 3:1.
+  ...['--ink-good', '--ink-gold', '--ink-danger'].map(ink => ({ where: 'turn ring round the active avatar', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold'], over: ['felt'], min: 3 })),
   ...mainInks.map(ink => ({ where: 'active name plate, ball on and shot clock', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold'], over: ['felt'] })),
   ...['--pane', '--pane-strong'].flatMap(rail => ['--ink', '--ink-gold'].map(ink => (
     { where: 'hovered zoom keys and the switched-on pan key (' + rail + ')', themes: ['table'], ink, on: [rail, '--pane-control'], over: ['felt'] }))),
@@ -203,6 +207,7 @@ const pairs = [
     { where: 'match intro (' + wash + ')', themes: ['table'], ink, on: [wash], over: ['felt'], finish: 'flat' }))),
   ...introWashes.map(wash => ({ where: 'match intro hint at the dimmest point of its pulse (' + wash + ')', themes: ['table'], ink: '--ink-soft', alpha: .85, on: [wash], over: ['felt'], finish: 'flat' })),
   ...introWashes.map(wash => ({ where: 'match intro versus pill (' + wash + ')', themes: ['table'], ink: '--ink', on: [wash, '--pane-control'], over: ['felt'], finish: 'flat' })),
+  ...introWashes.map(wash => ({ where: 'match intro stakes pill (' + wash + ')', themes: ['table'], ink: '--ink-gold', on: [wash, '--pane-control'], over: ['felt'], finish: 'flat' })),
   { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
@@ -226,6 +231,7 @@ function overlayPairs({ title, id, lobby, table, loaderInk }) {
       ...mainInks.map(ink => ({ where: named('match intro (' + wash + ')'), themes: [table], ink, on: [wash], over: [id + 'felt'], finish: 'flat' })),
       { where: named('match intro hint at the dimmest point of its pulse (' + wash + ')'), themes: [table], ink: '--ink-soft', alpha: .85, on: [wash], over: [id + 'felt'], finish: 'flat' },
       { where: named('match intro versus pill (' + wash + ')'), themes: [table], ink: '--ink', on: [wash, '--pane-control'], over: [id + 'felt'], finish: 'flat' },
+      { where: named('match intro stakes pill (' + wash + ')'), themes: [table], ink: '--ink-gold', on: [wash, '--pane-control'], over: [id + 'felt'], finish: 'flat' },
     ]),
     ...['--ink', '--ink-gold'].map(ink => ({ where: named('accent wash on the final card and the player at the table'), themes: [...lobby, table], ink, on: ['--pane-strong', '--pane-gold'], over: ['none'], finish: 'flat' })),
     { where: named('start-up screen label'), themes: [table], ink: loaderInk, on: [], over: [id + 'loader'], finish: 'flat' },
@@ -250,6 +256,14 @@ const gatePairs = [
   ...['gateneon', 'gatearena'].flatMap(door => [
     ...mainInks.map(ink => ({ where: door + ' caption under its wash', themes: [door], ink, on: ['--pane', '--wash'], over: ['none'], finish: 'flat' })),
     { where: door + ' standing chip under the wash', themes: [door], ink: '--ink-gold', on: ['--pane', '--wash', '--chip'], over: ['none'], finish: 'flat' },
+    { where: door + ' season pill under the wash', themes: [door], ink: '--ink-gold', on: ['--pane', '--wash', '--chip'], over: ['none'], finish: 'flat' },
+  ]),
+  // The world chip (lobby header, match HUD, town picker) and the card that asks before leaving a match:
+  // each world's own flat pane, opaque, so nothing behind it shows through. The Grand Club's chip has no grain.
+  ...['gatecartoon', 'gateneon', 'gatearena', 'gatepremium'].flatMap(door => [
+    ...mainInks.map(ink => ({ where: door + ' world chip and confirm card', themes: [door], ink, on: ['--pane'], over: ['none'], finish: 'flat' })),
+    { where: door + ' confirm button', themes: [door], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
+    { where: door + ' season pill', themes: [door], ink: '--ink-gold', on: ['--pane', '--chip'], over: ['none'], finish: door === 'gatepremium' ? 'gatewood' : 'flat' },
   ]),
 ];
 const allPairs = [...pairs, ...overlays.flatMap(overlay => overlay.pairs), ...gatePairs];
@@ -342,6 +356,25 @@ test('each overlay world states every token in every theme, so nothing of the cl
   for (const tokens of [...overlays.flatMap(overlay => Object.values(overlay.blocks)), ...Object.values(gateBlocks)]) {
     for (const [token, value] of Object.entries(tokens)) assert.doesNotThrow(() => parse(value), token + ' must be a hex or rgba() literal');
   }
+});
+
+test('every world mark stands 3:1 clear of what it sits on', () => {
+  // A mark carries meaning (which world), so it meets the WCAG 1.4.11 non-text minimum. It is filled with --plate and
+  // outlined in --mark-edge. In a chip, a badge or the confirm card it sits on its own pane, where the outline alone
+  // must hold 3:1; as a dot on the gate floor, the fill or the outline must.
+  const failures = [];
+  const gate = gateBlocks.gate;
+  for (const door of ['gatecartoon', 'gateneon', 'gatearena', 'gatepremium']) {
+    const tokens = gateBlocks[door];
+    assert.ok(tokens['--mark-edge'], door + ' states --mark-edge');
+    const onPane = ratio(tokens['--mark-edge'], tokens['--pane']);
+    if (onPane < 3) failures.push(`${door}: --mark-edge on its --pane is ${onPane.toFixed(2)}:1`);
+    for (const floor of ['--gate-floor', '--gate-glow']) {
+      const best = Math.max(ratio(tokens['--mark-edge'], gate[floor]), ratio(tokens['--plate'], gate[floor]));
+      if (best < 3) failures.push(`${door}: its mark on ${floor} is ${best.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(failures, []);
 });
 
 test('a textured surface always states its own colour', () => {

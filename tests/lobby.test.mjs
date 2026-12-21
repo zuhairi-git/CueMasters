@@ -36,7 +36,7 @@ test('the lobby cards wear each world\'s panel recipe and drop textures on low g
 test('every new lobby button joins the TV focus loop', () => {
   // The remote walks the logo, the level chip, settings and every button of the screen on show.
   assert.match(inside('cityPicker'), /id="homeLevel"/);
-  assert.match(home, /\[homeLogo, levelChip, settingsAvatar, \.\.\.\(view \? setup : modes\)\.querySelectorAll\('button'\)\]/);
+  assert.match(home, /\[homeLogo, worldChip, levelChip, settingsAvatar, \.\.\.\(view \? setup : modes\)\.querySelectorAll\('button'\)\]/);
   const modes = inside('homeModes');
   for (const id of ['resumeMatch', 'quickPlay', 'dailyPlay', 'dailyShare']) assert.match(modes, new RegExp(`<button[^>]*id="${id}"`), id);
   assert.match(modes, /id="weekGoals"/);

@@ -4,12 +4,15 @@ import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalA
 import { celebrate, stopCelebration } from './celebration';
 import { cueArtwork } from './svg-cue';
 import { ballBadge } from './svg-ball';
+import { coinCount, flightKeyframes, shouldAnimate, trayOwner, turnRing } from './match-fx';
+import { coinBurst } from './coin-burst';
 import { gameAudio } from './audio';
 import { createFrameGovernor, resolveGraphics } from './graphics-quality';
 import { countUp, keepScreenAwake, setGraphicsFeel } from './feel';
 import { haptic, pullDistance } from './touch-feel';
 import { art, icon, star } from './icons';
-import { saveSoundPreference, soundPreference, tvPreference } from './app-settings';
+import { openAppSettings, saveSoundPreference, soundPreference, tvPreference } from './app-settings';
+import { installSettingsTabs, setSwitch } from './settings-tabs';
 import { RemoteShot, remoteKey, remotePlacement } from './tv-controls';
 import { SvgTable } from './svg-table';
 import { TvTable, calledPocketBorderWidth, calledPocketColor } from './tv-table';
@@ -22,10 +25,11 @@ import { cueLength, cuePose } from './cue-geometry';
 import { directionToBall, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
 import { cities, onlineMedalName, resultMessage, type Game } from './circuit';
-import { awardCoins, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
+import { awardCoins, careerReward, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
 import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, railSights, seasonCloth, tableFinish, type CareerTable, type Motif } from './table-finishes';
 import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratingFor, starReward } from './challenges';
-import { clearSession, labelGame, launch, saveSession } from './home';
+import { clearSession, gameLabel, labelGame, launch, saveSession } from './home';
+import { isWorldGateOpen, openWorldGate } from './world-gate';
 import { savedPage, savePage, savePagePanel } from './page-state';
 import { worldKey } from './experience';
 import { world } from './worlds';
@@ -51,6 +55,7 @@ import { paintCloth } from './cloth-texture';
 import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
 import { chooseShot } from './opponent';
+import { requestCloudSave } from './cloud-save';
 import { ShotHighlights, ShotRecording, type ShotHighlight } from './shot-highlights';
 import { breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, poolMarks, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
 
@@ -92,21 +97,26 @@ const tvEnabled = tvPreference() === 'on';
 const remote = new RemoteShot();
 let tvContext = '';
 let tvPresentation = '';
+// English sources, translated when written, so a language change mid-match can write them again.
 const actionDescriptions: Record<string, string> = {
-  fullscreen: t('Hide browser navigation while you play'),
-  viewMode: t('Look around the table'),
-  camera: t('Switch between top-down and 3D'),
-  reset: t('Set up a fresh game'),
-  openOnline: t('Your profile, QR code & online play'),
-  openSettings: t('Game, equipment & guides'),
-  endGame: t('Return to game modes'),
+  fullscreen: 'Hide browser navigation while you play',
+  viewMode: 'Look around the table',
+  camera: 'Switch between top-down and 3D',
+  reset: 'Set up a fresh game',
+  openOnline: 'Your profile, QR code & online play',
+  openSettings: 'Game, controls, sound & display',
+  endGame: 'Return to game modes',
 };
-for (const button of tableActions.querySelectorAll<HTMLButtonElement>('button')) {
+const menuDescriptions = [...tableActions.querySelectorAll<HTMLButtonElement>('button')].map(button => {
   const description = document.createElement('span');
   description.className = 'menu-description';
-  description.textContent = actionDescriptions[button.id];
   button.append(description);
+  return { description, source: actionDescriptions[button.id] };
+});
+function writeMenuDescriptions() {
+  for (const { description, source } of menuDescriptions) description.textContent = source ? t(source) : '';
 }
+writeMenuDescriptions();
 installFullscreenControl(document.querySelector<HTMLButtonElement>('#fullscreen')!, document.querySelector<HTMLElement>('#fullscreenNotice')!);
 function setMobileMenu(open: boolean, restoreFocus = false) {
   // Phones in either orientation fold the table keys into the game menu.
@@ -197,8 +207,7 @@ const guidesToggle = document.querySelector<HTMLButtonElement>('#guidesToggle')!
 let guidesEnabled = true;
 try { guidesEnabled = localStorage.getItem('billiard-guides') !== 'off'; } catch {}
 function updateGuides() {
-  guidesToggle.textContent = t(guidesEnabled ? 'Guides on' : 'Guides off');
-  guidesToggle.setAttribute('aria-pressed', String(guidesEnabled));
+  setSwitch(guidesToggle, guidesEnabled);
 }
 guidesToggle.onclick = () => {
   guidesEnabled = !guidesEnabled;
@@ -212,8 +221,7 @@ let ballOnEnabled = true;
 const ballOnPreferenceKey = 'billiard-ball-on-preference';
 try { ballOnEnabled = localStorage.getItem(ballOnPreferenceKey) !== 'off'; } catch {}
 function updateBallOnSetting() {
-  ballOnToggle.textContent = t(ballOnEnabled ? 'Chip on' : 'Chip off');
-  ballOnToggle.setAttribute('aria-pressed', String(ballOnEnabled));
+  setSwitch(ballOnToggle, ballOnEnabled);
 }
 function setBallOnEnabled(enabled: boolean) {
   ballOnEnabled = enabled;
@@ -227,8 +235,7 @@ const shotReplayToggle = document.querySelector<HTMLButtonElement>('#shotReplayT
 let shotReplaysEnabled = true;
 try { shotReplaysEnabled = localStorage.getItem('billiard-shot-replay') !== 'off'; } catch {}
 function updateReplaySetting() {
-  shotReplayToggle.textContent = t(shotReplaysEnabled ? 'Replays on' : 'Replays off');
-  shotReplayToggle.setAttribute('aria-pressed', String(shotReplaysEnabled));
+  setSwitch(shotReplayToggle, shotReplaysEnabled);
 }
 shotReplayToggle.onclick = () => {
   shotReplaysEnabled = !shotReplaysEnabled;
@@ -274,7 +281,10 @@ function syncTableSurface() {
   svgSurface.toggleAttribute('hidden', !svg);
   tvCanvas.hidden = !uses2dTable();
   canvas.hidden = uses2dTable();
-  if (svg) tvTable = svgRenderer ??= new SvgTable(svgSurface);
+  if (svg) {
+    tvTable = svgRenderer ??= new SvgTable(svgSurface);
+    svgRenderer.lean = graphicsLevel !== 'Low';
+  }
   else if (uses2dTable()) tvTable = canvasRenderer ??= new TvTable(tvCanvas);
 }
 function activeTableCanvas() { return uses2dTable() ? tvCanvas : canvas; }
@@ -596,6 +606,9 @@ const contacts = ballMeshes.map(() => {
 const settings = document.querySelector<HTMLDialogElement>('#settings')!;
 const select = (id: string) => document.querySelector<HTMLSelectElement>('#' + id)!;
 const score = document.querySelector<HTMLElement>('#score')!;
+let lastRingKey = '';
+// The online shot clock (see online.ts): the turn ring drains over it.
+const onlineTurnMs = 30000;
 const offlinePlayerTwoNameInput = document.querySelector<HTMLInputElement>('#offlinePlayerTwoName')!;
 const offlinePlayerTwoNameRow = document.querySelector<HTMLElement>('#offlinePlayerTwoNameRow')!;
 const offlinePlayerNameInput = document.querySelector<HTMLInputElement>('#offlinePlayerName')!;
@@ -608,7 +621,10 @@ try {
 } catch {}
 offlinePlayerTwoNameInput.value = offlinePlayerTwoName;
 function syncOfflinePlayerNameVisibility() {
-  offlinePlayerTwoNameRow.hidden = select('opponent').value === 'computer';
+  const computer = select('opponent').value === 'computer';
+  offlinePlayerTwoNameRow.hidden = computer;
+  // Difficulty only means something against the computer.
+  document.querySelector<HTMLElement>('#difficultyRow')!.hidden = !computer;
 }
 select('opponent').onchange = syncOfflinePlayerNameVisibility;
 let snooker = launch.state?.snooker ?? ('game' in launch.mode && launch.mode.game === 'snooker');
@@ -647,6 +663,31 @@ controlSide.onchange = () => {
   try { localStorage.setItem('billiard-control-side', controlSide.value); } catch {}
   requestAnimationFrame(fitOverheadCamera);
 };
+// The pictures in Settings write through the two selects above, which stay the source of truth.
+const sidePicker = [...document.querySelectorAll<HTMLButtonElement>('[data-control-side]')];
+const layoutPicker = [...document.querySelectorAll<HTMLButtonElement>('[data-control-layout]')];
+function syncControlPickers() {
+  // A phone held sideways always docks the controls on a side (see syncControlClasses), so it says so.
+  const sideways = hudLayout() === 'phone-landscape' && !tvEnabled;
+  for (const button of sidePicker) button.setAttribute('aria-pressed', String(button.dataset.controlSide === controlSide.value));
+  for (const button of layoutPicker) {
+    button.setAttribute('aria-pressed', String(button.dataset.controlLayout === (sideways ? 'vertical' : controlLayout.value)));
+    button.disabled = sideways;
+  }
+  document.querySelector<HTMLElement>('#controlLayoutNote')!.hidden = !sideways;
+}
+for (const button of sidePicker) button.onclick = () => {
+  controlSide.value = button.dataset.controlSide!;
+  controlSide.onchange?.(new Event('change'));
+  syncControlPickers();
+};
+for (const button of layoutPicker) button.onclick = () => {
+  controlLayout.value = button.dataset.controlLayout!;
+  controlLayout.onchange?.(new Event('change'));
+  syncControlPickers();
+};
+syncControlPickers();
+onLayoutChange(syncControlPickers);
 function syncZoomPlacement() {
   if (!cameraZoomEl || !hudToggle || !footerEl) return;
   // Upright phones fold zoom and fine aim into the bottom console; every other layout docks them on a side.
@@ -756,6 +797,8 @@ let rushPots: { ball: number; pocket: number }[] = [];
 let balls = rack(false, Math.random);
 const pocketDrops = new Map<number, ReturnType<typeof startPocketDrop>>();
 const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** Balls that just landed in a tray: their badge pops once when the plates are redrawn. */
+const recentPots = new Set<number>();
 const highlightLabels: Record<ShotHighlight, string> = {
   bank: 'Bank shot',
   kick: 'Kick shot',
@@ -843,7 +886,10 @@ function updatePocketDrops(dt: number) {
         sound.potChime((currentVisit(matchStats, turn)?.balls ?? 0) + shotPotCount++);
         if (humanSeat(turn)) haptic('pot');
         // Pocket Rush shows what each ball earned once the shot settles: a scratch can still void it.
-        if (!rush) showPocketPopup(index, drop.pocket);
+        if (!rush) {
+          showPocketPopup(index, drop.pocket);
+          flyToTray(index, drop.pocket);
+        }
       }
     }
     if (drop.elapsed >= pocketDropDuration) pocketDrops.delete(index);
@@ -874,6 +920,33 @@ function showPocketPopup(index: number, pocket: { x: number; z: number }, text?:
   const remove = () => popup.remove();
   popup.addEventListener('animationend', remove, { once: true });
   window.setTimeout(remove, 900);
+}
+/**
+ * The potted ball flies from its pocket to its owner's tray (or the plate, where the tray is not shown).
+ * Decoration only: the plates already state ownership. Not in snooker, Pocket Rush, Neon Arcade (which adds
+ * no animation of its own), reduced motion, Low effects, a hidden page or on the TV.
+ */
+function flyToTray(index: number, pocket: { x: number; z: number }) {
+  if (snooker || rush || document.documentElement.dataset.experience === 'neon') return;
+  if (!shouldAnimate({ reduced: replayMotion.matches, fx: document.documentElement.dataset.fx, hidden: document.hidden, tv: tvEnabled })) return;
+  const plate = score.querySelector<HTMLElement>('.player-score[data-seat="' + trayOwner(index, { nineBall, groups, groupOf, turn }) + '"]');
+  const target = [plate?.querySelector<HTMLElement>('.score-ball[data-ball="' + index + '"]'), plate?.querySelector<HTMLElement>('.potted-balls'), plate]
+    .find((element): element is HTMLElement => Boolean(element && element.getBoundingClientRect().width > 0));
+  const from = tableScreenPoint(pocket.x, pocket.z, radius);
+  if (!target || !from || typeof document.body.animate !== 'function') return;
+  const box = target.getBoundingClientRect();
+  const ball = ballBadge(index);
+  ball.className = 'pot-flight svg-ball-badge';
+  ball.setAttribute('aria-hidden', 'true');
+  document.body.append(ball);
+  const done = () => {
+    ball.remove();
+    recentPots.add(index);
+    target.classList.add('just-potted');
+    window.setTimeout(() => recentPots.delete(index), 900);
+  };
+  ball.animate(flightKeyframes(from, { x: box.left + box.width / 2, y: box.top + box.height / 2 }, Math.max(.5, Math.min(1, box.width / 22)), false) as Keyframe[],
+    { duration: 560, easing: 'cubic-bezier(.25, .8, .35, 1)', fill: 'forwards' }).finished.then(done, done);
 }
 function canControl() {
   if (shotReplay) return false;
@@ -1002,7 +1075,11 @@ mobileBallOn.id = 'mobileBallOn';
 mobileBallOn.className = 'mobile-ball-on';
 mobileBallOn.setAttribute('aria-haspopup', 'dialog');
 mobileBallOn.setAttribute('aria-controls', 'ballOnDialog');
-mobileBallOn.onclick = () => { renderBallOnDialog(); ballOnDialog.showModal(); };
+// Eight-ball has no ball-on dialog: its chip opens the details of the player at the table, which list their balls.
+mobileBallOn.onclick = () => {
+  if (!(snooker || nineBall)) { detailsSeat = turn; renderPlayerDetails(); playerDetails.showModal(); return; }
+  renderBallOnDialog(); ballOnDialog.showModal();
+};
 
 function describeBallOnState() {
   const targets = legalTargets();
@@ -1103,9 +1180,46 @@ function renderBallOnDialog() {
   );
 }
 
+// The balls the player at the table may hit first, refreshed with every state change for the 2D aim guide's
+// wrong-ball cross (never worked out per frame).
+let aimLegal: number[] = [];
+/** The phone chip in eight-ball: both group icons on an open table, the player's group then the 8, or the 8 once it is theirs. */
+function showEightBallOn() {
+  const group = groups[turn];
+  const targets = legalTargets();
+  if (!group) {
+    mobileBallOn.replaceChildren(ballBadge(1), ballBadge(9));
+    mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + t('Open table') + ', ' + t('any ball except the 8'));
+  } else if (targets.length === 1 && targets[0] === 8) {
+    mobileBallOn.replaceChildren(ballBadge(8));
+    mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + t('Ball {number}', { number: 8 }));
+  } else {
+    const pill = document.createElement('span');
+    pill.className = 'mobile-ball-pill';
+    pill.textContent = String(targets.length);
+    const arrow = document.createElement('span');
+    arrow.className = 'mobile-ball-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.innerHTML = icon('next');
+    mobileBallOn.replaceChildren(ballBadge(group === 'Solids' ? 1 : 9), pill, arrow, ballBadge(8));
+    mobileBallOn.setAttribute('aria-label', t('Ball on') + ': ' + t('{group} · {count} left', { group: t(group), count: targets.length })
+      + ', ' + t('then') + ' ' + t('Ball {number}', { number: 8 }));
+  }
+}
 function showBallOn() {
-  tableHelp.hidden = !(snooker || nineBall) || finished || !ballOnEnabled;
-  mobileBallOn.hidden = tableHelp.hidden;
+  aimLegal = legalTargets();
+  tableHelp.hidden = !(snooker || nineBall) || finished;
+  // The setting only restyles the chip: off keeps the balls and drops the wording around them.
+  tableHelp.classList.toggle('ball-on-compact', !ballOnEnabled);
+  // Eight-ball's next ball rides on the phone strip; wide screens show it on the plates and their trays.
+  const eightBall = !snooker && !nineBall && !rush;
+  mobileBallOn.setAttribute('aria-controls', eightBall ? 'playerDetails' : 'ballOnDialog');
+  mobileBallOn.hidden = tableHelp.hidden && !(eightBall && !finished);
+  if (eightBall && !finished) {
+    if (ballOnDialog.open) ballOnDialog.close();
+    showEightBallOn();
+    return;
+  }
   if (tableHelp.hidden) {
     if (ballOnDialog.open) ballOnDialog.close();
     return;
@@ -1280,6 +1394,7 @@ function showScore() {
     item.setAttribute('aria-controls', 'playerDetails');
     item.onclick = () => { detailsSeat = seat; renderPlayerDetails(); playerDetails.showModal(); };
     item.className = 'player-score' + (turn === seat && !finished ? ' active' : '');
+    item.dataset.seat = String(seat);
     if (turn === seat) item.setAttribute('aria-current', 'true');
     const marker = document.createElement('span');
     marker.className = 'group-marker ' + (snooker || !groups[seat] ? 'open' : groups[seat]!.toLowerCase());
@@ -1296,11 +1411,18 @@ function showScore() {
     const nameLabel = document.createElement('span');
     nameLabel.className = 'player-name-text';
     nameLabel.textContent = playerName(seat);
-    name.append(avatar, nameLabel);
+    // The turn ring is decoration: the "Playing" tag and the shot clock carry the same facts as text.
+    const ring = document.createElement('span');
+    ring.className = 'player-ring';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.append(avatar);
+    name.append(ring, nameLabel);
     const detail = document.createElement('span');
     detail.className = 'player-group';
     const group = groups[seat];
-    if (snooker) detail.dataset.score = String(scores[seat]);
+    // The short form the phone strip shows on the plate: snooker score, nine-ball pots, or the eight-ball group's balls left (none on an open table, where the chip between the plates shows both groups).
+    if (snooker || nineBall) detail.dataset.score = String(scores[seat]);
+    else if (!rush) detail.dataset.score = group ? String(left) : '';
     detail.textContent = snooker ? t('Score · {score}', { score: scores[seat] })
       : nineBall ? t('{count} potted', { count: scores[seat] })
       : group ? t('{group} · {count} left', { group: t(group), count: left }) : t('Open table');
@@ -1311,7 +1433,9 @@ function showScore() {
       numbers.sort((a, b) => Number(a.potted) - Number(b.potted) || a.number - b.number);
       for (const ball of numbers) {
         const badge = ballBadge(ball.number);
+        badge.dataset.ball = String(ball.number);
         badge.classList.add(ball.potted ? 'achieved' : 'pending');
+        if (ball.potted && recentPots.has(ball.number)) badge.classList.add('just-potted');
         badge.title = t(ball.potted ? 'Ball {number} · pocketed' : 'Ball {number} · on table', { number: ball.number });
         badge.setAttribute('aria-label', badge.title);
         tray.append(badge);
@@ -2639,7 +2763,7 @@ function resetMatch(continueCareer = false) {
   challengeTime = 0;
   challengeClockRunning = false;
   potStreak = 0;
-  if (!continueCareer) { challengeRating = starsGained = 0; dailyOfficial = false; showMatchIntro(); }
+  if (!continueCareer) { challengeRating = starsGained = 0; dailyOfficial = false; showMatchIntro(opening?.opener ?? 0); }
   turn = opening?.opener ?? 0;
   scores = [0, 0];
   groups = preset ? ['Solids', 'Stripes'] : [null, null];
@@ -2682,18 +2806,36 @@ function resetMatch(continueCareer = false) {
 // A short title card opens career matches and challenges; finals get the full billing.
 const matchIntro = document.querySelector<HTMLElement>('#matchIntro')!;
 let introTimer: number | undefined;
-function showMatchIntro() {
+/** The rank line under a seat's name on the match bill: level for the local player, then who the opponent is. */
+function introRank(seat: number, stage?: { champion?: string }) {
+  if (seat === 0) return t('Level {level}', { level: profileSnapshot().level.level });
+  if (stage?.champion) return t('City champion');
+  return versusComputer ? t(difficulty) : t('Same device');
+}
+function showMatchIntro(opener = 0) {
   window.clearTimeout(introTimer);
   const challenge = activeChallenge();
   const stage = mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game) : undefined;
+  // Training (against the computer or two players on one device) is billed too. Online stays off: the
+  // intro would block the shot while the server's clock is already running.
+  const training = mode.kind === 'training' && !onlineMode && !challenge && !rushMode() ? mode : undefined;
   document.body.classList.toggle('final-match', Boolean(stage?.final));
-  if (!challenge && !stage && !rushMode() || tvEnabled) { matchIntro.hidden = true; return; }
+  if (!challenge && !stage && !rushMode() && !training || tvEnabled) { matchIntro.hidden = true; return; }
   const text = (selector: string, value: string) => { matchIntro.querySelector<HTMLElement>(selector)!.textContent = value; };
   matchIntro.dataset.kind = stage?.final ? 'final' : challenge || rushMode() ? 'challenge' : 'match';
-  // A match is billed with both players' portraits either side of the VS medallion.
+  // A match is billed with both players' portraits, names and ranks either side of the VS medallion.
   const bout = matchIntro.querySelector<HTMLElement>('.intro-bout')!;
-  bout.hidden = !stage;
-  if (stage) bout.querySelectorAll<HTMLElement>('.intro-seat').forEach((seat, index) => { seat.innerHTML = avatarMarkup(seatAvatar(index)); });
+  bout.hidden = !stage && !training;
+  if (!bout.hidden) bout.querySelectorAll<HTMLElement>('.intro-player').forEach((player, index) => {
+    player.querySelector<HTMLElement>('.intro-seat')!.innerHTML = avatarMarkup(seatAvatar(index));
+    player.querySelector<HTMLElement>('.intro-name')!.textContent = playerName(index);
+    player.querySelector<HTMLElement>('.intro-rank')!.textContent = introRank(index, stage);
+  });
+  // Career matches show what a first win pays; a cleared stage pays nothing again, and nothing else has a stake.
+  const stakes = matchIntro.querySelector<HTMLElement>('#matchIntroStakes')!;
+  const paying = stage && mode.kind === 'computer' && careerStageStatus(mode.city, mode.stage, careerProgress(mode.game), mode.game) !== 'Completed';
+  stakes.hidden = !paying;
+  stakes.textContent = paying && mode.kind === 'computer' ? t('Win: +{coins} coins', { coins: careerReward(mode.stage).coins }) : '';
   if (stage && mode.kind === 'computer') {
     text('.intro-eyebrow', stage.final ? t('{city} · The Final', { city: t(mode.city.name) })
       : t(mode.city.name) + ' · ' + t('Game {number}', { number: mode.stage + 1 }));
@@ -2713,10 +2855,15 @@ function showMatchIntro() {
     text('.intro-title', t('Pocket Rush'));
     text('.intro-versus', t('Three lives · pockets up to ×5'));
     text('.intro-detail', t('Pot balls in a row to grow your run. Pockets pay ×1 to ×5 and turn clockwise after every pot; a miss or a scratch costs a life.'));
+  } else if (training) {
+    text('.intro-eyebrow', t(world.name) + ' · ' + t(gameLabel(training.game)));
+    text('.intro-title', t(training.quick ? 'Quick Play' : 'Training'));
+    text('.intro-versus', versusComputer ? t('You vs Computer') + ' · ' + t(difficulty) : t('{one} vs {two}', { one: playerName(0), two: playerName(1) }));
+    text('.intro-detail', t('{player} breaks', { player: playerName(opener) }));
   }
   matchIntro.hidden = false;
   // Pocket Rush's intro carries its rules, so it stays up long enough to read them (a tap still skips it).
-  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : rushMode() ? 9000 : 2800);
+  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : rushMode() ? 9000 : training ? 2200 : 2800);
 }
 matchIntro.onclick = () => { window.clearTimeout(introTimer); matchIntro.hidden = true; };
 function needsRerackConfirmation() {
@@ -2780,6 +2927,7 @@ rerackDialog.addEventListener('close', () => {
   if (rerackDialog.returnValue !== 'rerack') {
     if (fromSettings) {
       settings.showModal();
+      restoreGameTab();
       savePagePanel('game-settings');
     }
     return;
@@ -2889,6 +3037,61 @@ saveAndExit.onclick = () => { void leaveGame({ keepMatch: true }); };
 confirmEndGame.onclick = () => { void leaveGame({ mainScreen: endGameToMain }); };
 document.querySelector<HTMLButtonElement>('#noticeCircuit')!.onclick = () => { void leaveGame(); };
 document.querySelector<HTMLButtonElement>('#noticeShop')!.onclick = () => { void leaveGame({ openShop: true }); };
+
+// Switching worlds from a match: the HUD chip on wide screens and TV, and a row in the game menu on phones.
+// The gate asks before leaving a match in progress; the match is then saved exactly as "Save and exit" keeps it.
+const worldButtons = ['#gameWorld', '#menuSwitchWorld'].map(id => document.querySelector<HTMLButtonElement>(id)!);
+/** A live online or invite match cannot wait in a save, so it has to be finished before the player can leave for another world. */
+const worldSwitchLocked = () => onlineMode && !awaitingOnline && !finished;
+let worldLockShown: boolean | undefined;
+function refreshWorldButtons() {
+  const locked = worldSwitchLocked();
+  if (locked === worldLockShown) return;
+  worldLockShown = locked;
+  for (const button of worldButtons) {
+    button.setAttribute('aria-disabled', String(locked));
+    button.title = t(locked ? 'Finish the online match to switch worlds.' : 'Switch world');
+  }
+}
+/** A match that "Save and exit" would keep waits in this world's save while the player is away. */
+const keepsMatchOnSwitch = () => !onlineMode && mode.kind !== 'casual' && !finished;
+/** Everything leaving the match by the logo or the menu does, minus the trip home: the world gate reloads the page itself. */
+async function prepareWorldSwitch() {
+  // As leaving by the logo does: the server hears the player has gone before the page reloads, so the opponent
+  // is told they left and the room closes. If it cannot be reached this throws, and the gate keeps the player here.
+  await online.leave(onlineMode && !awaitingOnline && !wonByForfeit);
+  recordFinishedMatch();
+  clearShotHighlight();
+  // saveGame stands down once the page is on its way home, so the match is kept first.
+  if (keepsMatchOnSwitch()) saveGame();
+  else {
+    abandonDaily();
+    clearSession(currentGame());
+  }
+  returningHome = true;
+}
+for (const button of worldButtons) button.onclick = () => {
+  if (worldSwitchLocked()) {
+    // The phone menu is modal: close it first so the reason is seen and announced, not hidden behind it.
+    setMobileMenu(false);
+    setStatus(t('Finish the online match to switch worlds.'));
+    return;
+  }
+  setMobileMenu(false);
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
+  // Only a match that is kept asks first; a finished match, or an online table still waiting for an opponent, just goes.
+  void openWorldGate({ leaving: { save: prepareWorldSwitch, confirm: keepsMatchOnSwitch() }, returnFocus: button === worldButtons[0] ? button : mobileMenu });
+};
+refreshWorldButtons();
+// Language can be changed mid-match (Game settings > Sound, display & language > Profile). The static page
+// relabels itself; the text this file wrote with t() is written again here.
+new MutationObserver(() => {
+  writeMenuDescriptions();
+  worldLockShown = undefined;
+  refreshWorldButtons();
+  labelGame(mode);
+  showScore();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 function nextCareerStage() {
   if (mode.kind !== 'computer' || winner !== 0) return -1;
   const city = mode.city;
@@ -2936,6 +3139,9 @@ document.querySelector<HTMLButtonElement>('#openSettings')!.onclick = () => {
   select('opponent').value = versusComputer ? 'computer' : 'solo';
   select('difficulty').value = difficulty;
   for (const field of ['game', 'opponent', 'difficulty']) select(field).disabled = isTournament();
+  // Say why a control is locked instead of leaving it greyed out.
+  document.querySelector<HTMLElement>('#matchLockNote')!.hidden = !isTournament();
+  document.querySelector<HTMLElement>('#careerEquipmentNote')!.hidden = mode.kind !== 'computer';
   select('cueStyle').disabled = mode.kind === 'computer';
   document.querySelector<HTMLElement>('#tableStyleRow')!.hidden = mode.kind === 'computer';
   refreshCityFinishes();
@@ -2943,9 +3149,15 @@ document.querySelector<HTMLButtonElement>('#openSettings')!.onclick = () => {
   document.querySelector<HTMLButtonElement>('#newMatch')!.disabled = isTournament();
   offlinePlayerTwoNameInput.value = offlinePlayerTwoName;
   syncOfflinePlayerNameVisibility();
+  syncControlPickers();
   settings.showModal();
+  restoreGameTab();
   savePagePanel('game-settings');
 };
+const restoreGameTab = installSettingsTabs(settings, 'billiard-settings-tab-game', () => tvEnabled);
+// Sound, graphics, language and vibration live in Settings; the match reaches them over its own sheet.
+const openAppSettingsFromGame = document.querySelector<HTMLButtonElement>('#openAppSettingsFromGame')!;
+openAppSettingsFromGame.onclick = () => openAppSettings(settings, openAppSettingsFromGame);
 settings.addEventListener('close', () => {
   if (!settings.open) savePagePanel(undefined);
   if (settings.returnValue !== 'start' || isTournament()) return;
@@ -3387,6 +3599,8 @@ function resize() {
   fitOverheadCamera();
 }
 function applyGraphicsPreset() {
+  // The 2D table's balls lean their shadows away from the lamp except on Low.
+  if (svgRenderer) svgRenderer.lean = graphicsLevel !== 'Low';
   if (!headlessGraphics) {
     const { shadowSize } = graphicsPresets[graphicsLevel];
     scene.shadowsEnabled = shadowSize > 0;
@@ -3533,6 +3747,7 @@ let networkElapsed = 0, saveElapsed = 0;
 let noticeKey = '';
 let coinsBeforeMatch = careerProgress(currentGame()).coins;
 let coinsShown = 0;
+let coinBurstTimer: number | undefined;
 let progression: Progression | undefined;
 let progressionKey = '';
 const notice = document.querySelector<HTMLElement>('#gameNotice')!;
@@ -3600,6 +3815,8 @@ function onMatchFinished() {
   catch (error) { console.warn('CueMasters could not record this match.', error); return; }
   // A restored match that was already counted (same matchId) pays nothing and shows no progress.
   if (record.duplicate) return;
+  // A finished match is progress worth keeping: copy it to the player's Play Games saved game (Android app only).
+  requestCloudSave();
   // The result card says "New high score!" when this game beat the world's best, after a reload too.
   if (rush && record.newBests.some(best => best.key === 'bestRush')) {
     rush.newBest = true;
@@ -3759,10 +3976,21 @@ function updateGameNotice() {
     coinsBeforeMatch = coinsNow;
     coinsShown = 0;
     reward.hidden = true;
+    window.clearTimeout(coinBurstTimer);
   } else if (coinsNow - coinsBeforeMatch !== coinsShown) {
     coinsShown = coinsNow - coinsBeforeMatch;
     reward.hidden = coinsShown <= 0;
-    if (coinsShown > 0) countUp(document.querySelector<HTMLElement>('#noticeCoins')!, 0, coinsShown);
+    window.clearTimeout(coinBurstTimer);
+    if (coinsShown > 0) {
+      const counter = document.querySelector<HTMLElement>('#noticeCoins')!, won = coinsShown;
+      counter.textContent = '+0';
+      // Let the card settle before measuring, then fly the coins in; the count (and its coin chime) starts as they land.
+      coinBurstTimer = window.setTimeout(() => {
+        const portrait = resultPlayers.querySelector<HTMLElement>('.result-player.is-winner .result-portrait') ?? notice;
+        const lands = coinBurst(confetti, portrait.getBoundingClientRect(), counter.getBoundingClientRect(), coinCount(won, document.documentElement.dataset.fx));
+        coinBurstTimer = window.setTimeout(() => countUp(counter, 0, won), lands);
+      }, 260);
+    }
   }
   const rematch = document.querySelector<HTMLButtonElement>('#noticeRematch')!;
   const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
@@ -3877,11 +4105,12 @@ engine.runRenderLoop(() => {
   }
   updateTvControls();
   updateGameNotice();
+  refreshWorldButtons();
   const clock = document.querySelector<HTMLElement>('#shotClock')!;
   const timed = activeChallenge()?.timeLimit;
   clock.hidden = !onlineMode && !timed;
   if (timed && !onlineMode) {
-    if (challengeClockRunning && !finished && !shotReplay && !document.querySelector('dialog[open]')) challengeTime += dt;
+    if (challengeClockRunning && !finished && !shotReplay && !document.querySelector('dialog[open]') && !isWorldGateOpen()) challengeTime += dt;
     const left = Math.max(0, timed - challengeTime);
     if (!left && !finished && !rolling && !strike) failTimedChallenge();
   }
@@ -3892,6 +4121,14 @@ engine.runRenderLoop(() => {
     const left = Math.max(0, timed - challengeTime);
     clock.textContent = finished ? t('Finished') : Math.ceil(left) + 's';
     clock.classList.toggle('urgent', !finished && left <= 10);
+  }
+  const ringClock = onlineMode && online.active && !rolling && !strike && !finished && departureTime === undefined ? { left: online.remainingMs(), total: onlineTurnMs }
+    : timed && !onlineMode && !finished ? { left: Math.max(0, timed - challengeTime), total: timed } : undefined;
+  const ring = turnRing(ringClock);
+  if (ring.key !== lastRingKey) {
+    lastRingKey = ring.key;
+    score.style.setProperty('--turn-left', ring.fraction.toFixed(3));
+    score.dataset.clock = ring.urgency;
   }
   const callEligible = !finished && !rolling && !strike && !shotReplay && needsCalledPocket();
   const showPocketPicker = callEligible && canControl() && !tvEnabled && calledPocket === undefined;
@@ -3920,7 +4157,7 @@ engine.runRenderLoop(() => {
   document.querySelector<HTMLButtonElement>('#reset')!.disabled = isTournament() || onlineMode && (online.seat !== 0 || !online.active);
   const authoritative = !onlineMode || online.active && online.seat === 0;
   const cueBall = balls[0];
-  if (versusComputer && !onlineMode && turn === 1 && !finished && !rolling && !strike && !shotReplay && !settings.open && !endGameDialog.open && !snookerConcessionDialog.open) {
+  if (versusComputer && !onlineMode && turn === 1 && !finished && !rolling && !strike && !shotReplay && !settings.open && !endGameDialog.open && !snookerConcessionDialog.open && !isWorldGateOpen() && matchIntro.hidden) {
     cpuWait -= dt;
     if (cpuWait <= 0 && !cpuSweep) {
       const shot = chooseShot(balls, legalTargets(), difficulty, Math.random, nineBall);
@@ -4033,7 +4270,7 @@ engine.runRenderLoop(() => {
   if (uses2dTable()) tvTable?.draw({
     balls: displayBalls, pocketDrops: dropPoses, aim, rolling: displayRolling, finished,
     placement: Boolean(placement) && !displayFrame, guides: guidesEnabled,
-    callEligible: callEligible && canControl(), calledPocket, snooker,
+    callEligible: callEligible && canControl(), calledPocket, legal: guidesEnabled ? aimLegal : undefined, snooker,
     tableStyle: select('tableStyle').value, venue, cueStyle: select('cueStyle').value,
     pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull,
   });
@@ -4050,7 +4287,7 @@ engine.runRenderLoop(() => {
   updateRushPockets(!rush || finished || Boolean(displayFrame));
   coach.frame({
     enabled: !tvEnabled && !onlineMode, canAct: canControl() && !finished, moving: rolling || strike > 0,
-    blocked: Boolean(shotReplay) || viewMode || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')),
+    blocked: Boolean(shotReplay) || viewMode || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')) || isWorldGateOpen(),
     game: currentGame(), challenge: challengeMode() || mode.kind === 'rush', versusComputer, finished,
     ballInHand: placement === 'foul', callEight: callEligible && calledPocket === undefined, cueBallPocketed: balls[0].pocketed,
     firstContact, targets: shotTargets, groups, control: spaceCharge !== undefined ? 'space' : strokeVertical() ? 'rail' : 'bar',

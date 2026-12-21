@@ -26,6 +26,7 @@ export const neon: World = {
     inlay: 'strip',
     pocket: '#05060c',
     guides: ['#dff6ff', '#e79ac6'],
+    foul: '#d98a95',
     card: { sky: '#0d0f1c', cabinet: '#171b2e', felt: '#1e4d57', accent: '#7fd3e3', balls: ['#e8c45c', '#5b8fe0', '#e0606c', '#9a78d8', '#e8955a'] },
   },
   logo: 'neon-logo',

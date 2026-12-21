@@ -8,7 +8,7 @@ export const arena: World = {
   name: 'Pro Arena',
   tagline: 'The pro tour, live under the lights. Five host cities, five titles on the line.',
   // Tournament tables are lacquered black: lit like the club's, but without wood grain.
-  paint: { style: 'realistic', stage: '#06080c', grain: false, card: { sky: '#0a0f18', cabinet: '#14171c', felt: '#1873be', accent: '#c9d3e0' } },
+  paint: { style: 'realistic', stage: '#06080c', grain: false, lamp: '#eef4ff', vignette: .55, card: { sky: '#0a0f18', cabinet: '#14171c', felt: '#1873be', accent: '#c9d3e0' } },
   logo: 'arena-logo',
   cities,
   finals: {

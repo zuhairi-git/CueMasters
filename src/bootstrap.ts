@@ -54,6 +54,9 @@ async function start() {
   if (isNative) {
     try { await (await import('./native-invites')).setupNativeInvites(); }
     catch (error) { console.warn('CueMasters could not enable native invitations.', error); }
+    // Android: bring back newer progress from Google Play Games saved games, or upload this device's.
+    try { await (await import('./cloud-save')).syncOnLaunch(); }
+    catch (error) { console.warn('CueMasters could not sync saved games.', error); }
   }
   // The home screen waits for a player choice. Never keep its loader up
   // while awaiting that interaction.

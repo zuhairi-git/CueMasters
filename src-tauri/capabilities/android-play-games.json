@@ -1,0 +1,7 @@
+{
+  "identifier": "android-play-games",
+  "description": "Play Games sign-in and the Saved Games snapshot that carries the player's progress.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["play-games:default"]
+}

@@ -33,8 +33,8 @@ export function installLanguagePicker(onChange?: () => void) {
     const original = node.data;
     staticText.push({ source, write: value => { node.data = original.replace(source, () => value); } });
   }
-  for (const element of document.querySelectorAll('[title], [aria-label], [alt], [placeholder]')) {
-    for (const attribute of ['title', 'aria-label', 'alt', 'placeholder']) {
+  for (const element of document.querySelectorAll('[title], [aria-label], [aria-roledescription], [alt], [placeholder]')) {
+    for (const attribute of ['title', 'aria-label', 'aria-roledescription', 'alt', 'placeholder']) {
       const source = element.getAttribute(attribute);
       if (source) staticText.push({ source, write: value => element.setAttribute(attribute, value) });
     }

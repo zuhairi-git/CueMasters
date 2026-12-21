@@ -14,6 +14,9 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
 
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_play_games::init());
+
     builder
         .plugin(tauri_plugin_deep_link::init())
         .run(tauri::generate_context!())

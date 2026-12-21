@@ -26,6 +26,7 @@ export const cartoon: World = {
     inlay: 'dots',
     pocket: '#120a3a',
     guides: ['#ffffff', '#ffd23f'],
+    foul: '#e8384a',
     card: { sky: '#bfe9ff', cabinet: '#f59e2e', felt: '#37b264', accent: '#fff3b0', balls: ['#ffd23f', '#3b8cf0', '#ff4d5e', '#9a5cf0', '#ff9233'] },
   },
   logo: 'toon-logo',

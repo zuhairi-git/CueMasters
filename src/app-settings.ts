@@ -6,6 +6,8 @@ import { avatarMarkup, installAvatarPicker, playerAvatar } from './player-avatar
 import { savePagePanel } from './page-state';
 import { gameAudio, soundStyles, type SoundStyle } from './audio';
 import { resolveGraphics } from './graphics-quality';
+import { icon } from './icons';
+import { installSettingsTabs, setSwitch } from './settings-tabs';
 import { menuSoundsEnabled, setGraphicsFeel, setMenuSounds } from './feel';
 import { haptic, hapticsEnabled, hapticsSupported, pullSensitivity, setHaptics, setPullSensitivity } from './touch-feel';
 
@@ -14,6 +16,11 @@ const soundKey = '3dbilliard-sound';
 const graphicsKey = 'billiard-graphics';
 const backgroundKey = 'billiard-home-background';
 let tvChoice: 'on' | 'off' | null = null;
+/** Opens Settings; set up by installAppSettings. From a match, pass the dialog it opens over. */
+let openSettingsSheet: ((parent?: HTMLDialogElement, trigger?: HTMLElement) => void) | undefined;
+export function openAppSettings(parent?: HTMLDialogElement, trigger?: HTMLElement) {
+  openSettingsSheet?.(parent, trigger);
+}
 export const soundPreference: { enabled: boolean; volume: number; style: SoundStyle } = { enabled: true, volume: 0.45, style: 'studio' };
 
 export function saveSoundPreference() {
@@ -44,6 +51,10 @@ export function installAppSettings() {
   const hapticsToggle = document.querySelector<HTMLButtonElement>('#hapticsToggle')!;
   const pullSelect = document.querySelector<HTMLSelectElement>('#pullSensitivity')!;
   const menuSoundToggle = document.querySelector<HTMLButtonElement>('#menuSoundToggle')!;
+  const hapticsDescription = document.querySelector<HTMLElement>('#hapticsDescription')!;
+  const qualityAuto = document.querySelector<HTMLElement>('#qualityAuto')!;
+  const status = document.querySelector<HTMLElement>('#appSettingsStatus')!;
+  const reset = document.querySelector<HTMLButtonElement>('#appSettingsReset')!;
 
   const renderBackgroundName = installHomeBackground(dialog);
 
@@ -70,20 +81,16 @@ export function installAppSettings() {
 
   function render() {
     const tvEnabled = tvPreference() === 'on';
-    tvToggle.textContent = t(tvEnabled ? 'TV on' : 'TV off');
-    tvToggle.setAttribute('aria-pressed', String(tvEnabled));
-    soundToggle.textContent = t(soundPreference.enabled ? 'Sound on' : 'Sound off');
-    soundToggle.setAttribute('aria-pressed', String(soundPreference.enabled));
+    setSwitch(tvToggle, tvEnabled);
+    setSwitch(soundToggle, soundPreference.enabled);
     volumeLabel.value = volume.value + '%';
     soundPreview.disabled = !soundPreference.enabled;
     // Phones whose vibration motor the browser cannot reach (every iPhone) say so instead of offering a dead switch.
     const canBuzz = hapticsSupported();
-    hapticsToggle.disabled = !canBuzz;
-    hapticsToggle.textContent = t(!canBuzz ? 'Not available' : hapticsEnabled() ? 'Vibration on' : 'Vibration off');
-    hapticsToggle.setAttribute('aria-pressed', String(canBuzz && hapticsEnabled()));
-    menuSoundToggle.textContent = t(menuSoundsEnabled() ? 'Clicks on' : 'Clicks off');
-    menuSoundToggle.setAttribute('aria-pressed', String(menuSoundsEnabled()));
-    menuSoundToggle.disabled = !soundPreference.enabled;
+    setSwitch(hapticsToggle, hapticsEnabled(), !canBuzz);
+    hapticsDescription.textContent = canBuzz ? t('A short buzz for shots, pots and fouls on phones that support it.') : t('Not available on this device.');
+    setSwitch(menuSoundToggle, menuSoundsEnabled(), !soundPreference.enabled);
+    qualityAuto.textContent = graphics.value === 'Auto' ? t('Auto is using {level} on this device.', { level: t(resolveGraphics('Auto')) }) : '';
   }
 
   function saveSound() {
@@ -103,16 +110,45 @@ export function installAppSettings() {
   const appSettingsAvatar = document.querySelector<HTMLElement>('#appSettingsAvatar');
   translateAvatars = installAvatarPicker(() => {
     const markup = avatarMarkup(playerAvatar(0));
-    open.innerHTML = markup;
+    // The portrait is the way into Settings, so it wears a small gear.
+    open.innerHTML = markup + icon('gear', 'settings-badge');
     if (appSettingsAvatar) appSettingsAvatar.innerHTML = markup;
   });
   translateAvatars();
-  open.onclick = () => {
+  const restoreTab = installSettingsTabs(dialog, 'billiard-settings-tab-app', () => tvPreference() === 'on' || isTvBrowser(navigator.userAgent));
+  // Opened over a match's game settings, the sheet leaves out what only the lobby can change (world,
+  // background) and is not remembered as the page's panel: a reload returns to the match.
+  let parentDialog: HTMLDialogElement | undefined;
+  let returnFocus: HTMLElement | undefined;
+  openSettingsSheet = (parent, trigger) => {
+    if (dialog.open) return;
+    parentDialog = parent;
+    returnFocus = trigger;
+    status.textContent = '';
+    if (parent) {
+      dialog.dataset.context = 'match';
+      parent.classList.add('modal-parent');
+      parent.setAttribute('inert', '');
+      dialog.classList.add('modal-child');
+    } else {
+      delete dialog.dataset.context;
+      dialog.classList.remove('modal-child');
+    }
+    render();
     dialog.showModal();
-    savePagePanel('app-settings');
+    restoreTab();
+    if (!parent) savePagePanel('app-settings');
   };
+  open.onclick = () => openAppSettings();
   dialog.addEventListener('close', () => {
-    if (!dialog.open) savePagePanel(undefined);
+    if (dialog.open) return;
+    if (parentDialog) {
+      parentDialog.classList.remove('modal-parent');
+      parentDialog.removeAttribute('inert');
+      if (parentDialog.open) returnFocus?.focus();
+    } else savePagePanel(undefined);
+    parentDialog = undefined;
+    returnFocus = undefined;
   });
   tvToggle.onclick = () => {
     setTvPreference(tvPreference() !== 'on');
@@ -126,6 +162,8 @@ export function installAppSettings() {
   soundStyle.onchange = () => {
     soundPreference.style = soundStyle.value === 'classic' ? 'classic' : 'studio';
     gameAudio.setStyle(soundPreference.style);
+    const atTable = document.querySelector<HTMLSelectElement>('#gameSoundStyle');
+    if (atTable) atTable.value = soundPreference.style;
     saveSound();
   };
   soundPreview.onclick = () => {
@@ -136,6 +174,7 @@ export function installAppSettings() {
   graphics.onchange = () => {
     try { localStorage.setItem(graphicsKey, graphics.value); } catch {}
     setGraphicsFeel(resolveGraphics(graphics.value));
+    render();
   };
   hapticsToggle.onclick = () => {
     setHaptics(!hapticsEnabled());
@@ -146,6 +185,26 @@ export function installAppSettings() {
   menuSoundToggle.onclick = () => {
     setMenuSounds(!menuSoundsEnabled());
     render();
+  };
+  // Back to how a fresh install sounds and feels. Language, avatar, world, theme and TV are the
+  // player's identity and setup, not tuning, so they stay.
+  reset.onclick = () => {
+    soundPreference.enabled = true;
+    soundPreference.style = 'studio';
+    soundStyle.value = 'studio';
+    gameAudio.setStyle('studio');
+    const atTable = document.querySelector<HTMLSelectElement>('#gameSoundStyle');
+    if (atTable) atTable.value = 'studio';
+    volume.value = '45';
+    saveSound();
+    graphics.value = 'Auto';
+    graphics.onchange?.(new Event('change'));
+    setHaptics(true);
+    pullSelect.value = 'standard';
+    setPullSensitivity('standard');
+    setMenuSounds(true);
+    render();
+    status.textContent = t('Settings reset');
   };
   installSettingsRemote(dialog);
 }

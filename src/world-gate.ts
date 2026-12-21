@@ -1,16 +1,28 @@
-// The world gate: where a player chooses between the two games, and the way back to it.
+// The world gate: where a player chooses between the four worlds, and the way back to it from the lobby,
+// the settings and a match.
 import { experience, experienceChosen, isExperience, rememberExperience, type Experience } from './experience';
-import { worlds } from './worlds';
+import { seasonOn, worlds } from './worlds';
 import { worldStanding } from './career';
 import { translate } from './i18n';
 import { remoteKey } from './tv-controls';
+import { stepDoor, worldMark, type DoorKey } from './world-mark';
 
 /** A string as another world words it, in the player's language. */
 const said = (world: Experience, text: string, values?: Record<string, string | number>) =>
   translate(worlds[world].wording[text] ?? text, values);
 
+const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** True while the gate covers the page: a match underneath holds its clocks, its computer and its keys. */
+export function isWorldGateOpen() {
+  const gate = document.querySelector<HTMLElement>('#worldGate');
+  return Boolean(gate && !gate.hidden);
+}
+
 /** Leaves for another world: its loading screen closes over this one, then the page starts again inside it. */
 function travel(to: Experience) {
+  const confirm = document.querySelector<HTMLElement>('#worldGateConfirm');
+  if (confirm) confirm.hidden = true;
   const loader = document.querySelector<HTMLElement>('#cueLoader');
   if (loader) {
     loader.dataset.world = to;
@@ -26,21 +38,62 @@ function travel(to: Experience) {
   const url = new URL(location.href);
   for (const param of ['circuit', 'game', 'careerCity', 'careerShop', 'table']) url.searchParams.delete(param);
   try { history.replaceState(null, '', url.href); } catch {}
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.setTimeout(() => location.reload(), still ? 0 : 460);
+  window.setTimeout(() => location.reload(), stillMotion() ? 0 : 460);
+}
+
+export interface WorldGateOptions {
+  /**
+   * Set when the gate opens over a match: `save` keeps or clears the match before the page reloads in another
+   * world, and `confirm` asks the player first (a match in progress that will wait for them).
+   */
+  leaving?: { save: () => void | Promise<void>; confirm: boolean };
+  /** Where focus goes back to if the player stays. */
+  returnFocus?: HTMLElement;
 }
 
 /**
- * Opens the gate over the lobby. Resolves once the player decides to stay in the world they are in;
- * choosing the other one reloads the game inside it, so the promise never settles.
+ * Opens the gate over the page. Resolves once the player decides to stay in the world they are in;
+ * choosing another one reloads the game inside it, so the promise never settles.
  */
-export function openWorldGate() {
+export function openWorldGate(options: WorldGateOptions = {}) {
   return new Promise<void>(stay => {
     const gate = document.querySelector<HTMLElement>('#worldGate')!;
-    const lobby = document.querySelector<HTMLElement>('#cityPicker');
-    const doors = [...gate.querySelectorAll<HTMLButtonElement>('.world-door')];
+    const track = gate.querySelector<HTMLElement>('.world-gate__doors')!;
+    const doors = [...track.querySelectorAll<HTMLButtonElement>('.world-door')];
+    const dots = gate.querySelector<HTMLElement>('.world-gate__dots');
+    const steps = [...gate.querySelectorAll<HTMLButtonElement>('.world-gate__step')];
+    const closeButton = gate.querySelector<HTMLButtonElement>('#worldGateClose');
+    const confirm = gate.querySelector<HTMLElement>('#worldGateConfirm')!;
+    const go = confirm.querySelector<HTMLButtonElement>('#worldGateGo')!;
+    const keep = confirm.querySelector<HTMLButtonElement>('#worldGateStay')!;
     const returning = experienceChosen();
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const before = options.returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
+    const smooth = (): ScrollBehavior => stillMotion() ? 'auto' : 'smooth';
+    let chosen: HTMLButtonElement | undefined;
+
+    function centre(door: HTMLButtonElement, behavior: ScrollBehavior = smooth()) {
+      door.scrollIntoView({ inline: 'center', block: 'nearest', behavior });
+      door.focus({ preventScroll: true });
+    }
+    /** The door nearest the middle of the track. */
+    function centredIndex() {
+      const box = track.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      let best = 0, distance = Infinity;
+      doors.forEach((door, index) => {
+        const rect = door.getBoundingClientRect();
+        const away = Math.abs(rect.left + rect.width / 2 - middle);
+        if (away < distance) { distance = away; best = index; }
+      });
+      return best;
+    }
+    function showCentred() {
+      const index = centredIndex();
+      for (const step of steps) step.disabled = Number(step.dataset.step) < 0 ? index === 0 : index === doors.length - 1;
+      dots?.querySelectorAll<HTMLElement>('.world-gate__dot').forEach((dot, at) => dot.setAttribute('aria-current', String(at === index)));
+      // Only the door nearest the middle stands forward, even when its neighbours are mostly in view.
+      doors.forEach((door, at) => door.toggleAttribute('data-centred', at === index));
+    }
 
     for (const door of doors) {
       const id = door.dataset.world;
@@ -55,42 +108,183 @@ export function openWorldGate() {
       const tag = door.querySelector<HTMLElement>('.world-door__here')!;
       tag.textContent = translate('You are here');
       tag.hidden = !here;
-      door.querySelector<HTMLElement>('.world-door__progress')!.textContent = standing;
+      const live = seasonOn(worlds[id], new Date());
+      const season = door.querySelector<HTMLElement>('.world-door__season');
+      if (season) {
+        season.textContent = live ? translate('Season live: {season}', { season: translate(live.season.name) }) : '';
+        season.hidden = !live;
+      }
+      const progress = door.querySelector<HTMLElement>('.world-door__progress')!;
+      progress.textContent = standing;
       door.querySelector<HTMLElement>('.world-door__cta')!.textContent = translate(here ? 'Keep playing' : door.dataset.cta ?? 'Enter');
       door.toggleAttribute('data-here', here);
       door.onclick = () => {
-        if (!rememberExperience(id) && id !== experience) return;
+        if (id === experience && returning) { close(); return; }
+        if (options.leaving?.confirm && id !== experience) { ask(door, id); return; }
+        if (!rememberExperience(id) && id !== experience) {
+          // Without storage the choice cannot outlive the reload: say so instead of doing nothing.
+          progress.textContent = translate('Could not save your choice. Check that storage is allowed.');
+          return;
+        }
         if (id === experience) close();
-        else travel(id);
+        else void depart(id, progress);
       };
     }
+
+    /** Leaving a match for another world: one more question, in the colours of the world being chosen. */
+    function ask(door: HTMLButtonElement, id: Experience) {
+      chosen = door;
+      confirm.dataset.worldMark = id;
+      confirm.querySelector<HTMLElement>('#worldGateConfirmTitle')!.textContent = translate('Leave this match for {world}?', { world: translate(worlds[id].name) });
+      confirm.querySelector<HTMLElement>('#worldGateConfirmText')!.textContent = translate('Your match here is saved and waits for you.');
+      go.textContent = translate('Save and switch');
+      keep.textContent = translate('Stay here');
+      gate.dataset.confirming = '';
+      if (closeButton) closeButton.hidden = true;
+      confirm.hidden = false;
+      go.focus();
+      go.onclick = () => {
+        if (!rememberExperience(id)) {
+          unask();
+          door.querySelector<HTMLElement>('.world-door__progress')!.textContent = translate('Could not save your choice. Check that storage is allowed.');
+          return;
+        }
+        void depart(id, door.querySelector<HTMLElement>('.world-door__progress')!, unask);
+      };
+      keep.onclick = unask;
+    }
+    /**
+     * Keeps or clears the match (an online table tells the server first), then travels. If that fails the
+     * player stays here, in this world, and the door says why.
+     */
+    let departing = false;
+    async function depart(id: Experience, progress: HTMLElement, onFail?: () => void) {
+      if (departing) return;
+      departing = true;
+      try {
+        await options.leaving?.save();
+      } catch {
+        departing = false;
+        rememberExperience(experience);
+        onFail?.();
+        progress.textContent = translate('Could not reach the online game. Try again to switch worlds.');
+        return;
+      }
+      travel(id);
+    }
+    function unask() {
+      confirm.hidden = true;
+      delete gate.dataset.confirming;
+      if (closeButton) closeButton.hidden = !returning;
+      chosen?.focus({ preventScroll: true });
+      chosen = undefined;
+    }
+
+    // One dot per door, wearing that world's mark: a pointer shortcut, so it stays out of the tab order.
+    dots?.replaceChildren(...doors.map(door => {
+      const id = door.dataset.world;
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'world-gate__dot';
+      dot.tabIndex = -1;
+      if (isExperience(id)) {
+        dot.dataset.worldMark = id;
+        dot.append(worldMark(id));
+      }
+      dot.toggleAttribute('data-here', door.hasAttribute('data-here'));
+      dot.onclick = () => centre(door);
+      return dot;
+    }));
+
+    for (const step of steps) step.onclick = () => {
+      const to = stepDoor(centredIndex(), Number(step.dataset.step) < 0 ? 'left' : 'right', doors.length);
+      centre(doors[to]);
+    };
+
+    // A mouse wheel turns the carousel a card at a time, when there is anything to turn.
+    let lastWheel = 0;
+    function onWheel(event: WheelEvent) {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || track.scrollWidth <= track.clientWidth + 1) return;
+      event.preventDefault();
+      if (event.timeStamp - lastWheel < 250) return;
+      lastWheel = event.timeStamp;
+      centre(doors[stepDoor(centredIndex(), event.deltaY < 0 ? 'left' : 'right', doors.length)]);
+    }
+    track.addEventListener('wheel', onWheel, { passive: false });
+
+    let pending = 0;
+    function onScroll() {
+      if (pending) return;
+      pending = requestAnimationFrame(() => { pending = 0; showCentred(); });
+    }
+    track.addEventListener('scroll', onScroll, { passive: true });
+
+    // The card in the middle of the track stands forward; the others sit back. The observer only says when to look
+    // again (a resize or a layout change moves the doors without a scroll); showCentred picks the door.
+    let watcher: IntersectionObserver | undefined;
+    if ('IntersectionObserver' in window) {
+      watcher = new IntersectionObserver(() => showCentred(), { root: track, threshold: [0, .6, 1] });
+      for (const door of doors) watcher.observe(door);
+    }
+
+    // Everything behind the gate is out of reach while it is open: the lobby, or a match and its HUD.
+    const silenced = [...document.body.children].filter((element): element is HTMLElement =>
+      element instanceof HTMLElement && element !== gate && element.id !== 'cueLoader' && !element.inert);
+    for (const element of silenced) element.inert = true;
 
     function close() {
       gate.hidden = true;
       gate.onkeydown = null;
-      lobby?.removeAttribute('inert');
+      confirm.hidden = true;
+      delete gate.dataset.confirming;
+      track.removeEventListener('wheel', onWheel);
+      track.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(pending);
+      watcher?.disconnect();
+      for (const door of doors) door.removeAttribute('data-centred');
+      for (const element of silenced) element.inert = false;
       before?.focus();
       stay();
     }
+    if (closeButton) {
+      closeButton.hidden = !returning;
+      closeButton.onclick = close;
+    }
 
     gate.onkeydown = event => {
-      const key = event.key === 'Escape' ? 'back' : remoteKey(event.key, event.keyCode);
-      if (!key) return;
-      event.preventDefault();
+      // Nothing under the gate hears a key while it is open, the match's shortcuts included.
       event.stopPropagation();
+      const named = event.key === 'Home' ? 'home' : event.key === 'End' ? 'end' : undefined;
+      const key = named ?? (event.key === 'Escape' ? 'back' : remoteKey(event.key, event.keyCode));
+      if (!key) return;
+      if (!confirm.hidden) {
+        if (key === 'back') { event.preventDefault(); unask(); }
+        else if (key === 'ok') {
+          event.preventDefault();
+          if (!event.repeat && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
+        } else if (key !== 'home' && key !== 'end') {
+          event.preventDefault();
+          (document.activeElement === go ? keep : go).focus();
+        }
+        return;
+      }
+      event.preventDefault();
       if (key === 'back') {
         // Backing out keeps the player where they are; a first visit still has to pick a door.
         if (returning) close();
       } else if (key === 'ok') {
         if (!event.repeat && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
       } else {
-        const index = doors.indexOf(document.activeElement as HTMLButtonElement);
-        doors[(index + 1) % doors.length].focus();
+        const at = doors.indexOf(document.activeElement as HTMLButtonElement);
+        centre(doors[stepDoor(at < 0 ? centredIndex() : at, key as DoorKey, doors.length)]);
       }
     };
 
-    lobby?.setAttribute('inert', '');
+    confirm.hidden = true;
+    delete gate.dataset.confirming;
     gate.hidden = false;
-    (doors.find(door => door.dataset.world === experience && returning) ?? doors[0]).focus();
+    // A returning player starts on the world they are in, first visits on the first world.
+    centre(doors.find(door => door.dataset.world === experience && returning) ?? doors[0], 'auto');
+    showCentred();
   });
 }

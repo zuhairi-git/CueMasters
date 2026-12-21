@@ -319,7 +319,8 @@ export function labelGame(mode: Mode) {
     : mode.kind === 'rush' ? t('Pocket Rush')
     : t('Invite play');
   document.querySelector<HTMLElement>('#gameCity')!.textContent = name;
-  document.querySelector<HTMLElement>('#gameMenuContext')!.textContent = name;
+  // On a phone the game menu is where the match says which world it is played in.
+  document.querySelector<HTMLElement>('#gameMenuContext')!.textContent = t('{world} · {place}', { world: t(world.name), place: name });
   document.querySelector<HTMLElement>('#gameMenuTitle')!.textContent = t('Game menu');
   document.title = name + ' · Cue Master';
 }
@@ -329,6 +330,7 @@ export async function chooseGame() {
   const modes = document.querySelector<HTMLElement>('#homeModes')!;
   const settingsAvatar = document.querySelector<HTMLButtonElement>('#openAppSettings')!;
   const homeLogo = document.querySelector<HTMLButtonElement>('#mainScreenLogo')!;
+  const worldChip = document.querySelector<HTMLButtonElement>('#worldChip')!;
   const setup = document.querySelector<HTMLElement>('#modeSetup')!;
   const title = document.querySelector<HTMLElement>('#setupTitle')!;
   const status = document.querySelector<HTMLElement>('#setupStatus')!;
@@ -543,11 +545,12 @@ export async function chooseGame() {
     };
     updateGame();
     document.querySelector<HTMLButtonElement>('#casualOnline')!.onclick = () => start({ kind: 'casual' });
-    // Both doorways lead back to the world gate; staying simply returns to this lobby.
+    // Every doorway leads back to the world gate (the header chip first); staying simply returns to this lobby.
+    worldChip.onclick = () => { void openWorldGate({ returnFocus: worldChip }); };
     document.querySelector<HTMLButtonElement>('#switchWorld')!.onclick = () => { void openWorldGate(); };
     document.querySelector<HTMLButtonElement>('#settingsSwitchWorld')!.onclick = () => {
       document.querySelector<HTMLDialogElement>('#appSettings')!.close();
-      void openWorldGate();
+      void openWorldGate({ returnFocus: worldChip });
     };
 
     function showMainScreen() {
@@ -818,7 +821,7 @@ export async function chooseGame() {
         if (view) { event.preventDefault(); back.click(); }
         return;
       }
-      const controls = [homeLogo, levelChip, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
+      const controls = [homeLogo, worldChip, levelChip, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
         .filter(control => control.getClientRects().length);
       event.preventDefault();
       // The Trophy Room is a page to read: up and down scroll it until it ends, then move between keys.

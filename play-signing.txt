@@ -1,0 +1,2 @@
+package=mini.worlld.cuemasters
+sha1=C8:11:93:55:40:60:E5:51:4A:37:DA:62:D1:D8:36:90:2C:F9:D5:54

@@ -1,7 +1,7 @@
 import { cueArtwork } from './svg-cue';
 import { championshipInlays, mix, overheadFelt, railSights, shade, tableFinish } from './table-finishes';
 import { ballArtwork, flat, stroke } from './svg-ball';
-import { world } from './worlds';
+import { world, type FlatPaint, type RealisticPaint } from './worlds';
 import { ballMarkings } from './ball-markings';
 import { cushionOutline, pocketMouth } from './pocket-outline';
 import { traceShot } from './aim-guide';
@@ -82,6 +82,67 @@ export function svgViewport(w: number, h: number, top: number, bottom: number, z
   const maxPanY = Math.max(0, (tableHeight * scale - availableHeight) / 2);
   return { landscape, scale, cx: (left + right) / 2, cy: (top + bottom) / 2, maxPanX, maxPanY };
 }
+/**
+ * The sighting marks over the cloth: the aim line and ghost ball, the cue ball's path after contact, a ring on
+ * the pocket the object ball is heading for, a cross on a ghost ball the rules do not allow, and the called-pocket
+ * rings. Pure, so it can be checked without a page. `paint` is the flat drawing style, or undefined for a lit table.
+ */
+export function guideMarkup(state: TableState, paint: FlatPaint | undefined = flat): string {
+  const b = state.balls[0];
+  const weight = (w: number) => +(w * (paint?.weight ?? 1)).toFixed(2);
+  const at = (p: { x: number; z: number }) => p.x * 1000 + ' ' + (-p.z * 1000);
+  let guides = '';
+  // A realistic table is sighted down a fine dashed line; a flat one lays a trail of dots.
+  const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string, opacity = 1) => '<path d="M' + at(a) + ' L' + at(b) + '" stroke="' + color + '"' +
+    (opacity < 1 ? ' stroke-opacity="' + opacity + '"' : '') +
+    (paint ? ' stroke-width="' + weight(7) + '" stroke-dasharray="1 ' + (10 + weight(7)) + '" stroke-linecap="round" fill="none"/>' : ' stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>');
+  if (b && !state.rolling && !state.finished && state.guides) {
+    const g = traceShot(state.balls, state.aim.x, state.aim.z);
+    const foul = g.target !== undefined && state.legal !== undefined && !state.legal.includes(g.target);
+    const foulColor = paint ? paint.foul : '#ff7a66';
+    guides += line(b, g.impact, paint ? paint.guides[0] : '#fff4df');
+    if (g.cueEnd) guides += paint ? line(g.impact, g.cueEnd, paint.guides[0], .55)
+      : '<path class="sv-cue-path" d="M' + at(g.impact) + ' L' + at(g.cueEnd) + '" stroke="#fff4df" stroke-opacity=".55" stroke-width="2.5" stroke-dasharray="4 9" fill="none"/>';
+    if (g.objectStart && g.objectEnd) {
+      guides += line(g.objectStart, g.objectEnd, paint ? paint.guides[1] : '#f8d28b');
+      const ghostStroke = foul ? foulColor : paint ? '#fff' : '#fff8';
+      guides += '<circle cx="' + g.impact.x * 1000 + '" cy="' + (-g.impact.z * 1000) + '" r="' + radius * 1000 + '" fill="#ffffff' +
+        (paint ? '2e" stroke="' + ghostStroke + '" stroke-width="' + weight(4) + '" stroke-dasharray="8 7"/>' : '0c" stroke="' + ghostStroke + '" stroke-width="2"/>');
+    }
+    if (foul) {
+      // A cross through the ghost ball: this ball may not be hit first. The ball-on chip says which may.
+      const arm = radius * 1000 * .7, cx = g.impact.x * 1000 - arm, cy = -g.impact.z * 1000 - arm;
+      guides += '<path class="sv-foul-mark" d="M' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' l' + (2 * arm).toFixed(1) + ' ' + (2 * arm).toFixed(1) +
+        ' M' + (cx + 2 * arm).toFixed(1) + ' ' + cy.toFixed(1) + ' l' + (-2 * arm).toFixed(1) + ' ' + (2 * arm).toFixed(1) +
+        '" stroke="' + foulColor + '" stroke-width="' + (paint ? weight(6) : 4) + '" stroke-linecap="round" fill="none"/>';
+    } else if (g.pocket && !state.callEligible) {
+      // The pocket this shot sends the object ball to. Called-pocket rings own the pockets when a call is due.
+      const r = pocketMouthRadius(g.pocket) * 1000 + 14;
+      guides += '<circle class="sv-pot-ring" cx="' + g.pocket.x * 1000 + '" cy="' + (-g.pocket.z * 1000) + '" r="' + r.toFixed(1) + '" fill="none" ' +
+        (paint ? 'stroke="' + paint.guides[1] + '" stroke-width="' + weight(6) + '"/>' : 'stroke="#fff4df" stroke-opacity=".75" stroke-width="3" stroke-dasharray="12 8"/>');
+    }
+  }
+  if (state.callEligible) pockets.forEach((p, i) => {
+    const called = state.calledPocket === i;
+    const color = called ? calledPocketColor : '#ffffff66';
+    const borderWidth = called ? calledPocketBorderWidth * 1000 : 4;
+    guides += `<circle cx="${p.x * 1000}" cy="${-p.z * 1000}" r="${pocketMouthRadius(p) * 1000 + 4}" fill="none" stroke="${color}" stroke-width="${borderWidth}"/>`;
+  });
+  return guides;
+}
+
+/**
+ * The darkening round the table, towards the world's own stage colour. Realistic worlds only: flat worlds paint
+ * no lighting. It is drawn behind the table, so it never dims a ball, a rail or a pocket.
+ */
+export function vignetteMarkup(paint: RealisticPaint | FlatPaint = world.paint): string {
+  const strength = paint.style === 'realistic' ? paint.vignette ?? 0 : 0;
+  if (!(strength > 0)) return '';
+  return '<radialGradient id="sv-vignette" r=".75">' + stops([[.55, paint.stage, 0], [1, paint.stage, Math.min(1, strength)]]) + '</radialGradient>';
+}
+// The lamp over a realistic table: the club's warm light unless the world hangs its own.
+const lamp = world.paint.style === 'realistic' ? world.paint.lamp : undefined;
+
 export class SvgTable {
   private view = svgViewport(1280, 720, 100, 620);
   private panX = 0;
@@ -91,12 +152,17 @@ export class SvgTable {
   private guides: SVGGElement;
   private cue: SVGGElement;
   private balls: SVGGElement[];
+  private vignette?: SVGRectElement;
   private orientations: (BallOrientation | null)[] = [];
+  /** Each ball's shadow and shine, and the offset last written to them, so a still ball costs nothing. */
+  private lights: { shadow?: Element; gloss?: Element; key?: string }[] = [];
+  /** Lean shadows away from the lamp and shine towards it; off on Low graphics. */
+  lean = true;
   private finish = '';
   constructor(private svg: SVGSVGElement) {
     svg.innerHTML = `<defs>
-      <radialGradient id="sv-felt" r=".72">${stops([[0, '#fff6dc', .11], [.18, '#fff6dc', .095], [.36, '#fff6dc', .055], [.52, '#fff6dc', .02], [.64, '#fff6dc', 0], [.64, '#00090f', 0], [.76, '#00090f', .04], [.88, '#00090f', .14], [1, '#00090f', .32]])}</radialGradient>
-      <radialGradient id="sv-lamp" r=".74">${stops([[.5, '#fff3d6', .1], [.66, '#fff3d6', 0], [.66, '#000', 0], [.84, '#000', .12], [1, '#000', .3]])}</radialGradient>
+      <radialGradient id="sv-felt" r=".72">${stops([[0, lamp ?? '#fff6dc', .11], [.18, lamp ?? '#fff6dc', .095], [.36, lamp ?? '#fff6dc', .055], [.52, lamp ?? '#fff6dc', .02], [.64, lamp ?? '#fff6dc', 0], [.64, '#00090f', 0], [.76, '#00090f', .04], [.88, '#00090f', .14], [1, '#00090f', .32]])}</radialGradient>
+      <radialGradient id="sv-lamp" r=".74">${stops([[.5, lamp ?? '#fff3d6', .1], [.66, lamp ?? '#fff3d6', 0], [.66, '#000', 0], [.84, '#000', .12], [1, '#000', .3]])}</radialGradient>
       <radialGradient id="sv-pocket">${stops([[0, '#000'], [.6, '#020203'], [.82, '#0e0b0b'], [.94, '#251e1c'], [1, '#3b312d']])}</radialGradient>
       <radialGradient id="sv-pocket-fall">${stops([[.55, '#000', .5], [.78, '#000', .2], [1, '#000', 0]])}</radialGradient>
       ${woodGrain(true)}${woodGrain(false)}
@@ -106,11 +172,13 @@ export class SvgTable {
       <linearGradient id="sv-maple" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffeab6"/><stop offset=".35" stop-color="#e5b86e"/><stop offset=".65" stop-color="#fff0c5"/><stop offset="1" stop-color="#99682e"/></linearGradient>
       <pattern id="sv-fibre" width="127" height="131" patternUnits="userSpaceOnUse">${feltFibres()}</pattern>
       <clipPath id="sv-ball-clip"><circle r="35"/></clipPath>
-    </defs><g class="sv-world"><g class="sv-table"></g><g class="sv-guides"></g><g class="sv-balls"></g><g class="sv-cue"></g></g>`;
+      ${vignetteMarkup()}
+    </defs>${vignetteMarkup() ? '<rect class="sv-vignette" x="0" y="0" width="0" height="0" fill="url(#sv-vignette)" pointer-events="none"/>' : ''}<g class="sv-world"><g class="sv-table"></g><g class="sv-guides"></g><g class="sv-balls"></g><g class="sv-cue"></g></g>`;
     this.root = svg.querySelector('.sv-world')!;
     this.table = svg.querySelector('.sv-table')!;
     this.guides = svg.querySelector('.sv-guides')!;
     this.cue = svg.querySelector('.sv-cue')!;
+    this.vignette = svg.querySelector<SVGRectElement>('.sv-vignette') ?? undefined;
     const layer = svg.querySelector('.sv-balls')!;
     this.balls = Array.from({length: 22}, () => {
       const g = document.createElementNS(ns, 'g'); layer.append(g); return g;
@@ -118,6 +186,9 @@ export class SvgTable {
   }
   resize(w: number, h: number, top: number, bottom: number, zoom = 1, left = 0, right = w) {
     this.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    // Screen space, behind the table: the same in either orientation. Absent in tests built without the constructor.
+    this.vignette?.setAttribute('width', String(w));
+    this.vignette?.setAttribute('height', String(h));
     this.view = svgViewport(w, h, top, bottom, zoom, left, right);
     this.panBy(0, 0);
   }
@@ -287,6 +358,10 @@ export class SvgTable {
       this.balls[i].innerHTML = ballArtwork(i, state.snooker, true);
     });
     this.orientations = [];
+    this.lights = state.balls.map((_, i) => ({
+      shadow: this.balls[i].querySelector('.sv-ball-shadow') ?? undefined,
+      gloss: this.balls[i].querySelector('.sv-ball-gloss') ?? undefined,
+    }));
   }
   draw(state: TableState) {
     const key = state.snooker + (state.venue?.id ?? state.tableStyle) + state.balls.length;
@@ -299,6 +374,18 @@ export class SvgTable {
       const x = drop?.x ?? b.x, z = drop?.z ?? b.z;
       g.setAttribute('transform', 'translate(' + x * 1000 + ' ' + (-z * 1000) + ') scale(' +
         +(radius * 1000 / ballArt * (drop?.scale ?? 1)).toFixed(4) + ')');
+      const light = this.lights?.[i];
+      if (light && !drop && !b.pocketed) {
+        // The lamp hangs over the middle of the table: shadows fall outward, highlights lean inward.
+        // Table coordinates, so it holds when the table is turned for landscape. Written only on change.
+        const lx = this.lean === false ? 0 : x / (width / 2), lz = this.lean === false ? 0 : -z / (length / 2);
+        const sx = (lx * 6).toFixed(1), sy = (lz * 6).toFixed(1), key = sx + ' ' + sy;
+        if (key !== light.key) {
+          light.key = key;
+          light.shadow?.setAttribute('transform', 'translate(' + key + ')');
+          light.gloss?.setAttribute('transform', 'translate(' + (-lx * 4).toFixed(1) + ' ' + (-lz * 4).toFixed(1) + ')');
+        }
+      }
       const orientation = b.orientation ?? null;
       if ((b.pocketed && !drop) || state.snooker && i > 0 || this.orientations[i] === orientation) return;
       this.orientations[i] = orientation;
@@ -315,21 +402,7 @@ export class SvgTable {
     });
     this.balls.forEach((g, i) => { if (i >= state.balls.length) g.style.display = 'none'; });
     const b = state.balls[0];
-    let guides = '';
-    // A realistic table is sighted down a fine dashed line; a flat one lays a trail of dots.
-    const line = (a: {x:number;z:number}, b: {x:number;z:number}, color: string) => '<path d="M'+a.x*1000+' '+(-a.z*1000)+' L'+b.x*1000+' '+(-b.z*1000)+'" stroke="'+color+(toon ? '" stroke-width="' + stroke(7) + '" stroke-dasharray="1 ' + (10 + stroke(7)) + '" stroke-linecap="round" fill="none"/>' : '" stroke-width="2.5" stroke-dasharray="10 9" fill="none"/>');
-    if (!state.rolling && !state.finished && state.guides) {
-      const g = traceShot(state.balls,state.aim.x,state.aim.z);
-      guides += line(b,g.impact,flat ? flat.guides[0] : '#fff4df');
-      if (g.objectStart && g.objectEnd) guides += line(g.objectStart,g.objectEnd,flat ? flat.guides[1] : '#f8d28b') + '<circle cx="'+g.impact.x*1000+'" cy="'+(-g.impact.z*1000)+'" r="'+radius*1000+'" fill="#ffffff'+(toon ? '2e" stroke="#fff" stroke-width="' + stroke(4) + '" stroke-dasharray="8 7"/>' : '0c" stroke="#fff8" stroke-width="2"/>');
-    }
-    if (state.callEligible) pockets.forEach((p, i) => {
-      const called = state.calledPocket === i;
-      const color = called ? calledPocketColor : '#ffffff66';
-      const borderWidth = called ? calledPocketBorderWidth * 1000 : 4;
-      guides += `<circle cx="${p.x * 1000}" cy="${-p.z * 1000}" r="${pocketMouthRadius(p) * 1000 + 4}" fill="none" stroke="${color}" stroke-width="${borderWidth}"/>`;
-    });
-    this.guides.innerHTML = guides;
+    this.guides.innerHTML = guideMarkup(state);
     this.cue.style.display = state.rolling || state.finished ? 'none' : '';
     this.cue.setAttribute('transform','translate('+b.x*1000+' '+(-b.z*1000)+') rotate('+Math.atan2(-state.aim.z,state.aim.x)*180/Math.PI+') translate('+(-(radius+.018+state.pull*.12)*1000)+' 0)');
     const cueKey = state.cueStyle;

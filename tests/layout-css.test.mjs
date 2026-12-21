@@ -73,3 +73,25 @@ test('a phone held sideways docks its rails inside the safe area, clear of edge 
   assert.ok(360 - 8 - 8 - rest >= min, 'a 360px-tall phone still gets more than the shortest track');
   assert.match(hud, /:root \{ --safe-t: env\(safe-area-inset-top, 0px\); --safe-r: env\(safe-area-inset-right, 0px\); --safe-b: env\(safe-area-inset-bottom, 0px\); --safe-l: env\(safe-area-inset-left, 0px\); \}/);
 });
+
+test('the settings sheets key on html[data-layout], not on the screen width', async () => {
+  for (const name of [...sheets, 'game.css']) {
+    const source = await read(name);
+    const widthOnly = mediaBlocks(source, '(max-width: 600px)').flatMap(selectorsIn)
+      .filter(selector => /settings-|desktop-control-settings/.test(selector));
+    assert.deepEqual(widthOnly, [], name + ': a phone held sideways must get the same settings sheet rules');
+  }
+});
+
+test('no phone rule hides the scoreboard or the next ball', async () => {
+  // Ball visibility: on a phone the compact strip carries ownership and the next ball, so no rule keyed on a phone
+  // layout may take #score, #ballOn or #mobileBallOn off the screen (the world chip steps aside instead).
+  for (const name of sheets) {
+    const css = (await read(name)).replace(/\/\*[\s\S]*?\*\//g, '');
+    const hiding = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /display\s*:\s*none|visibility\s*:\s*hidden/.test(body))
+      .flatMap(([, selector]) => splitList(selector))
+      .filter(selector => /\[data-layout(\^)?="phone/.test(selector) && /(#score|#ballOn|#mobileBallOn)(?![\w-])\s*$/.test(selector));
+    assert.deepEqual(hiding, [], name);
+  }
+});

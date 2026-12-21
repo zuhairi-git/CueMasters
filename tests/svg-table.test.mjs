@@ -227,3 +227,62 @@ test('sideways phones pick exactly what they project, zoomed and panned, between
     renderer.resetPan();
   }
 });
+
+test('the aim guide crosses out a wrong first ball and rings the pocket of a legal pot', async () => {
+  const { guideMarkup } = await loadSource('svg-table');
+  const { radius: r } = await loadSource('physics');
+  const state = (extra = {}) => ({ balls: [{ x: -.2, z: 0, pocketed: false }, { x: width / 2 - .25, z: 0, pocketed: false }],
+    aim: { x: 1, z: 0 }, rolling: false, finished: false, placement: false, guides: true, callEligible: false, snooker: false,
+    tableStyle: 'Club Green', cueStyle: 'classic', pull: 0, ...extra });
+  const flatPaint = { weight: .8, guides: ['#ffffff', '#ffd23f'], foul: '#e8384a' };
+  for (const paint of [undefined, flatPaint]) {
+    const wrong = guideMarkup(state({ legal: [2, 3] }), paint);
+    assert.match(wrong, /sv-foul-mark/);
+    assert.doesNotMatch(wrong, /sv-pot-ring/);
+    const legal = guideMarkup(state({ legal: [1] }), paint);
+    assert.match(legal, /sv-pot-ring/);
+    assert.doesNotMatch(legal, /sv-foul-mark/);
+    assert.doesNotMatch(guideMarkup(state({ legal: [1], callEligible: true }), paint), /sv-pot-ring/);
+    assert.equal(guideMarkup(state({ guides: false }), paint), '');
+    const cutShot = guideMarkup(state({ balls: [{ x: -.4, z: 0, pocketed: false }, { x: .2, z: r, pocketed: false }] }), paint);
+    for (const markup of [wrong, legal, cutShot]) assert.doesNotMatch(markup, /filter|NaN|undefined/);
+  }
+  assert.match(guideMarkup(state({ balls: [{ x: -.4, z: 0, pocketed: false }, { x: .2, z: r, pocketed: false }] })), /sv-cue-path/);
+  assert.match(guideMarkup(state({ legal: [2] }), flatPaint), /stroke="#e8384a"/);
+});
+
+test('ball shadows lean away from the lamp, are written only when they change, and stand still when lean is off', () => {
+  const writes = [];
+  const fake = name => ({ setAttribute: (key, value) => writes.push([name, key, value]) });
+  const element = () => ({ style: {}, dataset: {}, setAttribute() {}, querySelector() { return null; } });
+  const ball = element();
+  const lights = [{ shadow: fake('shadow'), gloss: fake('gloss') }];
+  const renderer = Object.assign(Object.create(SvgTable.prototype), {
+    balls: [ball], lights, guides: { innerHTML: '' }, cue: { ...element(), dataset: { finish: 'classic' } },
+    finish: 'falseClub Green1', orientations: [null], lean: true,
+  });
+  const state = x => ({ balls: [{ x, z: length / 4, pocketed: false }], aim: { x: 1, z: 0 }, pull: 0, rolling: true, finished: false,
+    guides: false, callEligible: false, snooker: false, tableStyle: 'Club Green', cueStyle: 'classic' });
+  renderer.draw(state(width / 2));
+  assert.deepEqual(writes, [['shadow', 'transform', 'translate(6.0 -3.0)'], ['gloss', 'transform', 'translate(-4.0 2.0)']]);
+  renderer.draw(state(width / 2 + 1e-5));
+  assert.equal(writes.length, 2, 'a ball that has not moved visibly is not rewritten');
+  renderer.lean = false;
+  renderer.draw(state(width / 2));
+  assert.deepEqual(writes.slice(2), [['shadow', 'transform', 'translate(0.0 0.0)'], ['gloss', 'transform', 'translate(0.0 0.0)']]);
+});
+
+test('the vignette darkens towards the stage colour on lit tables only and never in a flat world', async () => {
+  const { vignetteMarkup } = await loadSource('svg-table');
+  const lit = vignetteMarkup({ style: 'realistic', stage: '#06080c', grain: false, vignette: .55 });
+  assert.match(lit, /<radialGradient id="sv-vignette"/);
+  assert.match(lit, /stop-color="#06080c" stop-opacity="0\.55"/);
+  assert.doesNotMatch(lit, /NaN|undefined|filter/);
+  assert.equal(vignetteMarkup({ style: 'realistic', stage: '#080f20', grain: true }), '');
+  assert.equal(vignetteMarkup({ style: 'realistic', stage: '#080f20', grain: true, vignette: 0 }), '');
+  assert.equal(vignetteMarkup({ style: 'flat', stage: '#0d0f1c', line: '#bfeaf2', weight: .5 }), '');
+  // The default world (the club) has one, and the renderer places it behind the table, never over the balls.
+  assert.match(vignetteMarkup(), /sv-vignette/);
+  const source = await (await import('node:fs/promises')).readFile(new URL('../src/svg-table.ts', import.meta.url), 'utf8');
+  assert.ok(source.indexOf('class="sv-vignette"') < source.indexOf('<g class="sv-world">'), 'the vignette is drawn before (behind) the table');
+});

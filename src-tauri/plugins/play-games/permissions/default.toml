@@ -1,0 +1,4 @@
+"$schema" = "schemas/schema.json"
+[default]
+description = "Lets the game check Play Games sign-in, sign in, and save and load its Saved Games snapshot."
+permissions = ["allow-status", "allow-authenticate", "allow-save", "allow-load"]

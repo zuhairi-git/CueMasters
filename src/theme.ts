@@ -1,5 +1,6 @@
 import { experience, worldKey } from './experience';
 import { season, seasonKey, seasonWorn, world } from './worlds';
+import { dressWorldChips } from './world-mark';
 
 // Runs before anything else: dresses the document in the world being played.
 const root = document.documentElement;
@@ -12,8 +13,9 @@ if (world.logo !== 'billiard-logo') {
   }
 }
 
-const worldRow = document.querySelector<HTMLElement>('#worldRowName');
-if (worldRow) worldRow.textContent = world.name;
+// Every chip, mark and name slot that says which world this is: the lobby header, the match HUD, the game menu,
+// the town picker and Settings. Names go in in English; the page's translator does the rest.
+dressWorldChips(experience);
 
 // Every world brings its own colour themes (the first is its default) and remembers its own choice.
 // While a season runs it is offered first, as one more theme: picking any other takes the costume off.

@@ -74,13 +74,15 @@
 /* ---------- Home ---------- */
 .city-picker-content { max-width: 1180px; padding-block: clamp(4px, 4vh, 48px); }
 .home-header {
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "logo wallet level avatar";
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "logo world wallet level avatar";
   margin-bottom: clamp(14px, 3vh, 30px);
 }
 .home-header > .brand-home { grid-area: logo; }
 .home-header > .level-chip { grid-area: level; }
 .home-header > .home-avatar { grid-area: avatar; }
+/* The world chip rides beside the wordmark: the main way to the world gate. */
+.home-header > .world-chip { grid-area: world; justify-self: start; }
 .home-wallet { grid-area: wallet; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
 .home-wallet:empty { display: none; }
 .wallet-chip {
@@ -415,6 +417,12 @@ button.selection-card:active { transform: scale(.985); }
   letter-spacing: .05em;
 }
 .intro-detail { max-width: 44ch; color: #c6d3e8; line-height: 1.5; text-wrap: balance; }
+/* The match bill: each seat's portrait over its name and rank, and the career stake under the detail. */
+.intro-player { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.intro-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(.9rem, 2.6vw, 1.2rem) var(--display); }
+.intro-rank { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.intro-stakes { padding: 6px 14px; border: 1px solid transparent; border-radius: 999px; font-weight: 800; }
+.intro-stakes[hidden] { display: none; }
 .intro-hint { margin-top: 6px; color: #8fa2c2; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; animation: intro-pulse 1.4s ease-in-out infinite; }
 @keyframes intro-fade { from { opacity: 0; } }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(18px) scale(.94); } }
@@ -440,7 +448,9 @@ button.selection-card:active { transform: scale(.985); }
 /* ---------- Devices ---------- */
 /* Phones */
 @media (max-width: 680px) {
-  .home-header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo level avatar" "wallet wallet wallet"; gap: 10px; }
+  .home-header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo level avatar" "world world world" "wallet wallet wallet"; gap: 10px; }
+  /* A phone held upright gives the chip its own line under the wordmark, like a subtitle, and never cuts its name. */
+  .home-header > .world-chip { min-height: 44px; }
   .home-header > .level-chip { justify-self: end; }
   .home-wallet { justify-content: stretch; }
   .wallet-chip { flex: 1; min-width: 0; padding: 5px 8px; }
@@ -462,6 +472,7 @@ button.selection-card:active { transform: scale(.985); }
   .city-picker { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
   .city-picker-content { padding-block: 0; }
   .home-header { --home-logo-height: 40px; margin-bottom: 8px; }
+  .home-header > .world-chip { min-height: 36px; padding-block: 2px; font-size: .78rem; }
   .home-kicker, .home-tagline { display: none; }
   .city-picker h1 { margin-bottom: 8px; font-size: 1.5rem; }
   .home-games { margin-bottom: 10px; }
@@ -519,6 +530,10 @@ button.selection-card:active { transform: scale(.985); }
 .ball-on small { display: none; }
 .ball-on-next { display: inline-flex; align-items: center; gap: 4px; padding-left: 7px; border-left: 1px solid #ffffff26; color: #a9bbd6; font-size: .64rem; }
 .ball-on-next .score-ball { display: inline-block; width: 12px; height: 12px; }
+/* "Ball on chip" off in Game settings: a smaller chip that still shows the ball on and the one after it. */
+#tableHelp.ball-on-compact .ball-on-title { display: none; }
+#tableHelp.ball-on-compact .ball-on:not([hidden]) { gap: 4px; padding: 0 6px; font-size: .68rem; }
+#tableHelp.ball-on-compact .ball-on strong { font-size: .74rem; }
 #tableHelp summary {
   display: flex;
   align-items: center;
@@ -565,10 +580,12 @@ button.selection-card:active { transform: scale(.985); }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-heading > .game-brand { display: contents; }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > .brand-home { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand img { width: 88px; padding: 2px 5px; }
+  /* The world chip names the world above the match name; both share the column beside the logo. */
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld { grid-column: 2; grid-row: 1; justify-self: start; align-self: end; }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-city {
     grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
+    grid-row: 2;
+    align-self: start;
     max-width: 30ch;
     overflow: hidden;
     color: #f5c451;
@@ -842,8 +859,9 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   padding: 0;
   border-radius: 10px;
 }
-/* Snooker and Pocket Rush: inline score badge on the same single line. */
-:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score .player-group {
+/* Every game keeps who owns what on the phone strip: an inline badge with the snooker or Rush score,
+   the nine-ball pots, or the eight-ball group's balls left ("Open" before groups are set). */
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score .player-group {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -853,7 +871,7 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   font-size: 0;
   line-height: 1;
 }
-:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score .player-group::after {
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score .player-group::after {
   content: attr(data-score);
   display: inline-flex;
   align-items: center;
@@ -868,11 +886,17 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
   font: 800 .78rem/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
-:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score.active .player-group::after {
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score.active .player-group::after {
   border-color: color-mix(in srgb, var(--ink-gold) 55%, transparent);
   color: var(--ink-gold);
 }
-:where(:root[data-layout^="phone"]) :is(.snooker-game, .rush-game).compact-hud .game-hud .player-score:last-child .player-group { order: -1; }
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score:last-child .player-group { order: -1; }
+/* Eight-ball: the group's ball (1 for solids, 9 for stripes) beside the count, so the number is never colour alone. */
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score .group-marker:is(.solids, .stripes) { display: inline-flex; flex: 0 0 16px; width: 16px; height: 16px; }
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score:last-child .group-marker { order: -2; }
+/* An empty badge (eight-ball open table) takes no room; eight-ball's count is a bare number beside its group ball, to leave the name room. */
+:where(:root[data-layout^="phone"]) .compact-hud .game-hud .player-score .player-group[data-score=""] { display: none; }
+:where(:root[data-layout^="phone"]) .compact-hud:not(.snooker-game, .nineball-game, .rush-game) .game-hud .player-score .player-group::after { min-width: 0; padding: 0 2px; border: 0; background: none; }
 /* Pocket Rush's rack plate shows the lives as marks; its words stay for screen readers. */
 :where(:root[data-layout^="phone"]) .rush-game.compact-hud .game-hud .rush-plate .player-group {
   position: absolute;

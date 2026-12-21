@@ -241,6 +241,8 @@
 [data-experience=neon] .ui-dialog::backdrop { background: rgba(8, 9, 18, .82); }
 [data-experience=neon] .ui-dialog h2, [data-experience=neon] .settings-heading h2 { font-weight: 600; letter-spacing: .06em; text-shadow: none; }
 [data-experience=neon] .display-settings .ui-field:has(#openHomeBackground) { display: none; }
+/* Calm by design: a settings tab simply appears. */
+[data-experience=neon] .settings-panel:not([hidden]) { animation: none; }
 [data-experience=neon] #mobileGameMenu .hud-action { border-radius: var(--radius); background-image: none; text-shadow: none; }
 
 /* ---------- Match HUD ---------- */
@@ -253,6 +255,10 @@
 @media (hover: none) { [data-experience=neon] .game-hud .hud-action:hover:enabled { background-image: none; } }
 [data-experience=neon] .game-hud .hud-action[aria-pressed="true"], [data-experience=neon] .game-hud .hud-action[aria-pressed="true"]:hover:enabled { border-color: var(--plate-fill); background-image: none; }
 [data-experience=neon] header.game-hud #score .player-score.active, [data-experience=neon] .compact-hud header.game-hud #score .player-score.active { box-shadow: inset 0 -2px 0 var(--ink-gold), 0 0 14px var(--halo); }
+/* Turn ring: a hairline that only changes colour; no pulse, no transition. */
+[data-experience=neon] .game-hud .player-ring { padding: 2px; transition: none; }
+/* No tray pop and no pot flight (main.ts skips it here): the tray just updates. */
+[data-experience=neon] .game-hud .score-ball.just-potted { animation: none; }
 [data-experience=neon] footer.game-hud #stroke { background-image: none; }
 [data-experience=neon]:where([data-layout^="phone"]) header.game-hud > #score { background-image: none; }
 
@@ -265,6 +271,7 @@
 [data-experience=neon] .intro-title, [data-experience=neon] .match-intro[data-kind="final"] .intro-title { font-weight: 600; letter-spacing: .06em; text-shadow: none; }
 [data-experience=neon] .intro-seat { box-shadow: 0 0 0 2px var(--brass), 0 0 20px var(--halo); }
 [data-experience=neon] .intro-vs { background-image: none; }
+[data-experience=neon] .match-intro:not([hidden]) .intro-player:is(:first-child, :last-child) { animation: none; }
 [data-experience=neon] .result-backdrop:not([hidden]) { background: rgba(8, 9, 18, .84); }
 [data-experience=neon] .game-notice:not([hidden]) { border-radius: 10px; background-color: var(--pane-strong); box-shadow: 0 0 26px var(--halo), 0 30px 70px rgba(0, 0, 0, .6); }
 [data-experience=neon] .game-notice strong { text-shadow: none; }

@@ -63,5 +63,13 @@ export function traceShot(balls: Ball[], dx: number, dz: number) {
       predicted.pocket = undefined;
     }
   }
-  return { impact, target, objectStart: {x: object.x + ndx * radius, z: object.z + ndz * radius}, objectEnd: predicted.end, pocket: predicted.pocket };
+  // Stun approximation: after contact the cue ball leaves along the tangent line, further the thinner the cut.
+  const along = dx * ndx + dz * ndz, tx = dx - along * ndx, tz = dz - along * ndz, sin = Math.hypot(tx, tz);
+  let cueEnd: Point | undefined;
+  if (sin > .05) {
+    const ux = tx / sin, uz = tz / sin;
+    const reach = Math.min(.32 * sin, railDistance(impact, ux, uz));
+    cueEnd = { x: impact.x + ux * reach, z: impact.z + uz * reach };
+  }
+  return { impact, target, objectStart: {x: object.x + ndx * radius, z: object.z + ndz * radius}, objectEnd: predicted.end, pocket: predicted.pocket, cueEnd };
 }
