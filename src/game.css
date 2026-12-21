@@ -219,6 +219,8 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 .ui-dialog p, .sound-row { overflow-wrap: anywhere; }
 .sound-row .ui-button { flex-shrink: 0; }
 .ui-dialog fieldset { min-width: 0; margin: 0; border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+/* The grid above would otherwise beat the hidden attribute: Saved games (Android only) showed on the web. */
+.ui-dialog fieldset[hidden] { display: none; }
 .ui-dialog legend { padding: 0 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--accent); }
 .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sound-row strong { font-size: .85rem; }
