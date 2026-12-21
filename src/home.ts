@@ -287,7 +287,7 @@ function savedSession(game: Game): typeof launch | undefined {
     }
     if (!saved || !validGame(saved.state) || stateGame(saved.state) !== game) return;
     const mode = saved.mode;
-    if (game === 'pool' && mode?.kind === 'casual') return { mode, state: saved.state };
+    if (mode?.kind === 'casual') return { mode: { kind: 'casual', game }, state: saved.state };
     if (mode?.kind === 'training' && ['solo', 'computer'].includes(mode.opponent) && difficulties.includes(mode.difficulty)) {
       return { mode: { kind: 'training', game, opponent: mode.opponent, difficulty: mode.difficulty, ...(mode.quick === true ? { quick: true } : {}) }, state: saved.state };
     }
@@ -298,7 +298,7 @@ function savedSession(game: Game): typeof launch | undefined {
       return { mode: { kind: 'challenge', game, challenge: mode.challenge }, state: saved.state };
     }
     const city = cities.find(entry => entry.id === mode?.city?.id);
-    if (game === 'pool' && mode?.kind === 'online' && city) return { mode: { kind: 'online', city }, state: saved.state, awaitingOnline: saved.awaitingOnline === true };
+    if (mode?.kind === 'online' && city) return { mode: { kind: 'online', city, game }, state: saved.state, awaitingOnline: saved.awaitingOnline === true };
     if (mode?.kind === 'computer' && city && typeof mode.matchId === 'string') {
       const stage = mode.stage ?? 0;
       const fullMatch = mode.game === game || (game === 'pool' && mode.game === undefined && (stage === 0 || stage === 7));
@@ -312,7 +312,7 @@ function savedSession(game: Game): typeof launch | undefined {
 
 export function labelGame(mode: Mode) {
   const name = mode.kind === 'computer' ? t(mode.city.name) + ' · ' + t(careerStage(mode.city, mode.stage, mode.game).title)
-    : mode.kind === 'online' ? t(mode.city.name)
+    : mode.kind === 'online' ? t(mode.city.name) + ' · ' + t(gameLabel(mode.game ?? 'pool'))
     : mode.kind === 'challenge' ? t(getChallenge(mode.game, mode.challenge)!.title)
     : mode.kind === 'daily' ? t('Daily Table #{number}', { number: dailyNumber(dayDate(mode.date) ?? new Date()) })
     : mode.kind === 'training' ? (mode.quick ? t('Quick Play') : t('Training')) + (mode.game === 'nineball' ? ' · ' + t('9-Ball') : '')
@@ -388,9 +388,7 @@ export async function chooseGame() {
     const setBack = (label: string) => { back.querySelector<HTMLElement>('.nav-label')!.textContent = t(label).replace(/^←\s*/, ''); };
     const updateGame = () => {
       for (const button of gameButtons) button.setAttribute('aria-pressed', String(button.dataset.game === game));
-      // Online play is eight-ball only, and nine-ball has no challenge ladder yet.
-      document.querySelector<HTMLElement>('#onlineModeCard')!.hidden = game !== 'pool';
-      document.querySelector<HTMLElement>('#casualOnline')!.hidden = game !== 'pool';
+      // Every game is played online; nine-ball has no challenge ladder yet.
       document.querySelector<HTMLElement>('#challengesModeCard')!.hidden = game === 'nineball';
       picker.dataset.game = game;
       const progress = careerProgress(game);
@@ -544,7 +542,7 @@ export async function chooseGame() {
       updateGame();
     };
     updateGame();
-    document.querySelector<HTMLButtonElement>('#casualOnline')!.onclick = () => start({ kind: 'casual' });
+    document.querySelector<HTMLButtonElement>('#casualOnline')!.onclick = () => start({ kind: 'casual', game });
     // Every doorway leads back to the world gate (the header chip first); staying simply returns to this lobby.
     worldChip.onclick = () => { void openWorldGate({ returnFocus: worldChip }); };
     document.querySelector<HTMLButtonElement>('#switchWorld')!.onclick = () => { void openWorldGate(); };
@@ -689,7 +687,7 @@ export async function chooseGame() {
       list.dataset.layout = 'cities';
       setBack('← Game modes');
       title.textContent = t(mode === 'online' ? 'Online city circuit' : mode === 'computer' ? 'Computer Career' : mode === 'challenges' ? 'Challenges' : 'Training');
-      if (mode !== 'online') title.textContent += ' · ' + gameName();
+      title.textContent += ' · ' + gameName();
       status.textContent = '';
       back.focus();
       if (mode === 'training') {
@@ -784,7 +782,7 @@ export async function chooseGame() {
           artwork: cityArt[city.id] ?? tableArt(city.level), accent: cityFinishes[city.id].colors[0],
           status: availability,
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Join tournament'),
-          play: locked ? undefined : () => start({ kind: mode, city }),
+          play: locked ? undefined : () => start({ kind: mode, city, game }),
         }));
       }
     }

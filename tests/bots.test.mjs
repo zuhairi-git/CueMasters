@@ -90,9 +90,10 @@ test('a player left alone in a city queue gets a bot, plays it, and moves on the
   send({ type: 'register', secret, name: 'Human', avatar: 'member-3-tone-2' });
   const { playerId } = await next('registered');
 
-  send({ type: 'city-queue', city: 'helsinki' });
+  send({ type: 'city-queue', city: 'helsinki', game: 'snooker' });
   await next('city-waiting');
   const paired = await next('paired');
+  assert.equal(paired.game, 'snooker', 'bots play every game');
   assert.equal(paired.seat, 0, 'the person hosts, so their device runs the table');
   assert.equal(paired.city, 'helsinki');
   const bot = roster.find(entry => entry.id === paired.peerId);
@@ -126,6 +127,50 @@ test('a player left alone in a city queue gets a bot, plays it, and moves on the
   await next('left');
   assert.equal(league.profile(playerId).losses, 1);
   assert.ok(league.profile(second.peerId).wins >= 1);
+});
+
+test('each game has its own city queue, and an invite plays its host\'s game', { timeout: 10000 }, async t => {
+  const circuit = createCircuit();
+  const server = createServer();
+  const sockets = attachOnline(server, circuit);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { for (const ws of sockets.clients) ws.terminate(); server.close(); });
+  const address = 'ws://127.0.0.1:' + server.address().port + '/play';
+  async function player(letter) {
+    const ws = new WebSocket(address);
+    const next = inbox(ws);
+    await once(ws, 'open');
+    const send = message => ws.send(JSON.stringify(message));
+    send({ type: 'register', secret: letter.repeat(64) });
+    const { playerId } = await next('registered');
+    return { next, send, playerId };
+  }
+  const pool = await player('1'), snooker = await player('2'), rival = await player('3');
+  pool.send({ type: 'city-queue', city: 'helsinki', game: 'pool' });
+  assert.equal((await pool.next('city-waiting')).game, 'pool');
+  snooker.send({ type: 'city-queue', city: 'helsinki', game: 'snooker' });
+  assert.equal((await snooker.next('city-waiting')).game, 'snooker', 'snooker does not take the eight-ball seat');
+  rival.send({ type: 'city-queue', city: 'helsinki', game: 'snooker' });
+  const paired = await snooker.next('paired');
+  assert.equal(paired.game, 'snooker');
+  assert.equal(paired.peerId, rival.playerId);
+  assert.equal((await rival.next('paired')).game, 'snooker');
+
+  // Invites: the host's game decides; an old client that names none plays eight-ball.
+  const host = await player('4'), guest = await player('5');
+  host.send({ type: 'host', game: 'nineball' });
+  await host.next('waiting');
+  guest.send({ type: 'join', playerId: host.playerId });
+  assert.equal((await host.next('paired')).game, 'nineball');
+  assert.equal((await guest.next('paired')).game, 'nineball');
+  pool.send({ type: 'leave' });
+  await pool.next('left');
+  const old = await player('6');
+  old.send({ type: 'host' });
+  await old.next('waiting');
+  pool.send({ type: 'join', playerId: old.playerId });
+  assert.equal((await pool.next('paired')).game, 'pool');
 });
 
 test('without a league, nobody is seated with a bot', { timeout: 5000 }, async t => {

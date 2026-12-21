@@ -42,7 +42,9 @@ export class OnlineGame {
   name = 'Player';
   connected = false;
   active = false;
-  onPaired: (resume?: unknown, city?: string) => void = () => {};
+  onPaired: (resume?: unknown, city?: string, game?: string) => void = () => {};
+  /** The game this player wants online: their city queue's and their invite's. */
+  currentGame: () => string = () => 'pool';
   onCircuitResult: (result?: CircuitResult, ranking?: Ranking) => void = () => {};
   onCircuitSaveError = () => {};
   onProfile = () => {};
@@ -284,7 +286,7 @@ export class OnlineGame {
     this.findButton.disabled = true;
     try {
       await this.connect();
-      if (!this.active && this.city) this.send({ type: 'city-queue', city: this.city });
+      if (!this.active && this.city) this.send({ type: 'city-queue', city: this.city, game: this.currentGame() });
     } catch {
       this.findButton.disabled = false;
     }
@@ -363,7 +365,7 @@ export class OnlineGame {
           this.message.textContent = t('Connected to player {id}', { id: this.peerId });
           this.findButton.disabled = true;
           if (this.dialog.open) this.dialog.close();
-          this.onPaired(data.resume ? data.state : undefined, data.city);
+          this.onPaired(data.resume ? data.state : undefined, data.city, data.game);
           if (data.result) this.onCircuitResult(data.result);
         } else if (data.type === 'circuit-result') {
           const ranking = data.ranking;
@@ -435,7 +437,7 @@ export class OnlineGame {
     try {
       await this.connect();
       if (this.active) { this.message.textContent = t('Leave the current online game before creating another invite.'); return; }
-      this.send({ type: 'host' });
+      this.send({ type: 'host', game: this.currentGame() });
       await this.drawInvite();
     } catch {
       await this.drawInvite();

@@ -26,6 +26,24 @@
   --skyline-trim: #b3c5ef;
   --skyline-light: #f3e0c7;
 }
+[data-theme="emerald"] .city-picker {
+  --picker-glow: #1d4a39;
+  --skyline-sky: #123426;
+  --skyline-horizon: #5f8f7a;
+  --skyline-distant: #3d6b57;
+  --skyline-front: #1a3d2f;
+  --skyline-trim: #b3efd2;
+  --skyline-light: #f3e0c7;
+}
+[data-theme="plum"] .city-picker {
+  --picker-glow: #3a2858;
+  --skyline-sky: #24183c;
+  --skyline-horizon: #8a6fa8;
+  --skyline-distant: #5e4a80;
+  --skyline-front: #2c1f48;
+  --skyline-trim: #d4c2f2;
+  --skyline-light: #f3e0c7;
+}
 [data-theme="ivory"] .city-picker {
   --picker-glow: #fff9ee;
   --skyline-sky: #f4e8ce;

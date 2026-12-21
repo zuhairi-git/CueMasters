@@ -5,6 +5,9 @@ import { autopilotFor } from './bots.mjs';
 import { expireShotClock, introGraceMs, pauseShotClock, resumeShotClock, shotTimeMs, updateShotClock } from './shot-clock.mjs';
 
 const avatarPattern = /^member-\d{1,2}(-tone-\d)?$/;
+/** Every game is played online; a player who names none plays eight-ball, as before. */
+const games = ['pool', 'nineball', 'snooker'];
+const gameOf = value => games.includes(value) ? value : 'pool';
 const cleanAvatar = value => typeof value === 'string' && avatarPattern.test(value) ? value : undefined;
 
 /**
@@ -17,6 +20,7 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
   const players = new Map();
   const rooms = new Map();
   const queues = new Map();
+  // One queue per city and game: an eight-ball player is never paired with someone waiting for snooker.
   const dequeue = ws => {
     clearTimeout(ws.botTimer);
     queues.get(ws.cityQueue)?.delete(ws);
@@ -114,7 +118,7 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
     guest.isHost = false;
     resumeShotClock(room);
     if (!room.state) room.graceUntil = Date.now() + introGraceMs;
-    const match = { type: 'paired', resume: Boolean(room.state), state: room.state, city: room.city, result: room.result };
+    const match = { type: 'paired', resume: Boolean(room.state), state: room.state, city: room.city, game: room.game ?? 'pool', result: room.result };
     const ranks = room.city ? { host: rankOf(host.playerId), guest: rankOf(guest.playerId) } : {};
     send(host, { ...match, seat: 0, peerId: guest.playerId, peerName: guest.playerName, peerAvatar: guest.avatar, rank: ranks.host, peerRank: ranks.guest, autopilot: room.bot ? autopilotFor(room.bot) : undefined });
     send(guest, { ...match, seat: 1, peerId: host.playerId, peerName: host.playerName, peerAvatar: host.avatar, rank: ranks.guest, peerRank: ranks.host });
@@ -122,12 +126,12 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
     if (room.clock?.expired) send(host, { type: 'timeout', turn: room.clock.turn });
   };
   // Nobody else came to this city in time: sit a bot down opposite the waiting player.
-  const seatBot = (ws, city) => {
-    if (ws.cityQueue !== city || rooms.has(ws.playerId) || ws.readyState !== WebSocket.OPEN) return;
+  const seatBot = (ws, city, game) => {
+    if (ws.cityQueue !== city + ':' + game || rooms.has(ws.playerId) || ws.readyState !== WebSocket.OPEN) return;
     const bot = league.pickOpponent(ws.playerId, city);
-    if (!bot) { ws.botTimer = setTimeout(() => seatBot(ws, city), botWaitMs); return; }
+    if (!bot) { ws.botTimer = setTimeout(() => seatBot(ws, city, game), botWaitMs); return; }
     dequeue(ws);
-    const room = { hostId: ws.playerId, guestId: bot.id, city, bot, updated: Date.now() };
+    const room = { hostId: ws.playerId, guestId: bot.id, city, game, bot, updated: Date.now() };
     rooms.set(ws.playerId, room);
     pair(room);
   };
@@ -174,18 +178,20 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
         }
         dequeue(ws);
         ws.hosting = false;
-        if (!queues.has(data.city)) queues.set(data.city, new Set());
-        const queue = queues.get(data.city);
+        const game = gameOf(data.game);
+        const key = data.city + ':' + game;
+        if (!queues.has(key)) queues.set(key, new Set());
+        const queue = queues.get(key);
         const host = queue.values().next().value;
         if (!host) {
           queue.add(ws);
-          ws.cityQueue = data.city;
-          send(ws, { type: 'city-waiting' });
-          if (league) ws.botTimer = setTimeout(() => seatBot(ws, data.city), botWaitMs);
+          ws.cityQueue = key;
+          send(ws, { type: 'city-waiting', game });
+          if (league) ws.botTimer = setTimeout(() => seatBot(ws, data.city, game), botWaitMs);
           return;
         }
         dequeue(host);
-        const room = { hostId: host.playerId, guestId: ws.playerId, city: data.city, updated: Date.now() };
+        const room = { hostId: host.playerId, guestId: ws.playerId, city: data.city, game, updated: Date.now() };
         // Real players go first: whoever was waiting longest is matched with the newcomer.
         rooms.set(host.playerId, room);
         rooms.set(ws.playerId, room);
@@ -193,6 +199,8 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
       } else if (data.type === 'host') {
         dequeue(ws);
         ws.hosting = true;
+        // An invite is for the game its host has chosen; whoever joins plays that.
+        ws.hostGame = gameOf(data.game);
         send(ws, { type: 'waiting' });
       } else if (data.type === 'join' && !ws.peer) {
         const host = typeof data.playerId === 'string' ? players.get(data.playerId.toUpperCase()) : undefined;
@@ -201,7 +209,7 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
           return;
         }
         dequeue(ws);
-        const room = { hostId: host.playerId, guestId: ws.playerId, state: undefined, updated: Date.now() };
+        const room = { hostId: host.playerId, guestId: ws.playerId, game: host.hostGame ?? 'pool', state: undefined, updated: Date.now() };
         rooms.set(host.playerId, room);
         rooms.set(ws.playerId, room);
         pair(room);

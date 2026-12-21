@@ -24,7 +24,7 @@ import { isNative } from './platform';
 import { cueLength, cuePose } from './cue-geometry';
 import { directionToBall, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
-import { cities, onlineMedalName, resultMessage, type Game } from './circuit';
+import { cities, isGame, onlineMedalName, resultMessage, type Game } from './circuit';
 import { awardCoins, careerReward, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
 import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, railSights, seasonCloth, tableFinish, type CareerTable, type Motif } from './table-finishes';
 import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratingFor, starReward } from './challenges';
@@ -765,6 +765,7 @@ let onlineMode = mode.kind === 'online';
 let awaitingOnline = onlineMode && (!launch.state || launch.awaitingOnline === true);
 let circuitMessage = '';
 online.setCircuit(mode.kind === 'online' ? mode.city : undefined);
+online.currentGame = currentGame;
 let wonByForfeit = false;
 let returningHome = false;
 let leavingMatch = false;
@@ -1889,7 +1890,8 @@ function finishShot() {
   cpuWait = 0.85;
   showScore();
   showReadyStatus();
-  if (snooker && !finished && !snookerConcessionPrompted) {
+  // Online, the match is played out (or left): one device announcing the winner would end it for both.
+  if (snooker && !finished && !snookerConcessionPrompted && !onlineMode) {
     const remaining = snookerRemainingPoints(balls.map(b => b.pocketed), colourAfterRed);
     const lead = Math.abs(scores[0] - scores[1]);
     if (remaining > 0 && lead > remaining) {
@@ -3401,9 +3403,11 @@ function trackShotRail(ball: typeof balls[number], cueContactMade: boolean) {
   if (kind === 'bank' && ball === balls[1] ||
       kind === 'kick' && ball === balls[0] && firstContact === undefined && !cueContactMade) careerBanked = true;
 }
-online.onPaired = (resume, cityId) => {
+online.onPaired = (resume, cityId, pairedGame) => {
   const city = cities.find(entry => entry.id === cityId);
-  mode = city ? { kind: 'online', city } : { kind: 'casual' };
+  // The server says which game the pair plays: the queue's, or the invite host's.
+  const game: Game = isGame(pairedGame) ? pairedGame : 'pool';
+  mode = city ? { kind: 'online', city, game } : { kind: 'casual', game };
   labelGame(mode);
   online.setCircuit(city);
   awaitingOnline = false;
@@ -3413,7 +3417,8 @@ online.onPaired = (resume, cityId) => {
   savedSeat = undefined;
   onlineMode = true;
   versusComputer = false;
-  snooker = nineBall = false;
+  snooker = game === 'snooker';
+  nineBall = game === 'nineball';
   if (validGame(resume)) applyGame(resume);
   else { resetMatch(); showOnlineIntro(); }
   saveGame();

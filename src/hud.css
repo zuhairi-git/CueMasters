@@ -14,7 +14,7 @@
   color: var(--text);
   color-scheme: dark;
 }
-:root[data-theme="midnight"] .game-hud {
+:root:is([data-theme="midnight"], [data-theme="emerald"], [data-theme="plum"]) .game-hud {
   --panel: #111d35;
   --surface: #0b1227;
   --control: #25395c;

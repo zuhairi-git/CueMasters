@@ -110,6 +110,64 @@
   --baize-deep: #17503a;
   --drop: rgba(72, 48, 22, .42);
 }
+/* @tokens emerald */
+:root[data-theme="emerald"] {
+  --ink: #eef6f0;
+  --ink-soft: #cfe0d5;
+  --ink-gold: #ecd29a;
+  --ink-on-gold: #201503;
+  --ink-link: #b9e3f0;
+  --ink-good: #b4efc8;
+  --ink-danger: #ffb5aa;
+  --pane: #16271f;
+  --pane-strong: #0f1d17;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(214, 255, 232, .09);
+  --pane-gold: rgba(236, 210, 154, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --veil: rgba(6, 20, 14, .7);
+  --page: #07110d;
+  --page-glow: #163a2c;
+  --panel: #16271f;
+  --control: #213a2f;
+  --hover: #263f34;
+  --edge: rgba(236, 214, 160, .4);
+  --edge-soft: rgba(236, 214, 160, .17);
+  --brass-hi: #fff6dc;
+  --brass: #d8c08a;
+  --brass-lo: #7d6a3e;
+  --baize: #1f6a50;
+  --baize-deep: #0f3d2e;
+}
+/* @tokens plum */
+:root[data-theme="plum"] {
+  --ink: #f4eefa;
+  --ink-soft: #dacfe8;
+  --ink-gold: #ecd29a;
+  --ink-on-gold: #201503;
+  --ink-link: #c8c6ff;
+  --ink-good: #a8ebc6;
+  --ink-danger: #ffb5aa;
+  --pane: #251b33;
+  --pane-strong: #1a1326;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(232, 214, 255, .09);
+  --pane-gold: rgba(236, 210, 154, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --veil: rgba(16, 10, 28, .7);
+  --page: #0d0a16;
+  --page-glow: #2b1d45;
+  --panel: #251b33;
+  --control: #34264a;
+  --hover: #43325d;
+  --edge: rgba(236, 214, 160, .4);
+  --edge-soft: rgba(236, 214, 160, .17);
+  --brass-hi: #fff6dc;
+  --brass: #d8c08a;
+  --brass-lo: #7d6a3e;
+  --baize: #24507a;
+  --baize-deep: #12283f;
+}
 /* Everything drawn over the table keeps one dark walnut palette in every theme. */
 /* @tokens table */
 .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark, #cueLoader {
@@ -176,7 +234,7 @@
 }
 .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark { color: var(--ink); color-scheme: dark; }
 /* hud.css gives the HUD its own button colours per theme; keep them on the checked table values. */
-:root[data-theme="midnight"] .game-hud, :root[data-theme="ivory"] .game-hud { --panel: #2c1d14; --surface: #0b1410; --control: #3b281c; --hover: #4b3424; }
+:root:is([data-theme="midnight"], [data-theme="emerald"], [data-theme="plum"], [data-theme="ivory"]) .game-hud { --panel: #2c1d14; --surface: #0b1410; --control: #3b281c; --hover: #4b3424; }
 
 /* ---------- Game feel: nothing on screen behaves like a web page ---------- */
 html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -1470,3 +1528,12 @@ html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel,
   .home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) { flex-direction: row; min-height: 40px; gap: 8px; }
   .home-games .game-ball { width: 24px; height: 24px; }
 }
+
+/* ---------- Panel material (lobby-backdrop.ts, chosen on the world gate) ---------- */
+/* Every grain is the walnut's strength (7% light, 16% dark), so the contrast pairings tested on walnut hold. */
+/* --wood is set on :root[data-theme] and on each overlay (the HUD and friends), so the choice is stated at
+   the same weight, later in the sheet, for both. */
+:root[data-panel="oak"], :root[data-panel="oak"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) { --wood: url("./art/grain-oak.svg"); }
+:root[data-panel="burl"], :root[data-panel="burl"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) { --wood: url("./art/grain-burl.svg"); }
+:root[data-panel="maple"], :root[data-panel="maple"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) { --wood: url("./art/grain-maple.svg"); }
+:root[data-panel="smooth"], :root[data-panel="smooth"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) { --wood: linear-gradient(transparent, transparent); }

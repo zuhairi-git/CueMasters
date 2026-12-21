@@ -58,6 +58,8 @@ export const premium: World = {
     { value: 'club', name: 'Clubhouse' },
     { value: 'midnight', name: 'Midnight' },
     { value: 'ivory', name: 'Ivory' },
+    { value: 'emerald', name: 'Emerald' },
+    { value: 'plum', name: 'Twilight' },
   ],
   chrome: '#0b1410',
   wording: {},

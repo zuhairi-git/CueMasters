@@ -13,13 +13,15 @@ export const isGame = (value: unknown): value is Game => games.includes(value as
 export type Circuit = 'online' | 'computer';
 export type Progress = Record<string, { wins: number; losses: number }>;
 export type Mode =
-  | { kind: 'casual' }
+  // An invite match. game: the table its host chose (saves from before every game went online are eight-ball).
+  | { kind: 'casual'; game?: Game }
   // Quick Play is a training match against the computer, started in one tap from the lobby.
   | { kind: 'training'; game: Game; opponent: 'solo' | 'computer'; difficulty: Difficulty; quick?: boolean }
   | { kind: 'challenge'; game: Game; challenge: string }
   // The Daily Table: the date-seeded challenge from daily.ts, the same for every player in the world that day.
   | { kind: 'daily'; game: Game; date: string }
-  | { kind: 'online'; city: City }
+  // A city tournament online, in any of the three games (missing on old saves: eight-ball).
+  | { kind: 'online'; city: City; game?: Game }
   // relaxed: the player chose "Ease up" after losing this stage twice; the computer plays one step weaker.
   | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string; relaxed?: boolean }
   // Pocket Rush: a solo score attack on the pool table (brief 3.7).

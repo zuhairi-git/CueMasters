@@ -36,6 +36,34 @@
   --brand-surface: #141b30;
   --brand-border: #a5bdf16b;
 }
+:root[data-theme="emerald"] {
+  --surface: #08130f;
+  --panel: #16271f;
+  --control: #213a2f;
+  --hover: #2c4b3d;
+  --text: #eef6f0;
+  --muted: #c3d8cb;
+  --accent: #9ee0c0;
+  --on-accent: #0a1f16;
+  --scrim: #050f0bcc;
+  --home-image-tint: 14, 40, 30;
+  --brand-surface: #12211a;
+  --brand-border: #a5e0c46b;
+}
+:root[data-theme="plum"] {
+  --surface: #110c1c;
+  --panel: #251b33;
+  --control: #34264a;
+  --hover: #43325d;
+  --text: #f4eefa;
+  --muted: #d0c4e2;
+  --accent: #c9b6ff;
+  --on-accent: #1a1030;
+  --scrim: #0c0816cc;
+  --home-image-tint: 44, 26, 66;
+  --brand-surface: #1e1629;
+  --brand-border: #c9b6ff6b;
+}
 :root[data-theme="ivory"] {
   color-scheme: light;
   --surface: #ebe2d2;

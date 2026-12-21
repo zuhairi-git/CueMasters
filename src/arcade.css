@@ -21,7 +21,7 @@
   --panel-radius: 22px;
   --press: cubic-bezier(.2, .9, .3, 1.2);
 }
-:root[data-theme="midnight"] { --gold: #f1cf7c; }
+:root:is([data-theme="midnight"], [data-theme="emerald"], [data-theme="plum"]) { --gold: #f1cf7c; }
 :root[data-theme="ivory"] { --gold: #99600c; --danger: #b3402c; }
 
 /* ---------- Buttons ---------- */

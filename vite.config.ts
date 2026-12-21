@@ -48,7 +48,8 @@ function offlineAssets(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: './',
   build: { target: 'es2018', outDir: mode === 'native' ? 'dist-native' : 'dist' },
-  server: { host: process.env.TAURI_DEV_HOST || '0.0.0.0', strictPort: mode === 'native' },
+  // The Rust build writes and locks files under src-tauri: watching them crashed the dev server mid-build.
+  server: { host: process.env.TAURI_DEV_HOST || '0.0.0.0', strictPort: mode === 'native', watch: { ignored: ['**/src-tauri/**', '**/dist-native/**'] } },
   plugins: [{
     name: 'billiard-online',
     configureServer: configureCircuit,

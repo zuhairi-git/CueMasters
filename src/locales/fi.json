@@ -1204,5 +1204,13 @@
   "Floodlight": "Valonheitin",
   "Carbon": "Hiilikuitu",
   "Spotlights": "Kohdevalot",
-  "Night Game": "Iltapeli"
+  "Night Game": "Iltapeli",
+  "Panels · {world}": "Paneelit · {world}",
+  "Walnut": "Pähkinäpuu",
+  "Oak": "Tammi",
+  "Burl": "Visakoivu",
+  "Maple": "Vaahtera",
+  "Smooth": "Sileä",
+  "Emerald": "Smaragdi",
+  "Twilight": "Iltahämärä"
 }

@@ -5,7 +5,7 @@ import { shouldAskAboutTv } from './tv-detection';
 import { remoteKey } from './tv-controls';
 import { installDialogFallback, installDialogDismissal } from './tv-dialogs';
 import { t } from './i18n';
-import { applyLobbyBackdrop } from './lobby-backdrop';
+import { applyLobbyBackdrop, applyPanel } from './lobby-backdrop';
 import { installAppSettings, setTvPreference, tvPreference } from './app-settings';
 import { setupPwa } from './pwa';
 import { installFeel } from './feel';
@@ -51,6 +51,7 @@ async function start() {
   installDialogDismissal();
   installAppSettings();
   applyLobbyBackdrop();
+  applyPanel();
   installFeel();
   setupPwa();
   if (isNative) {

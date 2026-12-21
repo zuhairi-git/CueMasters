@@ -73,6 +73,8 @@ const themes = {
   club: blocks.club,
   midnight: { ...blocks.club, ...blocks.midnight },
   ivory: { ...blocks.club, ...blocks.ivory },
+  emerald: { ...blocks.club, ...blocks.emerald },
+  plum: { ...blocks.club, ...blocks.plum },
   table: { ...blocks.club, ...blocks.table },
   // A world laid over the club states every token in each lobby theme; its table set restates what differs from its default.
   ...Object.fromEntries(overlays.flatMap(({ blocks: own, lobby, table }) => [
@@ -126,7 +128,7 @@ const finishes = {
   gateplate: () => [[], ['rgba(255, 255, 255, .3)'], ['rgba(0, 0, 0, .14)']],
 };
 
-const pageThemes = ['club', 'midnight', 'ivory'];
+const pageThemes = ['club', 'midnight', 'ivory', 'emerald', 'plum'];
 const everywhere = ['photo', 'page'];
 const everyInk = ['--ink', '--ink-soft', '--ink-gold', '--ink-link', '--ink-good', '--ink-danger'];
 const mainInks = ['--ink', '--ink-soft', '--ink-gold'];
@@ -287,13 +289,13 @@ function weakest(pair, tokens) {
 }
 
 test('every theme defines the ink and pane tokens with literal colours', () => {
-  assert.deepEqual(Object.keys(blocks).sort(), ['club', 'ivory', 'midnight', 'table']);
+  assert.deepEqual(Object.keys(blocks).sort(), ['club', 'emerald', 'ivory', 'midnight', 'plum', 'table']);
   for (const [name, tokens] of Object.entries(themes)) {
     for (const [token, value] of Object.entries(tokens)) {
       assert.doesNotThrow(() => parse(value), name + ' ' + token + ' must be a hex or rgba() literal');
     }
   }
-  for (const name of ['midnight', 'ivory', 'table']) {
+  for (const name of ['midnight', 'ivory', 'emerald', 'plum', 'table']) {
     for (const ink of ['--ink', '--ink-soft', '--ink-gold', '--ink-on-gold', '--ink-link', '--ink-good', '--ink-danger', '--pane', '--pane-strong']) {
       assert.ok(blocks[name][ink], name + ' restates ' + ink);
     }
