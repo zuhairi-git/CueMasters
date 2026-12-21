@@ -18,7 +18,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY --from=build /app/dist ./dist
 # Mount persistent storage here, or progress and the league reset on every deploy.
+# (No VOLUME line: some hosts, such as Railway, refuse images that declare one.)
 RUN mkdir -p /data
-VOLUME /data
 EXPOSE 8080
 CMD ["node", "server/start.mjs"]

@@ -21,6 +21,17 @@ export function onlineUrl(path: string) {
   return new URL(path, base ?? location.href);
 }
 
+/**
+ * A separately hosted online service may be asleep (free hosting stops it when idle and takes up to a
+ * minute to start). Knock once at launch so it is awake by the time the player looks for a match.
+ */
+export function wakeOnlineService() {
+  try {
+    const base = configuredUrl(env?.VITE_CUE_SERVER_URL);
+    if (base) void fetch(new URL('/', base), { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+  } catch {}
+}
+
 export function inviteUrl() {
   const base = configuredUrl(env?.VITE_CUE_INVITE_URL);
   const url = base ?? (isNative ? onlineUrl('/') : new URL(location.href));

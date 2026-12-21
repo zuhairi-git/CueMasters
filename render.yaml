@@ -1,0 +1,15 @@
+# Render Blueprint for the CueMasters online service (New → Blueprint, pick this repo).
+# Free plan: it sleeps after ~15 idle minutes and wakes in about a minute, and it has no persistent disk,
+# so online circuit progress and the bot league start over whenever it restarts. For lasting data,
+# move to a paid plan and add a disk mounted at /data (the Dockerfile already writes there).
+services:
+  - type: web
+    name: cuemasters-server
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: CUE_ALLOWED_ORIGINS
+        value: https://cuemasters.centerux.com,https://tauri.localhost,tauri://localhost

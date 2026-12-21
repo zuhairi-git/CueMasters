@@ -9,7 +9,7 @@ import { applyLobbyBackdrop, applyPanel } from './lobby-backdrop';
 import { installAppSettings, setTvPreference, tvPreference } from './app-settings';
 import { setupPwa } from './pwa';
 import { installFeel } from './feel';
-import { isNative } from './platform';
+import { isNative, wakeOnlineService } from './platform';
 import { experience, experienceChosen, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { pageInHistory } from './page-state';
@@ -54,6 +54,7 @@ async function start() {
   applyPanel();
   installFeel();
   setupPwa();
+  wakeOnlineService();
   if (isNative) {
     try { await (await import('./native-invites')).setupNativeInvites(); }
     catch (error) { console.warn('CueMasters could not enable native invitations.', error); }
