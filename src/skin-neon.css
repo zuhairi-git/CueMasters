@@ -191,8 +191,8 @@
   box-shadow: var(--lift);
 }
 [data-experience=neon] .brand-logo { border-color: var(--brass-lo); background-color: var(--pane-strong); }
-[data-experience=neon] .city-picker-brand { border-color: var(--pane-strong); border-radius: 8px; box-shadow: 0 0 0 1px var(--brass-lo), 0 0 18px var(--halo); }
-[data-experience=neon] .home-avatar.avatar-choice { background: var(--brass-lo); box-shadow: 0 0 0 1px var(--brass-lo), 0 0 14px var(--halo); }
+/* The shape of the lobby and its header is shared by every world (skin.css); a world only pours its own material. */
+[data-experience=neon] :is(.home-header, #homeModes) { --piece-image: none; }
 /* Cue Level, Today and the Trophy Room: outlines and numerals carry the colour; medals are rings, not lit discs. */
 [data-experience=neon] :is(.level-number, .daily-new) { border-color: var(--plate-fill); background-color: var(--pane-strong); background-image: none; color: var(--ink-gold); }
 [data-experience=neon] :is(.level-number, .trophy-facts dd, .accolade-count, .goal-count, .trophy-xp, .trophy-table td) { font-family: var(--mono); letter-spacing: 0; }
@@ -201,24 +201,19 @@
 [data-experience=neon] .accolade[data-tier="silver"] { --medal: #aeb8c8; }
 [data-experience=neon] .accolade[data-tier="gold"] { --medal: #e3c27a; }
 [data-experience=neon] .accolade:not([data-tier="none"]) .tier-mark { border: 2px solid var(--medal); background: var(--pane-strong); box-shadow: inset 0 0 0 5px var(--pane-strong), inset 0 0 0 20px var(--medal), 0 0 10px var(--halo); }
-[data-experience=neon] .wallet-chip .art, [data-experience=neon] .mode-art .art, [data-experience=neon] .game-ball { filter: none; }
-[data-experience=neon] :is(.wallet-chip strong, footer.game-hud #powerValue, #shotClock, .zoom-value, .result-reward, .selection-number) { font-family: var(--mono); letter-spacing: 0; }
+[data-experience=neon] .wallet-stat .art, [data-experience=neon] .mode-art .art, [data-experience=neon] .game-ball { filter: none; }
+[data-experience=neon] :is(.wallet-stat strong, footer.game-hud #powerValue, #shotClock, .zoom-value, .result-reward, .selection-number) { font-family: var(--mono); letter-spacing: 0; }
 [data-experience=neon] .home-kicker, [data-experience=neon][data-theme] .home-backdrop[data-background] ~ .city-picker-content .home-kicker { border-color: var(--brass-lo); border-radius: 4px; color: var(--ink-gold); }
-[data-experience=neon] .home-games { border-radius: 8px; }
-[data-experience=neon] .home-games .home-back, [data-experience=neon] .home-games .home-back:not([aria-pressed="true"]) { border-radius: 6px; }
-[data-experience=neon] .home-games .home-back[aria-pressed="true"] { border-color: var(--plate-fill); background-image: none; box-shadow: 0 0 14px var(--halo); }
+[data-experience=neon] .home-games .home-back[aria-pressed="true"] { background-image: none; }
 
 /* ---------- Mode cards: each sign has its own colour of tube ---------- */
-[data-experience=neon] .mode-card { --ring: var(--ring-3); border-radius: var(--panel-radius); }
+[data-experience=neon] .mode-card { --ring: var(--ring-3); }
 [data-experience=neon] .mode-online { --ring: var(--brass); }
 [data-experience=neon] .mode-challenges { --ring: var(--ring-2); }
 [data-experience=neon] .mode-training { --ring: var(--ring-4); }
-[data-experience=neon] .mode-card::before { border-radius: 5px; }
 [data-experience=neon] .mode-art { background-color: var(--pane-strong); background-image: none; box-shadow: 0 0 0 1.5px var(--ring), 0 0 16px var(--halo); }
-[data-experience=neon] .mode-card.mode-computer { border-color: var(--brass-lo); }
 [data-experience=neon] .mode-card.mode-computer .mode-title { color: var(--ink); }
-[data-experience=neon] .mode-cta { border-color: var(--plate-fill); border-radius: 6px; background-image: none; box-shadow: 0 2px 0 var(--drop); }
-@media (hover: hover) { [data-experience=neon] .mode-card:hover { border-color: var(--ring); box-shadow: 0 0 22px var(--halo), 0 14px 28px rgba(0, 0, 0, .45); } }
+[data-experience=neon] .mode-cta { background-image: none; }
 
 /* ---------- Keys ---------- */
 [data-experience=neon] :is(.ui-button, .ui-select, .home-back, .home-action) { border-radius: var(--radius); }

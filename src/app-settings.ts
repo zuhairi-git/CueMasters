@@ -6,11 +6,12 @@ import { avatarMarkup, installAvatarPicker, playerAvatar } from './player-avatar
 import { savePagePanel } from './page-state';
 import { gameAudio, soundStyles, type SoundStyle } from './audio';
 import { resolveGraphics } from './graphics-quality';
-import { icon } from './icons';
 import { installSettingsTabs, setSwitch } from './settings-tabs';
 import { menuSoundsEnabled, setGraphicsFeel, setMenuSounds } from './feel';
 import { haptic, hapticsEnabled, hapticsSupported, pullSensitivity, setHaptics, setPullSensitivity } from './touch-feel';
-import { chooseBackdrop, savedBackdrop } from './lobby-backdrop';
+import { experience } from './experience';
+import { backdropLook, backdrops, chooseBackdrop, choosePanel, choosePanelColour, panelColours, panels, savedBackdrop, savedPanel, savedPanelColour } from './lobby-backdrop';
+import { swatches } from './swatches';
 
 const tvKey = 'billiard-tv';
 const soundKey = '3dbilliard-sound';
@@ -58,6 +59,7 @@ export function installAppSettings() {
   const reset = document.querySelector<HTMLButtonElement>('#appSettingsReset')!;
 
   const renderBackgroundName = installHomeBackground(dialog);
+  const renderRoom = installRoomChoices();
 
   try {
     const saved = localStorage.getItem(tvKey);
@@ -106,13 +108,14 @@ export function installAppSettings() {
   installLanguagePicker(() => {
     render();
     renderBackgroundName();
+    renderRoom();
     translateAvatars?.();
   });
   const appSettingsAvatar = document.querySelector<HTMLElement>('#appSettingsAvatar');
   translateAvatars = installAvatarPicker(() => {
     const markup = avatarMarkup(playerAvatar(0));
-    // The portrait is the way into Settings, so it wears a small gear.
-    open.innerHTML = markup + icon('gear', 'settings-badge');
+    const homePortrait = document.querySelector<HTMLElement>('#homePortrait');
+    if (homePortrait) homePortrait.innerHTML = markup;
     if (appSettingsAvatar) appSettingsAvatar.innerHTML = markup;
   });
   translateAvatars();
@@ -136,6 +139,7 @@ export function installAppSettings() {
       dialog.classList.remove('modal-child');
     }
     render();
+    renderRoom();
     dialog.showModal();
     restoreTab();
     if (!parent) savePagePanel('app-settings');
@@ -208,6 +212,41 @@ export function installAppSettings() {
     status.textContent = t('Settings reset');
   };
   installSettingsRemote(dialog);
+}
+
+/**
+ * The choices on the world gate, for the world being played: its lobby background (the club has its own dialog for
+ * that, with more to set) and, in the club, the wood of its panels and their colour.
+ */
+function installRoomChoices() {
+  const row = (id: string, shown: boolean, buttons: () => HTMLElement[]) => {
+    const field = document.querySelector<HTMLElement>(id)!;
+    field.hidden = !shown;
+    if (shown) field.querySelector('.world-gate__swatches')!.replaceChildren(...buttons());
+  };
+  const material = panels[experience];
+  const draw = () => {
+    row('#lobbyBackdropField', experience !== 'premium', () => swatches(backdrops[experience], savedBackdrop(experience),
+      option => backdropLook(experience, option.id), option => chooseBackdrop(experience, option.id)));
+    row('#panelField', Boolean(material), () => swatches(material!, savedPanel(experience),
+      option => ({ className: 'panel-swatch', data: { panel: option.id, tone: savedPanelColour(experience) } }),
+      option => {
+        choosePanel(experience, option.id);
+        for (const preview of document.querySelectorAll<HTMLElement>('#panelColourField .panel-swatch')) preview.dataset.panel = option.id;
+      }));
+    row('#panelColourField', Boolean(material), () => swatches(panelColours, savedPanelColour(experience),
+      option => ({ className: 'panel-swatch', data: { panel: savedPanel(experience)!, tone: option.id } }),
+      option => choosePanelColour(experience, option.id)));
+  };
+  // The Theme list, a new background and the colour row all change the same thing: the previews follow in place.
+  document.querySelector<HTMLSelectElement>('#theme')!.addEventListener('change', () => {
+    const colour = savedPanelColour(experience);
+    for (const preview of document.querySelectorAll<HTMLElement>('#panelField .panel-swatch')) preview.dataset.tone = colour;
+    document.querySelectorAll('#panelColourField button').forEach((button, index) =>
+      button.setAttribute('aria-pressed', String(panelColours[index].id === colour)));
+  });
+  draw();
+  return draw;
 }
 
 function installHomeBackground(settings: HTMLDialogElement) {

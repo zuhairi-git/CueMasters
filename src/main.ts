@@ -4211,7 +4211,6 @@ engine.runRenderLoop(() => {
   if (tip.disabled && spinDialog.open) spinDialog.close();
   lockButton.disabled = stroke.disabled || viewMode;
   fineAim.disabled = !canFineAim();
-  lockButton.querySelector<HTMLElement>('.hud-label')!.textContent = t(aimLocked ? 'Locked' : 'Aim lock');
   lockButton.setAttribute('aria-label', aimLocked ? t('Unlock aim') : t('Lock aim'));
   lockButton.setAttribute('aria-pressed', String(aimLocked));
   document.querySelector<HTMLButtonElement>('#reset')!.disabled = isTournament() || onlineMode && (online.seat !== 0 || !online.active);

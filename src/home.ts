@@ -394,13 +394,14 @@ export async function chooseGame() {
       const progress = careerProgress(game);
       const { coins, points } = progress;
       const starTotal = challenges.filter(challenge => challenge.game === game).length * maxStars;
-      const chip = (name: string, emblem: string, value: string, label: string) =>
-        `<span class="wallet-chip wallet-${name}">${emblem}<span class="wallet-copy"><strong>${value}</strong><small>${label}</small></span></span>`;
-      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = chip('rank', art('medal', '0 0 48 64'), t(careerRank(points)), t('Rank'))
-        + chip('coins', art('coin'), coins.toLocaleString(document.documentElement.lang || 'en'), t('Coins'))
-        + (game === 'nineball' ? '' : chip('stars', art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
+      // The emblem says what is counted; the words are for screen readers and the hover title.
+      const stat = (emblem: string, value: string, label: string) =>
+        `<span class="wallet-stat" title="${label}">${emblem}<strong>${value}</strong><span class="lobby-sr"> ${label}</span></span>`;
+      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = stat(art('coin'), coins.toLocaleString(document.documentElement.lang || 'en'), t('Coins'))
+        + (game === 'nineball' ? '' : stat(art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
       // The plaques show how far along each ladder the player is.
-      document.querySelector<HTMLElement>('#careerModeProgress')!.textContent = t('{cleared}/{total} games cleared', {
+      // The career rank belongs to the career, so it sits on that plaque and not beside the Cue Level title.
+      document.querySelector<HTMLElement>('#careerModeProgress')!.textContent = t(careerRank(points)) + ' · ' + t('{cleared}/{total} games cleared', {
         cleared: cities.reduce((sum, city) => sum + careerClears(city, progress), 0), total: cities.length * careerStages.length,
       });
       document.querySelector<HTMLElement>('#challengesModeProgress')!.textContent = game === 'nineball' ? ''
@@ -444,7 +445,7 @@ export async function chooseGame() {
       const { level, into, needed, title } = snapshot.level;
       levelChip.hidden = false;
       levelChip.setAttribute('aria-label', t('Level {level}, {title}. Open Trophy Room', { level, title: t(title) }));
-      levelChip.innerHTML = `<span class="level-number" aria-hidden="true">${level}</span><span class="wallet-copy" aria-hidden="true"><strong>${t(title)}</strong>${lobbyBar(into / needed)}</span>`;
+      document.querySelector<HTMLElement>('#homeLevelCopy')!.innerHTML = `<strong>${t(title)}</strong><small>${t('Level {level}', { level })}</small>${lobbyBar(into / needed)}`;
 
       const difficulty = quickDifficulty(snapshot, game);
       document.querySelector<HTMLElement>('#quickPlayDetail')!.textContent = gameName() + ' · ' + t('vs {difficulty}', { difficulty: t(difficulty) });

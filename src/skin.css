@@ -168,7 +168,61 @@
   --baize: #24507a;
   --baize-deep: #12283f;
 }
-/* Everything drawn over the table keeps one dark walnut palette in every theme. */
+/* @tokens royalred */
+:root[data-theme="royalred"] {
+  --ink: #fbeee4;
+  --ink-soft: #ecd2c4;
+  --ink-gold: #f5cd6a;
+  --ink-on-gold: #2a1205;
+  --ink-link: #b9dff0;
+  --ink-good: #b4efc4;
+  --ink-danger: #ffc4b8;
+  --pane: #4a0f18;
+  --pane-strong: #380a11;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(255, 224, 214, .09);
+  --pane-gold: rgba(242, 199, 92, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --veil: rgba(20, 6, 9, .72);
+  --page: #14060a;
+  --page-glow: #3a1018;
+  --panel: #4a0f18;
+  --control: #5a1520;
+  --hover: #6a1b28;
+  --edge: rgba(255, 214, 170, .4);
+  --edge-soft: rgba(255, 214, 170, .18);
+  --brass-hi: #fff1c2;
+  --brass: #d9a94a;
+  --brass-lo: #9a6a24;
+}
+/* @tokens royalblue */
+:root[data-theme="royalblue"] {
+  --ink: #eef2ff;
+  --ink-soft: #cbd6f2;
+  --ink-gold: #f0cf7a;
+  --ink-on-gold: #1f1503;
+  --ink-link: #bcdcff;
+  --ink-good: #b0efcd;
+  --ink-danger: #ffc0b8;
+  --pane: #12245c;
+  --pane-strong: #0c1a45;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(214, 226, 255, .09);
+  --pane-gold: rgba(242, 199, 92, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --veil: rgba(6, 10, 28, .72);
+  --page: #070c1f;
+  --page-glow: #16285c;
+  --panel: #12245c;
+  --control: #1a3070;
+  --hover: #223b82;
+  --edge: rgba(236, 214, 160, .4);
+  --edge-soft: rgba(236, 214, 160, .18);
+  --brass-hi: #fff1c2;
+  --brass: #d8bd78;
+  --brass-lo: #8a7434;
+}
+/* Everything drawn over the table keeps one dark walnut palette in every theme but the two royals. */
 /* @tokens table */
 .game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark, #cueLoader {
   --ink: #f6ecd6;
@@ -198,6 +252,59 @@
   --baize: #1f6a50;
   --baize-deep: #0f3d2e;
   --drop: rgba(0, 0, 0, .58);
+}
+/* The royal colours are chosen for the panels, so the wood over the table wears them too. */
+/* @tokens tableroyalred */
+:root[data-theme="royalred"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
+  --ink: #fbeee4;
+  --ink-soft: #ecd2c4;
+  --ink-gold: #f5cd6a;
+  --ink-on-gold: #2a1205;
+  --ink-link: #b9dff0;
+  --ink-good: #b4efc4;
+  --ink-danger: #ffc4b8;
+  --pane: #4a0f18;
+  --pane-strong: #380a11;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(255, 224, 214, .09);
+  --pane-gold: rgba(242, 199, 92, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --page: #14060a;
+  --page-glow: #3a1018;
+  --panel: #4a0f18;
+  --control: #5a1520;
+  --hover: #6a1b28;
+  --edge: rgba(255, 214, 170, .4);
+  --edge-soft: rgba(255, 214, 170, .18);
+  --brass-hi: #fff1c2;
+  --brass: #d9a94a;
+  --brass-lo: #9a6a24;
+}
+/* @tokens tableroyalblue */
+:root[data-theme="royalblue"] :is(.game-hud, .game-notice, .shot-callout, .shot-highlight, .match-intro, .call-pocket, .fullscreen-notice, .game-status-toast, .orientation-hint, .pocket-pop, .rush-pockets, .coach-mark) {
+  --ink: #eef2ff;
+  --ink-soft: #cbd6f2;
+  --ink-gold: #f0cf7a;
+  --ink-on-gold: #1f1503;
+  --ink-link: #bcdcff;
+  --ink-good: #b0efcd;
+  --ink-danger: #ffc0b8;
+  --pane: #12245c;
+  --pane-strong: #0c1a45;
+  --pane-inset: rgba(0, 0, 0, .26);
+  --pane-control: rgba(214, 226, 255, .09);
+  --pane-gold: rgba(242, 199, 92, .1);
+  --sheen-peak: rgba(255, 255, 255, .07);
+  --page: #070c1f;
+  --page-glow: #16285c;
+  --panel: #12245c;
+  --control: #1a3070;
+  --hover: #223b82;
+  --edge: rgba(236, 214, 160, .4);
+  --edge-soft: rgba(236, 214, 160, .18);
+  --brass-hi: #fff1c2;
+  --brass: #d8bd78;
+  --brass-lo: #8a7434;
 }
 
 /* The older stylesheets read these names; point them at the checked tokens. The materials live here too. */
@@ -328,18 +435,13 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 
 /* ---------- Lobby header ---------- */
 .brand-logo { border-color: var(--brass-lo); background-color: #1a110b; }
-.city-picker-brand { border-color: #1a110b; border-radius: 9px; box-shadow: 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop), 0 10px 18px rgba(0, 0, 0, .4); }
-.home-avatar.avatar-choice { padding: 2px; border: 0; background: var(--brass); box-shadow: inset 0 1px 0 var(--brass-hi), 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop), 0 8px 16px rgba(0, 0, 0, .4); }
-.home-wallet { gap: 8px; }
 .wallet-chip, #setupStatus:not(:empty) { border-radius: 8px; color: var(--ink) !important; text-shadow: none !important; }
 .wallet-chip { display: inline-flex; align-items: center; justify-items: start; gap: 8px; min-width: 0; min-height: 44px; padding: 5px 13px 5px 9px; line-height: 1.15; }
-.wallet-chip .art { width: 26px; height: 26px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
-.wallet-rank .art { width: 20px; height: 27px; }
+.wallet-stat .art { flex: none; width: 24px; height: 24px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45)); }
 .wallet-copy { display: grid; min-width: 0; }
-.wallet-chip strong { overflow: hidden; color: var(--ink); font: 700 1rem var(--display); letter-spacing: .03em; text-overflow: ellipsis; text-shadow: var(--engrave); white-space: nowrap; }
+.wallet-chip strong, .wallet-stat strong { overflow: hidden; color: var(--ink); font: 700 1rem var(--display); letter-spacing: .03em; text-overflow: ellipsis; text-shadow: var(--engrave); white-space: nowrap; }
 .wallet-chip small { color: var(--ink-soft); font-size: .56rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-.wallet-coins strong, .wallet-stars strong { color: var(--ink-gold); }
-.wallet-coins strong::before, .wallet-stars strong::before { content: none; display: none; }
+.wallet-stat strong { color: var(--ink-gold); font-variant-numeric: tabular-nums; }
 .home-kicker, [data-theme="ivory"] .home-backdrop[data-background="classic"] ~ .city-picker-content .home-kicker {
   width: fit-content;
   margin: 0 auto 12px;
@@ -414,8 +516,6 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .mode-online { --felt: #1c5a86; }
 .mode-challenges { --felt: #7a2338; }
 .mode-training { --felt: #5b5a2a; }
-/* A thin brass line let into the wood. */
-.mode-card::before { content: ""; position: absolute; inset: 4px; display: block; width: auto; aspect-ratio: auto; border: 1px solid var(--edge-soft); border-radius: 7px; background: none; pointer-events: none; }
 /* Each emblem stands in a well lined with cloth. */
 .mode-art {
   display: grid;
@@ -624,9 +724,7 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 /* The level is struck on a small brass coin. */
 .level-number { display: grid; place-items: center; flex: none; width: 32px; aspect-ratio: 1; border: 1px solid var(--brass-lo); border-radius: 50%; background-color: var(--plate-fill); background-image: var(--plate); color: var(--ink-on-gold); font: 800 .95rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .level-chip { gap: 9px; max-width: 100%; padding: 5px 14px 5px 6px; font: inherit; text-align: left; cursor: pointer; transition: transform .1s ease-out, border-color .16s ease-out; }
-.level-chip .wallet-copy { gap: 5px; min-width: 72px; }
-.level-chip:active { transform: translateY(2px); }
-@media (hover: hover) { .level-chip:hover { border-color: var(--ink-gold); background-color: var(--pane); background-image: linear-gradient(var(--pane-control), var(--pane-control)), var(--sheen), var(--wood); background-size: auto, auto, 512px 512px; } }
+.level-chip .wallet-copy { flex: 1; gap: 3px; }
 
 /* Today: Resume when there is a match to go back to, then Quick Play, the Daily Table and the streak. */
 .home-today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; max-width: 980px; margin: 0 auto clamp(12px, 2.2vh, 22px); }
@@ -806,7 +904,6 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .control-choice[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--control); background-image: none; box-shadow: inset 0 0 0 1px var(--ink-gold), var(--key-down); color: var(--ink); }
 .control-mini .mini-table { fill: var(--accent); }
 .control-mini .mini-bar { fill: var(--ink-gold); }
-.home-avatar .settings-badge { background-color: var(--plate-fill); color: var(--ink-on-gold); box-shadow: 0 0 0 2px var(--pane-strong); }
 /* The pause menu: a column of wide keys, each with its emblem in a brass ring. */
 #mobileGameMenu .hud-action { grid-template-columns: 42px minmax(0, 1fr) 12px; border-color: var(--edge-soft); border-radius: 8px; background-color: var(--control); background-image: var(--sheen), var(--wood); background-size: auto, 512px 512px; box-shadow: var(--key); color: var(--ink); text-shadow: var(--engrave); }
 #mobileGameMenu .hud-action > svg { width: 42px; height: 42px; padding: 10px; border: 1px solid var(--brass-lo); border-radius: 50%; background: var(--pane-inset); box-shadow: var(--well); color: var(--ink-gold); }
@@ -906,7 +1003,7 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: var(--ink-d
 .game-hud #mobileMenu .ico { width: 18px; height: 18px; }
 .hud-toggle .ico { width: 15px; height: 15px; }
 /* Shot console */
-footer.game-hud .control-label, .game-hud .zoom-label, .fine-aim > small { color: var(--ink-soft); }
+.game-hud :is(.zoom-label, .aim-label) { width: 16px; height: 16px; color: var(--ink-soft); }
 footer.game-hud #powerValue { border-block-color: var(--edge-soft); color: var(--ink-link); font: 800 .8rem var(--display); }
 /* "Release to cancel": a plain name-plate chip over the cue tray. */
 footer.game-hud #powerValue.is-cancel { border-color: var(--edge-soft); background: var(--pane-strong); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); color: var(--ink); font: 700 .62rem/1.15 var(--display); }
@@ -961,7 +1058,6 @@ body.tv-mode #tvPower { color: var(--ink-link); }
   footer.game-hud .hud-toggle { flex: 0 0 44px; gap: 1px; min-width: 44px; height: 44px; min-height: 44px; }
   .hud-toggle span { font-size: .5rem; letter-spacing: .04em; }
   footer.game-hud .contact { flex: 0 0 44px; }
-  footer.game-hud .contact .control-label { display: none; }
   footer.game-hud #tip { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
   footer.game-hud #stroke, .compact-hud footer.game-hud #stroke { height: 46px; min-height: 46px; padding-block: 4px; }
   footer.game-hud #lockAim { min-width: 46px; min-height: 46px; }
@@ -1362,8 +1458,8 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
   .av-glow { animation: av-glow 2.4s var(--av-delay, 0s) ease-in-out infinite; }
   .av-glint { animation: av-glint 4.6s var(--av-delay, 0s) ease-in-out infinite; }
   /* Larger portraits breathe and sway; the small scoreboard ones only blink. */
-  :is(.avatar-choice, .result-player, .intro-seat) .av-head { animation: av-sway 6.4s var(--av-delay, 0s) ease-in-out infinite; }
-  :is(.avatar-choice, .result-player, .intro-seat) .av-body { animation: av-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
+  :is(.avatar-choice, .home-portrait, .result-player, .intro-seat) .av-head { animation: av-sway 6.4s var(--av-delay, 0s) ease-in-out infinite; }
+  :is(.avatar-choice, .home-portrait, .result-player, .intro-seat) .av-body { animation: av-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
   .player-score.active .av-head { animation: av-sway 3.6s ease-in-out infinite; }
   .avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]) .av-head { animation: av-nod .7s ease-in-out infinite; }
   .result-player.is-winner .av-head { animation: av-cheer .8s ease-in-out infinite; }
@@ -1380,16 +1476,11 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 @keyframes av-glint { 0%, 70%, 100% { opacity: .15; transform: translateX(-2px); } 80% { opacity: .75; transform: translateX(2px); } }
 
 /* ---------- Screen sizes ---------- */
-/* Small phones: the three games share the rail and the wallet tightens up. */
+/* Small phones: the three games share the rail. */
 @media (max-width: 520px) {
   .home-games { width: 100%; }
   .home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) { flex: 1 1 0; gap: 6px; min-width: 0; padding-inline: 6px 8px; overflow: hidden; font-size: .84rem; letter-spacing: .05em; white-space: nowrap; }
   .game-ball { width: 24px; height: 24px; }
-  .wallet-chip { flex: 1 1 0; gap: 6px; padding: 4px 8px 4px 6px; }
-  .wallet-chip .art { width: 22px; height: 22px; }
-  .wallet-rank .art { width: 17px; height: 23px; }
-  .wallet-chip strong { font-size: .92rem; }
-  .wallet-chip small { letter-spacing: .1em; }
 }
 @media (max-width: 340px) { .game-ball { display: none; } }
 /* Tablets and laptops: every plaque has room for its description. */
@@ -1414,7 +1505,6 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
   .mode-computer .mode-art { width: 168px; }
   .mode-card .mode-title { font-size: 1.2rem; }
   .mode-card.mode-computer .mode-title { font-size: 2rem; }
-  .wallet-chip { min-height: 50px; padding-inline: 12px 18px; }
 }
 @media (min-width: 2400px) {
   body { font-size: 19px; }
@@ -1477,31 +1567,91 @@ html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel,
   pointer-events: none;
 }
 
-/* ---------- Lobby header: one stats bar, a world switch, no repeats ---------- */
-/* Rank, coins and stars share one wooden bar, split by brass hairlines, instead of three loose boxes. */
-.home-wallet:not(:empty) {
-  flex-wrap: nowrap;
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--edge-soft);
-  border-radius: 10px;
+/* ---------- Lobby header: where you are, who you are, settings ---------- */
+/* Left: the wordmark and the world it plays in. Then the player: portrait, title and Cue Level (opens the Trophy
+   Room) beside the coins and stars they own. Settings is a key of its own, always in the top corner.
+   Every piece takes its shape (height, corners, edge, shadow, lettering) from the one recipe below, in every
+   world. A world only changes the --piece-* material and its colour tokens, never one piece on its own. */
+:is(.home-header, #homeModes) {
+  --piece-image: var(--sheen), var(--wood);
+  --piece-edge: 1px;
+  --piece-shadow: 0 2px 0 var(--drop), 0 8px 16px rgba(0, 0, 0, .28);
+  --piece-weight: 700;
+}
+.home-header {
+  --home-key: 52px;
+  --home-logo-height: var(--home-key);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "place settings" "player player";
+  gap: 10px;
+}
+html[data-fx="low"] :is(.home-header, #homeModes) { --piece-image: none; }
+#cityPicker .home-header :is(.city-picker-brand, #worldChip, #homeLevel, #homeWallet:not(:empty), #openAppSettings) {
+  height: var(--home-key);
+  min-height: 0;
+  border: var(--piece-edge) solid var(--brass-lo);
+  border-radius: 12px;
+  box-shadow: var(--piece-shadow);
+}
+/* The wordmark keeps the backing its artwork was drawn for (.brand-logo). */
+#cityPicker .home-header :is(#worldChip, #homeLevel, #homeWallet:not(:empty), #openAppSettings) {
   background-color: var(--pane);
-  background-image: var(--sheen), var(--wood);
+  background-image: var(--piece-image);
   background-size: auto, 512px 512px;
-  box-shadow: var(--rim), var(--lift);
 }
-.home-header .home-wallet > .wallet-chip {
-  flex: 1 1 0;
-  justify-content: center;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+@media (hover: hover) { #cityPicker .home-header :is(#worldChip, #homeLevel, #openAppSettings):hover { border-color: var(--ink-gold); } }
+@media (prefers-reduced-motion: no-preference) { #cityPicker .home-header :is(#worldChip, #homeLevel, #openAppSettings):active { transform: translateY(2px); } }
+
+/* The rest of the lobby shares the header's shape: today's cards, the game rail, the mode cards, this week and the
+   keys at the foot. Keys keep their own fill. */
+#cityPicker #homeModes :is(.quick-play, .home-today > .home-back, .home-links .home-back, .lobby-panel, .home-games, .mode-card, .install-help) {
+  border: var(--piece-edge) solid var(--brass-lo);
+  border-radius: 12px;
+  box-shadow: var(--piece-shadow);
 }
-.home-header .home-wallet > .wallet-chip + .wallet-chip { border-left: 1px solid var(--edge-soft); }
-/* The world chip says it can be switched: a small chevron after the name. */
-.home-header > #worldChip { gap: 8px; padding-right: 12px; }
-.home-header > #worldChip::after {
+#cityPicker #homeModes :is(.lobby-panel, .home-games, .mode-card, .install-help) {
+  background-color: var(--pane);
+  background-image: var(--piece-image);
+  background-size: auto, 512px 512px;
+}
+/* Parts set inside a card take a tighter corner and the same edge. */
+#cityPicker #homeModes :is(.home-kicker, .mode-cta, .daily-share, .home-games .home-back) { border: var(--piece-edge) solid var(--brass-lo); border-radius: 8px; }
+#cityPicker #homeModes .home-games { padding: 5px; gap: 5px; }
+#cityPicker #homeModes .home-games .home-back:not([aria-pressed="true"]) { border-color: transparent; }
+#cityPicker #homeModes :is(.mode-cta, .home-games .home-back[aria-pressed="true"]) { box-shadow: 0 2px 0 var(--drop); }
+@media (hover: hover) { #cityPicker #homeModes :is(.mode-card, .quick-play, .home-today > .home-back, .home-links .home-back):hover { border-color: var(--ink-gold); } }
+#cityPicker #homeModes :is(.quick-play, .home-today > .home-back, .home-links .home-back):active { transform: none; }
+@media (prefers-reduced-motion: no-preference) { #cityPicker #homeModes :is(.quick-play, .home-today > .home-back, .home-links .home-back):active { transform: translateY(2px); } }
+
+.home-place, .home-player { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.home-place { grid-area: place; }
+.home-place > .brand-home { flex: 0 1 auto; min-width: 0; }
+.home-header .city-picker-brand { --logo-rim-width: var(--piece-edge); max-width: 100%; }
+.home-player { grid-area: player; justify-content: space-between; }
+.home-header > #openAppSettings { grid-area: settings; justify-content: center; width: var(--home-key); padding: 0; cursor: pointer; }
+.settings-chip .ico { width: 22px; height: 22px; color: var(--ink-soft); }
+.home-player > #homeLevel:not([hidden]) { flex: 1 1 0; gap: 10px; max-width: 340px; padding: 0 14px 0 7px; }
+.home-portrait { flex: none; width: calc(var(--home-key) - 14px); height: calc(var(--home-key) - 14px); overflow: hidden; border-radius: 50%; }
+.home-portrait :is(svg, .avatar-illustration) { display: block; width: 100%; height: 100%; }
+.home-wallet:not(:empty) { display: flex; flex: none; overflow: hidden; }
+.wallet-stat { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; }
+.home-wallet > .wallet-stat + .wallet-stat { border-left: var(--piece-edge) solid var(--brass-lo); }
+/* The world chip wears its door's colours elsewhere; here it takes the lobby's, like the pieces beside it. */
+.home-header #worldChip {
+  --ink: inherit;
+  --ink-soft: inherit;
+  --ink-gold: inherit;
+  --pane: inherit;
+  --line: inherit;
+  --mark-edge: var(--brass-lo);
+  gap: 8px;
+  padding: 0 14px 0 10px;
+  font: var(--piece-weight) 1rem/1.15 var(--display);
+  letter-spacing: .03em;
+}
+.home-header #worldChip[aria-disabled="true"] { border-style: dashed !important; }
+/* It says it can be switched: a small chevron after the name. */
+.home-header #worldChip::after {
   content: "";
   flex: none;
   width: 6px;
@@ -1514,11 +1664,32 @@ html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel,
 /* The lobby header already names the world, so the circuit screen doesn't repeat it under Back. */
 #modeSetup > .setup-world { display: none; }
 #modeSetup > .career-nav { margin-bottom: clamp(10px, 2vh, 18px); }
-@media (max-width: 680px) {
-  /* Upright phones: the world chip sits under the wordmark like a subtitle, as wide as the logo. */
-  .home-header > #worldChip { min-height: 38px; padding-block: 3px; font-size: .82rem; }
-  .home-header > .home-wallet { justify-content: stretch; }
-  .home-header .home-wallet > .wallet-chip { min-height: 48px; padding-inline: 8px; }
+/* Narrow phones and phones held sideways: the world shows as its mark. The name stays for screen readers. */
+@media (max-width: 480px), (max-height: 520px) and (orientation: landscape) {
+  .home-header .world-chip__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  .home-place, .home-player { gap: 8px; }
+  .home-player > #homeLevel:not([hidden]) { gap: 8px; padding-right: 8px; }
+  .wallet-stat { gap: 5px; padding-inline: 8px; }
+  .wallet-stat .art { width: 20px; height: 20px; }
+}
+/* With room for it, everything stands in one row: place on the left, player and settings on the right. */
+@media (min-width: 1000px), (min-width: 640px) and (max-height: 520px) and (orientation: landscape) {
+  .home-header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "place player settings"; }
+  .home-player { justify-content: flex-end; }
+}
+@media (min-width: 1000px) and (min-height: 521px) {
+  .home-header { --home-key: 56px; gap: 12px; }
+  .home-place, .home-player { gap: 12px; }
+  .home-player > #homeLevel:not([hidden]) { flex: 0 1 250px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-header { --home-key: 48px; gap: 8px; }
+  .home-place, .home-player { gap: 8px; }
+  .home-player > #homeLevel:not([hidden]) { flex: 0 1 220px; }
+  .level-chip .wallet-copy { gap: 2px; }
+  .level-chip .wallet-copy strong { font-size: .9rem; }
 }
 
 /* ---------- Game picker: a wide rail, each ball above its name ---------- */

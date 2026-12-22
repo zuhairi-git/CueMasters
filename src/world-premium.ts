@@ -60,6 +60,8 @@ export const premium: World = {
     { value: 'ivory', name: 'Ivory' },
     { value: 'emerald', name: 'Emerald' },
     { value: 'plum', name: 'Twilight' },
+    { value: 'royalred', name: 'Royal Red' },
+    { value: 'royalblue', name: 'Royal Blue' },
   ],
   chrome: '#0b1410',
   wording: {},

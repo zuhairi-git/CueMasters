@@ -199,12 +199,11 @@
 
 /* ---------- Lobby header ---------- */
 [data-experience=cartoon] .brand-logo { border: 3px solid var(--line); border-radius: 16px; background-color: #ffffff; box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .city-picker-brand { border-color: var(--line); border-radius: 16px; box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .home-avatar.avatar-choice { padding: 0; border: 3px solid var(--line); background: var(--plate-fill); box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .wallet-chip, [data-experience=cartoon] #setupStatus:not(:empty) { border-radius: 999px; }
-[data-experience=cartoon] .wallet-chip { padding-inline: 8px 16px; box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .wallet-chip .art { filter: none; }
-[data-experience=cartoon] .wallet-chip strong { font-weight: 900; letter-spacing: 0; }
+/* The shape of the lobby and its header is shared by every world (skin.css); a world only pours its own material. */
+[data-experience=cartoon] :is(.home-header, #homeModes) { --piece-image: none; --piece-edge: 3px; --piece-shadow: 0 4px 0 var(--line); --piece-weight: 900; }
+[data-experience=cartoon] #setupStatus:not(:empty) { border-radius: 999px; }
+[data-experience=cartoon] .wallet-stat .art { filter: none; }
+[data-experience=cartoon] :is(.wallet-chip, .wallet-stat) strong { font-weight: 900; letter-spacing: 0; }
 [data-experience=cartoon] .wallet-chip small { font-weight: 800; letter-spacing: .08em; }
 /* Cue Level, Today, This week and the Trophy Room: inked outlines and round ends. */
 [data-experience=cartoon] :is(.level-number, .daily-new) { border: 2px solid var(--line); background-image: none; }
@@ -226,10 +225,7 @@
 }
 
 /* ---------- Game selector: three balls in a toy tray ---------- */
-[data-experience=cartoon] .home-games { padding: 6px; gap: 6px; border-radius: 999px; }
 [data-experience=cartoon] .home-games .home-back, [data-experience=cartoon] .home-games .home-back:not([aria-pressed="true"]) {
-  border: 3px solid transparent;
-  border-radius: 999px;
   background: none;
   box-shadow: none;
   color: var(--ink);
@@ -237,32 +233,25 @@
   letter-spacing: .02em;
   text-transform: none;
 }
-[data-experience=cartoon] .home-games .home-back[aria-pressed="true"] { border-color: var(--line); background-color: var(--plate-fill); background-image: none; box-shadow: 0 3px 0 var(--line); color: var(--ink-on-gold); }
+[data-experience=cartoon] .home-games .home-back[aria-pressed="true"] { background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); }
 [data-experience=cartoon] .game-ball { filter: none; }
 [data-experience=cartoon] .home-games [aria-pressed="true"] .game-ball { transform: rotate(-16deg) scale(1.2); }
 
 /* ---------- Mode cards: four big stickers, each with its own flavour ---------- */
-[data-experience=cartoon] .mode-card { --felt: #ffd23f; border: 3px solid var(--line); border-radius: var(--panel-radius); transition: transform .18s var(--squash), box-shadow .16s ease-out; }
+[data-experience=cartoon] .mode-card { --felt: #ffd23f; transition: transform .18s var(--squash), box-shadow .16s ease-out; }
 [data-experience=cartoon] .mode-online { --felt: #6cc4ff; }
 [data-experience=cartoon] .mode-challenges { --felt: #ff8fa0; }
 [data-experience=cartoon] .mode-training { --felt: #86e3a4; }
-[data-experience=cartoon] .mode-card::before { display: none; }
 [data-experience=cartoon] .mode-art { border: 3px solid var(--line); background-color: var(--felt); background-image: none; box-shadow: 0 4px 0 var(--line); }
 [data-experience=cartoon] .mode-art .art { filter: none; }
 [data-experience=cartoon] .mode-card .mode-title { font-weight: 900; letter-spacing: 0; text-transform: none; }
 [data-experience=cartoon] .mode-card .mode-text { font-weight: 600; }
 [data-experience=cartoon] .mode-progress { font-weight: 900; letter-spacing: .04em; }
-[data-experience=cartoon] .mode-card.mode-computer { border-color: var(--line); }
 [data-experience=cartoon] .mode-card.mode-computer .mode-title { color: var(--ink); }
-[data-experience=cartoon] .mode-cta { border: 3px solid var(--line); border-radius: 999px; background-color: var(--plate-fill); background-image: none; box-shadow: 0 4px 0 var(--line); color: var(--ink-on-gold); font-weight: 900; letter-spacing: .08em; }
+[data-experience=cartoon] .mode-cta { background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); font-weight: 900; letter-spacing: .08em; }
 [data-experience=cartoon] .mode-card:focus-visible { outline: 3px solid var(--ink-gold); outline-offset: 4px; }
-[data-experience=cartoon] .mode-card:active, [data-experience=cartoon] .mode-card.is-pressed { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
-[data-experience=cartoon] .mode-card:active .mode-cta, [data-experience=cartoon] .mode-card.is-pressed .mode-cta { transform: none; box-shadow: 0 4px 0 var(--line); }
 @media (hover: hover) {
-  [data-experience=cartoon] .mode-card:hover { transform: translateY(-4px) rotate(-.8deg); border-color: var(--line); box-shadow: 0 10px 0 var(--line); }
-  [data-experience=cartoon] .mode-card:nth-child(even):hover { transform: translateY(-4px) rotate(.8deg); }
   [data-experience=cartoon] .mode-card:hover .mode-art .art { transform: scale(1.14) rotate(-8deg); }
-  [data-experience=cartoon] .mode-card:hover:active { transform: translateY(5px) scale(.98); box-shadow: 0 1px 0 var(--line); }
 }
 
 /* ---------- Buttons: chunky keys that squash ---------- */
@@ -509,8 +498,6 @@ html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page)
 
 /* ---------- Screen sizes ---------- */
 @media (max-width: 520px) {
-  [data-experience=cartoon] .home-games { border-radius: 22px; }
-  [data-experience=cartoon] .wallet-chip { padding-inline: 6px 10px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   [data-experience=cartoon] .intro-vs { width: 40px; height: 40px; }
@@ -629,9 +616,3 @@ html[data-fx="low"][data-experience=cartoon] .city-picker { background-image: no
   90% { opacity: .8; }
   100% { opacity: 0; transform: translate3d(-2vw, 112vh, 0); }
 }
-
-/* The lobby's stats bar and the stacked game rail keep the toy-box outline. */
-[data-experience=cartoon] .home-wallet:not(:empty) { border: 3px solid var(--line); border-radius: 22px; box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .home-header .home-wallet > .wallet-chip + .wallet-chip { border-left: 3px solid var(--line); }
-[data-experience=cartoon] .home-games { border-radius: 24px; }
-[data-experience=cartoon] .home-games .home-back, [data-experience=cartoon] .home-games .home-back:not([aria-pressed="true"]) { border-radius: 18px; }

@@ -67,11 +67,31 @@ test('a phone held sideways docks its rails inside the safe area, clear of edge 
   assert.match(hud, /:root\[data-layout="phone-landscape"\] \.vertical-controls footer\.game-hud \{[^}]*max-height: calc\(100dvh/);
   assert.match(hud, /:root\[data-layout="phone-landscape"\] \.camera-zoom\.game-hud \{[^}]*max-height: calc\(100dvh/);
   // The pull track is sized from the screen height so the rail fits a 360px-tall phone without scrolling.
-  const stroke = root.match(/--rail-stroke: clamp\((\d+)px, calc\(100dvh - var\(--edge-t\) - var\(--edge-b\) - (\d+)px\), (\d+)px\)/);
+  const rail = hud.match(/:root\[data-layout="phone-landscape"\] \.vertical-controls footer\.game-hud \{([^}]*)\}/)?.[1] ?? '';
+  const stroke = rail.match(/--rail-stroke: clamp\((\d+)px, calc\(100dvh - var\(--edge-t\) - var\(--edge-b\) - (\d+)px\), (\d+)px\)/);
   assert.ok(stroke);
   const [, min, rest] = stroke.map(Number);
   assert.ok(360 - 8 - 8 - rest >= min, 'a 360px-tall phone still gets more than the shortest track');
   assert.match(hud, /:root \{ --safe-t: env\(safe-area-inset-top, 0px\); --safe-r: env\(safe-area-inset-right, 0px\); --safe-b: env\(safe-area-inset-bottom, 0px\); --safe-l: env\(safe-area-inset-left, 0px\); \}/);
+});
+
+test('the shot and zoom rails have no captions, no ball in the cue tray and nothing to scroll', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const footer = page.match(/<footer class="game-hud"[\s\S]*?<\/footer>/)[0];
+  assert.doesNotMatch(footer, /control-label|hud-label|cue-target/);
+  const zoom = page.match(/<aside class="camera-zoom game-hud"[\s\S]*?<\/aside>/)[0];
+  assert.doesNotMatch(zoom, /control-label|<small/);
+  // Icons stand in for the captions, and each one exists in the sprite.
+  for (const name of ['zoom', 'aim']) {
+    assert.ok(zoom.includes('href="#i-' + name + '"'), name);
+    assert.ok(page.includes('<symbol id="i-' + name + '"'), name);
+  }
+  // Without visible captions, each control still has a spoken name.
+  for (const id of ['lockAim', 'tip', 'powerValue', 'stroke']) assert.match(footer, new RegExp('id="' + id + '"[^>]*aria-label="'), id);
+  const rails = [...(await read('hud.css')).matchAll(/\.vertical-controls footer\.game-hud \{([^}]*)\}/g)].map(match => match[1]);
+  assert.ok(rails.length >= 2);
+  for (const rail of rails) assert.doesNotMatch(rail, /overflow/);
+  assert.match(rails[0], /--rail-stroke: clamp\(84px, calc\(100dvh - 200px\), 200px\)/);
 });
 
 test('the settings sheets key on html[data-layout], not on the screen width', async () => {

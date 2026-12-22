@@ -204,7 +204,6 @@ header.game-hud #openSettings {
 footer.game-hud { width: min(590px, calc(100% - 12px - env(safe-area-inset-left) - env(safe-area-inset-right))); gap: 12px; padding: 7px 10px; }
 footer.game-hud #lockAim { min-width: 52px; font-size: inherit; padding: 6px; }
 footer.game-hud .contact { gap: 7px; padding-right: 12px; border-color: #c5a76c30; }
-footer.game-hud .control-label { color: #a4c1e4; font-size: .58rem; letter-spacing: .1em; }
 footer.game-hud #tip {
   width: 46px;
   height: 46px;
@@ -227,7 +226,7 @@ footer.game-hud .power-track span { background: linear-gradient(90deg, #78b578, 
 footer.game-hud .power-track::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), #0b192c calc(5% - 1px) 5%); }
 footer.game-hud #powerValue { padding: 7px 0; border-block: 1px solid #c5a76c38; color: #9aeaf6; font: 700 .75rem ui-monospace, monospace; }
 .camera-zoom.game-hud { border-radius: 9px; }
-.game-hud .zoom-label { color: #a4c1e4; }
+.game-hud :is(.zoom-label, .aim-label) { color: #a4c1e4; }
 .game-hud .zoom-button { color: #b8d6f4; }
 .game-hud .zoom-button:hover { background: #16304e; }
 
@@ -261,7 +260,6 @@ footer.game-hud #powerValue { padding: 7px 0; border-block: 1px solid #c5a76c38;
   footer.game-hud #tip { width: 44px; height: 44px; }
   footer.game-hud #stroke { min-height: 46px; }
   .camera-zoom.game-hud { width: 36px; padding-top: 5px; right: max(4px, env(safe-area-inset-right)); border-radius: 7px; }
-  .camera-zoom .zoom-label { font-size: .43rem; letter-spacing: .07em; }
   .camera-zoom .zoom-button { width: 34px; min-height: 30px; font-size: 1rem; }
   .camera-zoom .zoom-value { min-height: 28px; font-size: .58rem; }
   .camera-zoom .zoom-ruler { width: 34px; height: min(105px, 16dvh); }
@@ -292,7 +290,6 @@ footer.game-hud #tip { border: 2px solid #e6efff; outline: 3px solid #63ddf12b; 
 footer.game-hud #tipMark { width: 10px; height: 10px; background: transparent; border: 2px solid #ee4264; box-shadow: 0 0 0 1px #fff9; }
 footer.game-hud .power-track span { background: linear-gradient(90deg, #3cb7e9, #69e6df 65%, #f4ce83); }
 footer.game-hud .contact { flex-direction: column-reverse; gap: 5px; border: 0; padding-right: 0; }
-footer.game-hud .contact .control-label { display: block; font-size: .52rem; }
 .game-hud .zoom-button { color: #c6e3ff; }
 :where(:root[data-layout^="phone"]) header.game-hud { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); gap: 6px; }
 :where(:root[data-layout^="phone"]) header.game-hud > .game-heading { border: 0; background: transparent; box-shadow: none; padding: 3px 4px; }
@@ -305,7 +302,6 @@ footer.game-hud .contact .control-label { display: block; font-size: .52rem; }
   footer.game-hud { border-radius: 16px; padding: 7px 10px; gap: 7px 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
   .camera-zoom.game-hud .fine-aim { position: static; top: auto; right: auto; gap: 6px; flex: 1 1 100%; width: 100%; min-width: 125px; order: 2; margin: 0; padding: 0; border: 0; }
   .camera-zoom.game-hud #fineAim { min-height: 38px; border: 0; background: #08162a; }
-  .camera-zoom.game-hud .fine-aim > small { display: none; }
   footer.game-hud .contact { flex: 0 0 40px; }
   footer.game-hud #tip { width: 40px; height: 40px; }
   footer.game-hud #lockAim { min-height: 48px; min-width: 44px; padding: 4px; }
@@ -327,7 +323,6 @@ footer.game-hud .contact .control-label { display: block; font-size: .52rem; }
     box-shadow: none;
     transform: none;
   }
-  .camera-zoom.game-hud .zoom-label { display: block; }
   .camera-zoom.game-hud .zoom-ruler { display: block; flex: 1; width: auto; height: 32px; }
   .camera-zoom.game-hud .zoom-ruler::before {
     inset: 13px 7px;
@@ -440,7 +435,6 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
   .hud-toggle span { font-size: .5rem; line-height: 1; }
   /* Aim lock shares the second row with fine aim, so it stays one tap away without growing the console. */
   .compact-hud footer.game-hud #lockAim { order: 2; flex: 0 0 48px; min-width: 48px; min-height: 44px; padding: 2px; }
-  .compact-hud footer.game-hud #lockAim .hud-label { display: none; }
   body.compact-hud .camera-zoom.game-hud { flex-basis: calc(100% - 56px); min-width: 0; }
   .compact-hud footer.game-hud { padding: 6px 8px; gap: 8px; }
   .compact-hud footer.game-hud #stroke { min-height: 48px; }
@@ -490,11 +484,12 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
-    width: 76px;
-    padding: 5px;
+    width: 58px;
+    padding: 5px 4px;
     max-height: calc(100dvh - 24px);
-    overflow-y: auto;
     gap: 8px;
+    /* The pull track gets whatever height the rail's other keys leave, so the rail never has to scroll. */
+    --rail-stroke: clamp(84px, calc(100dvh - 200px), 200px);
   }
   .vertical-controls .camera-zoom.game-hud {
     left: max(8px, env(safe-area-inset-left));
@@ -526,8 +521,6 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     padding: 4px 2px;
     flex-shrink: 0;
   }
-  .vertical-controls footer.game-hud #lockAim svg { width: 16px; height: 16px; }
-  .vertical-controls footer.game-hud #lockAim .hud-label { font-size: .48rem; }
   .vertical-controls footer.game-hud .contact {
     flex-direction: column-reverse;
     justify-content: center;
@@ -540,8 +533,8 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
   }
   .vertical-controls footer.game-hud .power {
     display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(190px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto var(--rail-stroke);
     width: 100%;
     gap: 4px;
   }
@@ -551,14 +544,10 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     align-items: center;
     gap: 4px;
   }
-  .vertical-controls footer.game-hud .power-label .control-label {
-    max-width: none;
-    white-space: nowrap;
-    text-align: center;
-    font-size: .48rem;
-    letter-spacing: .06em;
-  }
-  .vertical-controls footer.game-hud #powerValue { text-align: center; }
+  .vertical-controls footer.game-hud #tip { width: 44px; height: 44px; }
+  .vertical-controls footer.game-hud #powerValue { grid-column: 1; text-align: center; }
+  /* "Release to cancel" may spill a little past the slim rail rather than break mid-word. */
+  .vertical-controls footer.game-hud #powerValue.is-cancel { grid-column: auto; max-width: 72px; }
   .vertical-controls footer.game-hud #stroke {
     grid-column: 1;
     grid-row: 2;
@@ -567,37 +556,32 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     justify-content: space-evenly;
     gap: 5px;
     width: 100%;
-    min-height: 200px;
-    padding: 8px 5px;
+    height: var(--rail-stroke);
+    min-height: 0;
+    padding: 8px 3px;
     cursor: ns-resize;
   }
   .vertical-controls footer.game-hud .cue-track {
     flex: 1;
     min-width: 0;
     width: 36px;
-    height: 180px;
+    height: calc(var(--rail-stroke) - 20px);
   }
   .vertical-controls footer.game-hud #stroke .cue-stick {
     top: 50%;
     right: auto;
     bottom: auto;
     left: calc(50% + 1px);
-    width: 180px;
+    width: calc(var(--rail-stroke) - 20px);
     height: 16px;
-    transform: translate(-50%, calc(-50% + 10px)) rotate(-90deg) translateX(var(--cue-pull, 0%));
-  }
-  .vertical-controls footer.game-hud #stroke .cue-target {
-    top: calc(50% - 87.5px);
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%) rotate(-90deg) translateX(var(--cue-pull, 0%));
   }
   .vertical-controls footer.game-hud .power-track {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     width: 4px;
-    height: 180px;
+    height: calc(var(--rail-stroke) - 20px);
     flex: 0 0 4px;
   }
   .vertical-controls footer.game-hud .power-track span {
@@ -662,8 +646,7 @@ footer.game-hud #powerValue.is-cancel {
 :where(:root:not([data-layout="phone-portrait"])) .vertical-controls footer.game-hud .power-label {
   display: grid;
   justify-items: center;
-  grid-template-rows: auto minmax(var(--readout-h, 32px), auto);
-  gap: 4px;
+  grid-template-rows: minmax(var(--readout-h, 32px), auto);
 }
 
 /* "Turn your phone": shown over the middle of the table when a fixed screen choice cannot be locked. Only its
@@ -679,15 +662,13 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
    always docks it there sideways) and zoom with fine aim on the other side, all inside the safe area. Every
    drag starts at least 24px in from the screen's edge, clear of the system's edge-swipe gestures. */
 :root[data-layout="phone-landscape"] {
-  --rail-w: 76px;
+  --rail-w: 62px;
   --dock-w: 60px;
   --edge-l: max(16px, env(safe-area-inset-left, 0px));
   --edge-r: max(16px, env(safe-area-inset-right, 0px));
   --edge-t: max(8px, env(safe-area-inset-top, 0px));
   --edge-b: max(8px, env(safe-area-inset-bottom, 0px));
   --readout-h: 24px;
-  /* The pull track gets whatever height the rail's other keys leave, so the rail never has to scroll. */
-  --rail-stroke: clamp(84px, calc(100dvh - var(--edge-t) - var(--edge-b) - 196px), 200px);
 }
 :root[data-layout="phone-landscape"] header.game-hud {
   top: var(--edge-t);
@@ -702,20 +683,15 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
   max-height: calc(100dvh - var(--edge-t) - var(--edge-b));
   padding: 6px 8px;
   gap: 6px;
-  overflow: visible;
+  --rail-stroke: clamp(84px, calc(100dvh - var(--edge-t) - var(--edge-b) - 160px), 200px);
 }
 :root[data-layout="phone-landscape"] .vertical-controls.vertical-controls-left footer.game-hud { left: var(--edge-l); right: auto; }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #lockAim { min-height: 44px; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #lockAim .hud-label { max-width: 100%; line-height: 1.1; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud .contact { gap: 3px; padding-bottom: 5px; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #tip { width: 44px; height: 44px; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud .power { grid-template-rows: auto var(--rail-stroke); }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud .power-label { gap: 3px; }
+:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud .contact { padding-bottom: 5px; }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #powerValue { padding: 3px 0; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke { height: var(--rail-stroke); min-height: 0; padding: 6px 4px; }
+:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke { padding: 6px 3px; }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud :is(.cue-track, .power-track) { height: calc(var(--rail-stroke) - 16px); }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke .cue-stick { width: calc(var(--rail-stroke) - 16px); }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke .cue-target { top: calc(50% - (var(--rail-stroke) - 16px) / 2 + 2.5px); }
 /* Zoom and fine aim: keys stacked down a narrow dock, the fine-aim strip taking the height that is left.
    Pinching the table zooms too, so the ruler slider stays out of the way. */
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud {
@@ -733,7 +709,6 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud .zoom-ruler { display: none; }
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud .zoom-button { flex: none; width: 44px; min-height: 44px; }
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud .fine-aim { display: flex; flex-direction: column; align-items: center; flex: 1 1 auto; min-height: 0; gap: 4px; padding-top: 6px; }
-:root[data-layout="phone-landscape"] .camera-zoom.game-hud .fine-aim > small { display: none; }
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud #fineAim { flex: 1 1 auto; height: auto; min-height: 56px; max-height: 160px; }
 
 /* Turn ring: a wrapper round the portrait (the avatar clips its own content). Colours live in skin.css. */

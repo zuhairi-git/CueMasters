@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { loadSource } from './load-source.mjs';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const finnish = JSON.parse(await readFile(new URL('../src/locales/fi.json', import.meta.url), 'utf8'));
@@ -47,6 +48,21 @@ for (const id of ['appSettings', 'settings']) {
     assert.ok(sheet.indexOf('class="settings-tabs"') < body, 'the tabs do not scroll away either');
   });
 }
+
+test('the background, the panels and their colour can be changed in Settings as well as on the world gate', async () => {
+  const sheet = dialog('appSettings');
+  for (const id of ['lobbyBackdropField', 'panelField', 'panelColourField']) assert.ok(sheet.includes(`id="${id}"`), id);
+  const { panelColours } = await loadSource('lobby-backdrop');
+  const { premium } = await loadSource('world-premium');
+  assert.deepEqual(panelColours.map(colour => colour.id), ['club', 'royalred', 'royalblue']);
+  for (const { id } of panelColours) assert.ok(premium.themes.some(theme => theme.value === id), id + ' is a theme of the club');
+  // The preview is painted in the very colour the panels get.
+  const [skin, gate] = await Promise.all(['skin.css', 'gate.css'].map(name => readFile(new URL('../src/' + name, import.meta.url), 'utf8')));
+  for (const { value } of premium.themes.slice(1)) {
+    const pane = skin.match(new RegExp(`@tokens ${value} \\*/[^}]*--pane: (#\\w+);`))[1];
+    assert.ok(gate.includes(`.panel-swatch[data-tone="${value}"] { --swatch-pane: ${pane}; }`), value);
+  }
+});
 
 test('every on/off setting is a labelled switch', () => {
   for (const id of ['soundToggle', 'menuSoundToggle', 'tvToggle', 'hapticsToggle', 'guidesToggle', 'ballOnToggle', 'shotReplayToggle']) {

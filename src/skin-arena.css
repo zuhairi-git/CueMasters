@@ -179,31 +179,24 @@
   box-shadow: var(--rim), var(--lift);
 }
 [data-experience=arena] .brand-logo { border-color: var(--brass-lo); background-color: #101825; }
-[data-experience=arena] .city-picker-brand { border-color: #101825; border-radius: 4px; box-shadow: 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop); }
-[data-experience=arena] .home-avatar.avatar-choice { border-radius: 4px; background: var(--brass); box-shadow: 0 0 0 1px var(--brass-lo), 0 2px 0 1px var(--drop); }
-[data-experience=arena] .wallet-chip, [data-experience=arena] #setupStatus:not(:empty) { border-radius: var(--radius); }
+/* The shape of the lobby and its header is shared by every world (skin.css); a world only pours its own material. */
+[data-experience=arena] :is(.home-header, #homeModes) { --piece-image: none; }
+[data-experience=arena] #setupStatus:not(:empty) { border-radius: var(--radius); }
 /* Cue Level, Today and the Trophy Room: squared broadcast plates and italic headlines. */
 [data-experience=arena] :is(.level-number, .daily-new) { border-radius: 4px; background-image: none; }
 [data-experience=arena] .lobby-bar { border-radius: 2px; }
 [data-experience=arena] :is(.week-head h2, .trophy-level h3, .quick-copy strong, .daily-eyebrow) { font-style: italic; }
 [data-experience=arena] .tier-mark { border-radius: 4px; }
-[data-experience=arena] .wallet-chip { padding-left: 13px; }
-[data-experience=arena] .wallet-chip .art, [data-experience=arena] .game-ball { filter: none; }
+[data-experience=arena] .wallet-stat .art, [data-experience=arena] .game-ball { filter: none; }
 /* The kicker is the "live" caption: a red light and a slate tag. */
 [data-experience=arena] .home-kicker, [data-experience=arena][data-theme] .home-backdrop[data-background] ~ .city-picker-content .home-kicker { display: flex; align-items: center; gap: 9px; padding: 5px 14px 4px 16px; border-color: var(--edge-soft); border-radius: var(--radius); color: var(--ink); font-style: italic; }
 [data-experience=arena] .home-kicker::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--plate-fill); }
-[data-experience=arena] .home-games { border-radius: var(--panel-radius); padding-left: 9px; }
-[data-experience=arena] .home-games .home-back, [data-experience=arena] .home-games .home-back:not([aria-pressed="true"]) { border-radius: var(--radius); font-style: italic; }
-[data-experience=arena] .home-games .home-back[aria-pressed="true"] { border-color: var(--plate-fill); background-image: none; box-shadow: 0 2px 0 var(--drop); }
+[data-experience=arena] .home-games .home-back, [data-experience=arena] .home-games .home-back:not([aria-pressed="true"]) { font-style: italic; }
+[data-experience=arena] .home-games .home-back[aria-pressed="true"] { background-image: none; }
 
 /* ---------- Mode cards: four programme slots ---------- */
-[data-experience=arena] .mode-card { border-color: var(--edge-soft); border-radius: var(--panel-radius); }
-[data-experience=arena] .mode-card::before { display: none; }
-[data-experience=arena] .mode-art { border-radius: var(--panel-radius); background-color: var(--pane-strong); background-image: none; box-shadow: inset 0 -4px 0 var(--plate-fill), 0 0 0 1px var(--edge-soft); }
-[data-experience=arena] .mode-card.mode-computer { border-color: var(--edge-soft); }
-[data-experience=arena] .mode-cta { border-color: var(--plate-fill); border-radius: var(--radius); background-image: none; box-shadow: 0 2px 0 var(--drop); font-style: italic; }
-[data-experience=arena] .mode-card:active, [data-experience=arena] .mode-card.is-pressed { box-shadow: var(--rim), 0 1px 0 var(--drop); }
-@media (hover: hover) { [data-experience=arena] .mode-card:hover { border-color: var(--edge); box-shadow: var(--rim), 0 4px 0 var(--drop), 0 18px 30px rgba(0, 0, 0, .36); } }
+[data-experience=arena] .mode-art { background-color: var(--pane-strong); background-image: none; box-shadow: 0 0 0 2px var(--plate-fill); }
+[data-experience=arena] .mode-cta { background-image: none; font-style: italic; }
 
 /* ---------- Keys ---------- */
 [data-experience=arena] :is(.ui-button, .ui-select, .home-back, .home-action) { border-radius: var(--radius); }

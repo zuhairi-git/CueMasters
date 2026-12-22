@@ -75,7 +75,12 @@ const themes = {
   ivory: { ...blocks.club, ...blocks.ivory },
   emerald: { ...blocks.club, ...blocks.emerald },
   plum: { ...blocks.club, ...blocks.plum },
+  royalred: { ...blocks.club, ...blocks.royalred },
+  royalblue: { ...blocks.club, ...blocks.royalblue },
   table: { ...blocks.club, ...blocks.table },
+  // Over the table the royal panel colours restate what differs from the walnut set.
+  tableroyalred: { ...blocks.club, ...blocks.table, ...blocks.tableroyalred },
+  tableroyalblue: { ...blocks.club, ...blocks.table, ...blocks.tableroyalblue },
   // A world laid over the club states every token in each lobby theme; its table set restates what differs from its default.
   ...Object.fromEntries(overlays.flatMap(({ blocks: own, lobby, table }) => [
     ...lobby.map(name => [name, own[name]]),
@@ -128,7 +133,7 @@ const finishes = {
   gateplate: () => [[], ['rgba(255, 255, 255, .3)'], ['rgba(0, 0, 0, .14)']],
 };
 
-const pageThemes = ['club', 'midnight', 'ivory', 'emerald', 'plum'];
+const pageThemes = ['club', 'midnight', 'ivory', 'emerald', 'plum', 'royalred', 'royalblue'];
 const everywhere = ['photo', 'page'];
 const everyInk = ['--ink', '--ink-soft', '--ink-gold', '--ink-link', '--ink-good', '--ink-danger'];
 const mainInks = ['--ink', '--ink-soft', '--ink-gold'];
@@ -213,6 +218,11 @@ const pairs = [
   { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
+// Every pairing over the table also holds on the two royal panel colours; the start-up screen has one look.
+for (const pair of pairs) {
+  if (pair.themes.includes('table') && !pair.where.startsWith('start-up')) pair.themes = [...pair.themes, 'tableroyalred', 'tableroyalblue'];
+}
+
 // A world laid over the club wears the same components, so it is held to the same pairings: its themes for the
 // lobby, its table set over the cloth. Its plates are poured from --plate-fill, it has no textures to survive,
 // and the washes of its match intro are tokens of its table set.
@@ -289,13 +299,13 @@ function weakest(pair, tokens) {
 }
 
 test('every theme defines the ink and pane tokens with literal colours', () => {
-  assert.deepEqual(Object.keys(blocks).sort(), ['club', 'emerald', 'ivory', 'midnight', 'plum', 'table']);
+  assert.deepEqual(Object.keys(blocks).sort(), ['club', 'emerald', 'ivory', 'midnight', 'plum', 'royalblue', 'royalred', 'table', 'tableroyalblue', 'tableroyalred']);
   for (const [name, tokens] of Object.entries(themes)) {
     for (const [token, value] of Object.entries(tokens)) {
       assert.doesNotThrow(() => parse(value), name + ' ' + token + ' must be a hex or rgba() literal');
     }
   }
-  for (const name of ['midnight', 'ivory', 'emerald', 'plum', 'table']) {
+  for (const name of ['midnight', 'ivory', 'emerald', 'plum', 'royalred', 'royalblue', 'table', 'tableroyalred', 'tableroyalblue']) {
     for (const ink of ['--ink', '--ink-soft', '--ink-gold', '--ink-on-gold', '--ink-link', '--ink-good', '--ink-danger', '--pane', '--pane-strong']) {
       assert.ok(blocks[name][ink], name + ' restates ' + ink);
     }

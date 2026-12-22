@@ -41,6 +41,8 @@ try { saved = localStorage.getItem(storageKey); } catch {}
 applyTheme(seasonWorn ? seasonal : saved ?? fallback);
 
 theme.addEventListener('change', () => {
+  // A theme picked from the list may change with the next background again; choosePanelColour pins its own afterwards.
+  try { localStorage.removeItem(worldKey('cue-panel-colour')); } catch {}
   applyTheme(theme.value);
   try {
     if (theme.value !== seasonal) localStorage.setItem(storageKey, theme.value);

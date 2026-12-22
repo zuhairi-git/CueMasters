@@ -42,6 +42,40 @@ test('every new lobby button joins the TV focus loop', () => {
   assert.match(modes, /id="weekGoals"/);
 });
 
+test('the lobby header groups the player, keeps settings apart and says each thing once', () => {
+  const picker = inside('cityPicker');
+  const header = picker.slice(picker.indexOf('class="home-header"'), picker.indexOf('id="homeModes"'));
+  // The remote and the Tab key walk it in reading order: logo, world, player, settings.
+  const order = ['mainScreenLogo', 'worldChip', 'homeLevel', 'homeWallet', 'openAppSettings'].map(id => header.indexOf(`id="${id}"`));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), order.join());
+  assert.match(header, /id="openAppSettings"[^>]*aria-label="Settings"[^>]*>.*#i-gear/);
+  assert.match(header, /id="homePortrait"/);
+  // Coins and stars are drawn as emblems, so each one carries its word for screen readers.
+  assert.match(home, /class="wallet-stat" title="\$\{label\}">[^`]*lobby-sr"> \$\{label\}/);
+  // The career rank sits on the career plaque, not beside the Cue Level title.
+  assert.match(home, /#careerModeProgress'\)!\.textContent = t\(careerRank\(points\)\)/);
+});
+
+test('the lobby and its header have one shape in every world', () => {
+  const recipe = skin.match(/#cityPicker \.home-header :is\(([^{]*)\) \{\s*height: var\(--home-key\);([^}]*)\}/);
+  for (const piece of ['.city-picker-brand', '#worldChip', '#homeLevel', '#homeWallet', '#openAppSettings']) assert.ok(recipe[1].includes(piece), piece);
+  for (const property of ['border', 'border-radius', 'box-shadow']) assert.match(recipe[2], new RegExp(`\\n\\s*${property}:`), property);
+  const body = skin.match(/#cityPicker #homeModes :is\(([^{]*)\) \{\s*(border: [^}]*)\}/);
+  for (const piece of ['.quick-play', '.lobby-panel', '.home-games', '.mode-card', '.home-links .home-back', '.install-help']) assert.ok(body[1].includes(piece), piece);
+  for (const property of ['border', 'border-radius', 'box-shadow']) {
+    const value = css => css.match(new RegExp(`(?:^|\\s)${property}: ([^;]+);`))[1];
+    assert.equal(value(body[2]), value(recipe[2]), property + ' matches the header');
+  }
+  // A world pours its own material through the --piece-* tokens and never reshapes a single piece.
+  for (const [name, sheet] of Object.entries(worlds)) {
+    assert.match(sheet, new RegExp(`\\[data-experience=${name}\\] :is\\(\\.home-header, #homeModes\\) \\{ --piece-image: none;`), name);
+    assert.doesNotMatch(sheet, /(\.city-picker-brand|\.home-wallet|\.level-chip|\.settings-chip|#worldChip|\.quick-play|\.today-card|\.streak-card|\.daily-card)[^{]*\{/, name);
+    for (const [, rule] of sheet.matchAll(/(?:\.mode-card|\.mode-cta|\.home-games|\.home-games \.home-back(?:\[[^\]]*\])?) \{([^}]*)\}/g)) {
+      assert.doesNotMatch(rule, /(^|\s)(border|border-radius|border-color|box-shadow):/, name);
+    }
+  }
+});
+
 test('the Daily Table share key is a full finger wide on touch screens', () => {
   const coarse = [...skin.matchAll(/@media \(pointer: coarse\) \{([\s\S]*?)\n\}/g)].map(match => match[1]).join('\n');
   assert.match(coarse, /\.daily-share \{ min-height: 44px; \}/);

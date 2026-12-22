@@ -44,6 +44,8 @@
   --skyline-trim: #d4c2f2;
   --skyline-light: #f3e0c7;
 }
+[data-theme="royalred"] .city-picker { --picker-glow: #4a1520; }
+[data-theme="royalblue"] .city-picker { --picker-glow: #1b3170; }
 [data-theme="ivory"] .city-picker {
   --picker-glow: #fff9ee;
   --skyline-sky: #f4e8ce;
@@ -74,10 +76,6 @@
   object-fit: contain;
   border: var(--logo-rim-width) solid var(--surface);
   box-shadow: 0 0 0 1px var(--border), 0 3px 12px #0003;
-}
-.home-avatar.avatar-choice {
-  width: var(--home-logo-height);
-  height: var(--home-logo-height);
 }
 .settings-languages { display: block; max-width: 22rem; }
 .city-picker h1, #setupTitle {

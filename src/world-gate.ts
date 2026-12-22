@@ -7,7 +7,8 @@ import { translate } from './i18n';
 import { remoteKey } from './tv-controls';
 import { stepDoor, worldMark, type DoorKey } from './world-mark';
 import { worldKey } from './experience';
-import { backdrops, chooseBackdrop, choosePanel, panels, savedBackdrop, savedPanel, type Backdrop } from './lobby-backdrop';
+import { backdropLook, backdrops, chooseBackdrop, choosePanel, choosePanelColour, panelColours, panels, savedBackdrop, savedPanel, savedPanelColour } from './lobby-backdrop';
+import { swatches } from './swatches';
 
 /** An unfinished match saved in a world, in any of its games: the door says it is waiting. */
 function savedMatchIn(world: Experience) {
@@ -33,47 +34,37 @@ function renderBackdrops(gate: HTMLElement, world: Experience) {
   strip.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent =
     translate('Lobby background · {world}', { world: translate(worlds[world].name) });
   strip.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(backdrops[world], savedBackdrop(world),
-    (option): { className: string; data: Record<string, string> } => world === 'premium'
-      ? { className: 'background-art', data: { background: option.id } } : { className: '', data: { bd: world + '-' + option.id } },
-    option => chooseBackdrop(world, option.id)));
-  // The panel material, for a world made of wood: the club's walnut, oak, burl, maple or smooth.
-  const material = panels[world];
+    option => backdropLook(world, option.id),
+    option => { chooseBackdrop(world, option.id); drawPanels(); }));
+  // The panel material and its colour, for a world made of wood: only the club.
   const row = strip.querySelector<HTMLElement>('.world-gate__panels');
-  if (row) {
-    row.hidden = !material;
-    if (material) {
-      row.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent = translate('Panels · {world}', { world: translate(worlds[world].name) });
-      row.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(material, savedPanel(world)!,
-        option => ({ className: 'panel-swatch', data: { panel: option.id } }),
-        option => choosePanel(world, option.id)));
-    }
-  }
-}
-
-/** A row of toggle buttons, one preview and name each; the pressed one is the saved choice. */
-function swatches(options: readonly Backdrop[], current: string,
-  look: (option: Backdrop) => { className: string; data: Record<string, string> }, pick: (option: Backdrop) => void) {
-  const buttons = options.map(option => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'world-gate__swatch';
-    button.setAttribute('aria-pressed', String(option.id === current));
-    const preview = document.createElement('span');
-    preview.setAttribute('aria-hidden', 'true');
-    const { className, data } = look(option);
-    preview.className = ('backdrop-swatch ' + className).trim();
-    Object.assign(preview.dataset, data);
-    const name = document.createElement('span');
-    name.className = 'world-gate__swatch-name';
-    name.textContent = translate(option.name);
-    button.append(preview, name);
-    button.onclick = () => {
-      pick(option);
-      for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-    };
-    return button;
-  });
-  return buttons;
+  const colourRow = strip.querySelector<HTMLElement>('.world-gate__colours');
+  if (!row || !colourRow) return;
+  const named = (text: string) => translate(text, { world: translate(worlds[world].name) });
+  const drawPanels = () => {
+    const material = panels[world];
+    row.hidden = colourRow.hidden = !material;
+    if (!material) return;
+    const colour = savedPanelColour(world);
+    row.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent = named('Panels · {world}');
+    row.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(material, savedPanel(world),
+      option => ({ className: 'panel-swatch', data: { panel: option.id, tone: colour } }),
+      option => { choosePanel(world, option.id); drawColours(); }));
+    drawColours();
+  };
+  const drawColours = () => {
+    colourRow.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent = named('Panel colour · {world}');
+    // Redrawn in place, so the button just pressed keeps the focus.
+    const focused = [...colourRow.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    colourRow.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(panelColours, savedPanelColour(world),
+      option => ({ className: 'panel-swatch', data: { panel: savedPanel(world)!, tone: option.id } }),
+      option => {
+        choosePanelColour(world, option.id);
+        for (const preview of row.querySelectorAll<HTMLElement>('.panel-swatch')) preview.dataset.tone = option.id;
+      }));
+    colourRow.querySelectorAll('button')[focused]?.focus();
+  };
+  drawPanels();
 }
 
 /** A string as another world words it, in the player's language. */
@@ -369,6 +360,8 @@ export function openWorldGate(options: WorldGateOptions = {}) {
 
     confirm.hidden = true;
     delete gate.dataset.confirming;
+    delete gate.querySelector<HTMLElement>('.world-gate__backdrops')?.dataset.world;
+    // Settings may have changed the background or the panels since the gate was last open.
     delete gate.querySelector<HTMLElement>('.world-gate__backdrops')?.dataset.world;
     gate.hidden = false;
     // A returning player starts on the world they are in, first visits on the first world.

@@ -21,7 +21,7 @@
   --panel-radius: 22px;
   --press: cubic-bezier(.2, .9, .3, 1.2);
 }
-:root:is([data-theme="midnight"], [data-theme="emerald"], [data-theme="plum"]) { --gold: #f1cf7c; }
+:root:is([data-theme="midnight"], [data-theme="emerald"], [data-theme="plum"], [data-theme="royalred"], [data-theme="royalblue"]) { --gold: #f1cf7c; }
 :root[data-theme="ivory"] { --gold: #99600c; --danger: #b3402c; }
 
 /* ---------- Buttons ---------- */
@@ -74,16 +74,8 @@
 /* ---------- Home ---------- */
 .city-picker-content { max-width: 1180px; padding-block: clamp(4px, 4vh, 48px); }
 .home-header {
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "logo world wallet level avatar";
   margin-bottom: clamp(14px, 3vh, 30px);
 }
-.home-header > .brand-home { grid-area: logo; }
-.home-header > .level-chip { grid-area: level; }
-.home-header > .home-avatar { grid-area: avatar; }
-/* The world chip rides beside the wordmark: the main way to the world gate. */
-.home-header > .world-chip { grid-area: world; justify-self: start; }
-.home-wallet { grid-area: wallet; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
 .home-wallet:empty { display: none; }
 .wallet-chip {
   display: grid;
@@ -100,17 +92,6 @@
 }
 .wallet-chip strong { font: 700 1rem var(--display); color: var(--text); white-space: nowrap; }
 .wallet-chip small { color: var(--muted); font-size: .58rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-.wallet-coins strong, .wallet-stars strong { color: var(--gold); }
-.wallet-stars strong::before { content: "★ "; }
-.wallet-coins strong::before {
-  content: "";
-  display: inline-block;
-  width: .72em;
-  height: .72em;
-  margin-right: .35em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3c4, var(--gold) 55%, #9a6a12);
-}
 .home-kicker {
   margin: 0 0 6px;
   color: var(--gold);
@@ -191,17 +172,6 @@
   background: linear-gradient(160deg, color-mix(in srgb, var(--mode-accent) 17%, var(--panel)), var(--panel) 64%);
   box-shadow: inset 0 1px #ffffff1f, 0 18px 40px #00000066;
   transition: transform .18s ease-out, box-shadow .18s ease-out, border-color .18s ease-out;
-}
-.mode-card::before {
-  content: "";
-  position: absolute;
-  top: -45%;
-  right: -25%;
-  width: 75%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--mode-accent) 30%, transparent), transparent);
-  pointer-events: none;
 }
 .mode-card > * { position: relative; }
 @media (hover: hover) {
@@ -448,14 +418,7 @@ button.selection-card:active { transform: scale(.985); }
 /* ---------- Devices ---------- */
 /* Phones */
 @media (max-width: 680px) {
-  .home-header { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "logo level avatar" "world world world" "wallet wallet wallet"; gap: 10px; }
-  /* A phone held upright gives the chip its own line under the wordmark, like a subtitle, and never cuts its name. */
-  .home-header > .world-chip { min-height: 44px; }
-  .home-header > .level-chip { justify-self: end; }
-  .home-wallet { justify-content: stretch; }
-  .wallet-chip { flex: 1; min-width: 0; padding: 5px 8px; }
   .mode-card { padding: 14px; gap: 6px 14px; border-radius: 18px; }
-  .mode-card::before { display: none; }
   .mode-icon { width: 50px; height: 50px; border-radius: 15px; grid-row: 1 / span 2; align-self: center; }
   .mode-card .mode-title { margin-top: 0; padding-right: 30px; font-size: 1.12rem; }
   .mode-card .mode-text { margin: 0; padding-right: 30px; font-size: .86rem; }
@@ -465,14 +428,12 @@ button.selection-card:active { transform: scale(.985); }
 }
 @media (max-width: 400px) {
   .home-games .home-back { min-width: 0; padding-inline: 14px; letter-spacing: .06em; }
-  .wallet-chip small { letter-spacing: .08em; }
 }
 /* Phones held sideways: keep every mode on one row and reachable without scrolling. */
 @media (max-height: 520px) and (orientation: landscape) {
   .city-picker { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
   .city-picker-content { padding-block: 0; }
-  .home-header { --home-logo-height: 40px; margin-bottom: 8px; }
-  .home-header > .world-chip { min-height: 36px; padding-block: 2px; font-size: .78rem; }
+  .home-header { margin-bottom: 8px; }
   .home-kicker, .home-tagline { display: none; }
   .city-picker h1 { margin-bottom: 8px; font-size: 1.5rem; }
   .home-games { margin-bottom: 10px; }
@@ -736,7 +697,6 @@ button.selection-card:active { transform: scale(.985); }
 }
 .wallet-chip strong { color: #f4f7ff; }
 .wallet-chip small { color: #b9c7de; }
-.wallet-coins strong, .wallet-stars strong { color: #f5c451; }
 .home-games { border-color: #ffffff38; background: #060a14d9; }
 .home-games .home-back:not([aria-pressed="true"]) { color: #e6edf9; }
 .home-kicker { color: #f5c451; }
@@ -975,10 +935,6 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
     min-width: 30px;
     min-height: 30px;
     aspect-ratio: 1;
-  }
-  footer.game-hud .contact .control-label {
-    font-size: .44rem;
-    line-height: 1;
   }
   footer.game-hud .power {
     gap: 5px;

@@ -28,7 +28,6 @@ main, .game-hud, #ballHand {
 #ballHand:not([hidden]) { position: fixed; z-index: 1; width: 30px; height: 34px; transform: translate(-50%, -90%); pointer-events: none; filter: drop-shadow(0 2px 2px #0009); }
 #ballHand svg { width: 100%; height: 100%; fill: #fff4d9; stroke: #463820; stroke-width: 1.5; stroke-linejoin: round; }
 .fine-aim { display: grid; justify-items: center; gap: 6px; }
-.fine-aim > small { font-size: .6rem; }
 #fineAim { width: 44px; height: min(120px, 20dvh); min-width: 0; padding: 4px; touch-action: none; cursor: ns-resize; }
 #fineAim > span { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; pointer-events: none; }
 .aim-ruler { flex: 1; width: 16px; background: repeating-linear-gradient(180deg, transparent 0 9px, var(--accent) 9px 10px); mask-image: linear-gradient(180deg, transparent, #000 25% 75%, transparent); }
@@ -106,7 +105,7 @@ dialog.dialog-fallback[open] { position: fixed; z-index: 20; top: 6vh; left: 0; 
   .game-notice:not([hidden]) { padding: 12px 20px; gap: 8px; }
   .result-player .avatar-illustration { width: 46px; height: 46px; }
 }
-.zoom-label { font-size: .5rem; color: var(--muted); letter-spacing: .12em; }
+.zoom-label, .aim-label { color: var(--muted); }
 .zoom-button { appearance: none; border: 0; background: transparent; color: var(--text); width: 44px; min-height: 36px; padding: 0; font: inherit; font-size: 1.25rem; cursor: pointer; border-radius: 8px; }
 .zoom-button:hover { color: var(--accent); background: var(--control); }
 .zoom-button:focus-visible, #cameraZoom:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -156,21 +155,18 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 #pocketChoice { grid-column: 1 / -1; width: 100%; }
 #dismissPocketPicker { min-width: 44px; padding-inline: 0; font-size: 1.1rem; }
 .contact { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--border); }
-.control-label { font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 #tip, #stroke { touch-action: none; user-select: none; }
 #tip { position: relative; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fffdf5, #bfb29b); border: 2px solid #f8edda; }
 #tipMark { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #ad3329; transform: translate(-50%, -50%); pointer-events: none; }
-.power { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) 32px; align-items: center; gap: 10px; }
+.power { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 10px; }
 #lockAim { flex-shrink: 0; font-size: .7rem; padding-inline: 8px; }
 .power-label { display: contents; }
-.power-label .control-label { grid-column: 1; grid-row: 1; max-width: 60px; line-height: 1.4; }
-#powerValue { grid-column: 3; grid-row: 1; color: var(--accent); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
-#stroke { grid-column: 2; grid-row: 1; display: grid; align-content: center; gap: 3px; min-width: 0; width: 100%; min-height: 44px; padding: 5px 10px; overflow: hidden; background: var(--surface); cursor: url('./ball-hand.svg') 15 17, grab; }
+#powerValue { grid-column: 2; grid-row: 1; color: var(--accent); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
+#stroke { grid-column: 1; grid-row: 1; display: grid; align-content: center; gap: 3px; min-width: 0; width: 100%; min-height: 44px; padding: 5px 10px; overflow: hidden; background: var(--surface); cursor: url('./ball-hand.svg') 15 17, grab; }
 /* The same hand as the ball-in-hand marker (#ballHand in index.html): keep the two drawings alike. */
 #stroke:active { cursor: url('./ball-hand.svg') 15 17, grabbing; }
 .cue-track { position: relative; display: block; height: 21px; }
-.cue-stick { position: absolute; right: 21px; top: 6px; width: 74%; height: 10px; transform: translateX(var(--cue-pull, 0%)); clip-path: polygon(0 0, 100% 29%, 100% 71%, 0 100%); background: linear-gradient(90deg, var(--cue-butt, #673925) 0 22%, #302620 22% 37%, var(--cue-shaft, #ce944f) 38%, #f3ce91 94%, #fff5dc 94% 98%, #63aabd 98%); }
-.cue-target { position: absolute; right: 2px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 34% 26%, white, #c9baa1); }
+.cue-stick { position: absolute; right: 2px; top: 6px; width: 74%; height: 10px; transform: translateX(var(--cue-pull, 0%)); clip-path: polygon(0 0, 100% 29%, 100% 71%, 0 100%); background: linear-gradient(90deg, var(--cue-butt, #673925) 0 22%, #302620 22% 37%, var(--cue-shaft, #ce944f) 38%, #f3ce91 94%, #fff5dc 94% 98%, #63aabd 98%); }
 .power-track { display: block; height: 3px; background: var(--border); border-radius: 4px; overflow: hidden; }
 .power-track span { display: block; height: 100%; width: var(--power, 0%); background: linear-gradient(90deg, #c58b47, #ffe0a2); }
 #strokeHint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -268,12 +264,7 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
   nav .ui-button { flex: 1; min-height: 36px; padding-inline: 4px; font-size: .7rem; }
   footer { gap: 8px; padding-inline: 8px; }
   .contact { gap: 5px; padding-right: 8px; }
-  .contact .control-label { display: none; }
-  .power { gap: 6px; grid-template-columns: auto minmax(0, 1fr) 30px; }
-  .power-label .control-label { display: none; }
-  .power { grid-template-columns: minmax(0, 1fr) 30px; }
-  #stroke { grid-column: 1; }
-  #powerValue { grid-column: 2; }
+  .power { gap: 6px; grid-template-columns: minmax(0, 1fr) 30px; }
   /* Dialog padding and actions handled cleanly below */
   .ui-field { grid-template-columns: 4.2rem minmax(0, 1fr); }
 }
@@ -507,7 +498,10 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 .settings-world .ui-button { flex: 0 0 auto; min-height: 44px; }
 .settings-world .world-chip__mark { flex: none; width: 24px; height: 24px; }
 .settings-world .world-chip__mark:empty { display: none; }
-#appSettings[data-context="match"] :is(.settings-world, .ui-field:has(#openHomeBackground)) { display: none; }
+#appSettings[data-context="match"] :is(.settings-world, .ui-field:has(#openHomeBackground), #lobbyBackdropField) { display: none; }
+.ui-dialog.settings-sheet .swatch-field { align-items: start; }
+.ui-dialog.settings-sheet .swatch-field[hidden] { display: none; }
+.swatch-field .world-gate__swatches { justify-content: flex-start; }
 #appSettings:not([data-context="match"]) .match-only { display: none; }
 .settings-frame { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .settings-tabs { display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: 12px 8px; overflow-y: auto; border: 0 solid var(--border); border-right-width: 1px; }
@@ -534,8 +528,6 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 .control-mini { width: 64px; height: 40px; }
 .control-mini .mini-table { fill: var(--accent); opacity: .45; }
 .control-mini .mini-bar { fill: var(--accent); }
-.home-avatar { position: relative; }
-.home-avatar .settings-badge { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; }
 
 /* Desktop, tablet and TV: a centred card that keeps one size from tab to tab. */
 html[data-layout="wide"] .ui-dialog.settings-sheet { width: min(760px, calc(100vw - 48px)); max-width: none; height: min(620px, 90dvh); }

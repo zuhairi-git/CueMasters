@@ -1,4 +1,4 @@
-// The lobby background, chosen per world from the world gate (and for the club also in Settings).
+// The lobby background and the club's panels, chosen per world from the world gate or in Settings.
 // The club paints photographs and glows behind its lobby (.home-backdrop); the other three worlds paint
 // a pattern on the lobby itself (.city-picker[data-bd], patterns in gate.css), always in their own colours.
 import { experience, worldKey, type Experience } from './experience';
@@ -45,6 +45,10 @@ export function savedBackdrop(world: Experience): string {
   return options[0].id;
 }
 
+/** How a background's preview is painted: the club's photographs and glows, or another world's pattern. */
+export const backdropLook = (world: Experience, id: string): { className: string; data: Record<string, string> } => world === 'premium'
+  ? { className: 'background-art', data: { background: id } } : { className: '', data: { bd: world + '-' + id } };
+
 /** Paints the lobby of the world being played with its saved background. */
 export function applyLobbyBackdrop() {
   const id = savedBackdrop(experience);
@@ -61,7 +65,8 @@ export function applyLobbyBackdrop() {
 
 /**
  * The club's panels follow its background: each lounge comes with the colour theme that belongs in it.
- * Settings can still pick another theme afterwards; the next background chosen sets it again.
+ * Settings can still pick another theme afterwards; the next background chosen sets it again. A panel colour
+ * the player picked for itself stays, whatever the background.
  */
 export const backdropThemes: Record<string, string> = {
   sapphire: 'midnight', golden: 'club', emerald: 'emerald', twilight: 'plum', classic: 'ivory',
@@ -70,7 +75,7 @@ export const backdropThemes: Record<string, string> = {
 export function chooseBackdrop(world: Experience, id: string) {
   if (!backdrops[world].some(option => option.id === id)) return;
   try { localStorage.setItem(storageKey(world), id); } catch {}
-  const theme = world === 'premium' ? backdropThemes[id] : undefined;
+  const theme = world === 'premium' && !keepsPanelColour(world) ? backdropThemes[id] : undefined;
   if (theme) {
     const select = world === experience ? document.querySelector<HTMLSelectElement>('#theme') : null;
     // A season's costume stays on until the player takes it off in Settings.
@@ -122,4 +127,44 @@ export function choosePanel(world: Experience, id: string) {
   if (!panels[world]?.some(option => option.id === id)) return;
   try { localStorage.setItem(panelKey(world), id); } catch {}
   applyPanel();
+}
+
+/**
+ * The panel colour: brown, royal red or royal blue wood. Each one is a colour theme of the club (skin.css), so every
+ * text on it has been checked for contrast; the Theme list in Settings offers the same three among the others.
+ */
+export const panelColours: readonly Backdrop[] = [
+  { id: 'club', name: 'Dark Brown' },
+  { id: 'royalred', name: 'Royal Red' },
+  { id: 'royalblue', name: 'Royal Blue' },
+];
+const themeKey = (world: Experience) => worldKey('3dbilliard-theme', world);
+const pinnedKey = (world: Experience) => worldKey('cue-panel-colour', world);
+const themeSelect = (world: Experience) => world === experience ? document.querySelector<HTMLSelectElement>('#theme') : null;
+
+/** The colour theme a world's panels wear now; it may be one that is not a panel colour, such as Ivory. */
+export function savedPanelColour(world: Experience): string {
+  const select = themeSelect(world);
+  if (select) return select.value;
+  try { return localStorage.getItem(themeKey(world)) ?? 'club'; } catch { return 'club'; }
+}
+
+/** True once the player has picked a panel colour, until they pick another theme from the list. */
+function keepsPanelColour(world: Experience) {
+  const colour = savedPanelColour(world);
+  if (colour === 'royalred' || colour === 'royalblue') return true;
+  try { return colour === 'club' && localStorage.getItem(pinnedKey(world)) === colour; } catch { return false; }
+}
+
+export function choosePanelColour(world: Experience, id: string) {
+  if (!panels[world] || !panelColours.some(option => option.id === id)) return;
+  const select = themeSelect(world);
+  if (select) {
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
+  }
+  try {
+    if (!select) localStorage.setItem(themeKey(world), id);
+    localStorage.setItem(pinnedKey(world), id);
+  } catch {}
 }

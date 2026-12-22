@@ -131,6 +131,8 @@
   <symbol id="i-player" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.4"/><path d="M4 21a8 8 0 0 1 16 0z"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 3h9v2.6H6.6v12.8H13V21H4z"/><path d="M14.5 7.2 19.3 12l-4.8 4.8-1.8-1.8 1.7-1.7H9v-2.6h5.4l-1.7-1.7z"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2a8 8 0 1 0 4.8 14.4l5.3 5.3 1.8-1.8-5.3-5.3A8 8 0 0 0 10 2zm0 2.6a5.4 5.4 0 1 1 0 10.8 5.4 5.4 0 0 1 0-10.8z"/></symbol>
+  <symbol id="i-aim" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.8 1h2.4v3.1a8 8 0 0 1 6.7 6.7H23v2.4h-3.1a8 8 0 0 1-6.7 6.7V23h-2.4v-3.1a8 8 0 0 1-6.7-6.7H1v-2.4h3.1a8 8 0 0 1 6.7-6.7zm1.2 5.4a5.6 5.6 0 1 0 0 11.2 5.6 5.6 0 0 0 0-11.2z"/><circle cx="12" cy="12" r="1.7"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M10.7 4h2.6v6.7H20v2.6h-6.7V20h-2.6v-6.7H4v-2.6h6.7z"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 10.7h16v2.6H4z"/></symbol>
   <symbol id="i-cue" viewBox="0 0 24 24"><path d="M2.6 19.3 17.2 5.6l1.3 1.3L4.7 21.4z"/><circle cx="19.5" cy="4.5" r="1.7"/><circle cx="17" cy="17" r="4"/></symbol>
@@ -191,6 +193,9 @@
                   <button class="ui-button background-trigger" id="openHomeBackground" type="button" aria-labelledby="homeBackgroundLabel currentHomeBackground" aria-haspopup="dialog" aria-controls="homeBackgroundSettings"><span id="currentHomeBackground"></span></button>
                 </span>
               </div>
+              <div class="ui-field swatch-field" id="lobbyBackdropField" hidden><span id="lobbyBackdropLabel">Background</span><div class="world-gate__swatches" role="group" aria-labelledby="lobbyBackdropLabel"></div></div>
+              <div class="ui-field swatch-field" id="panelField" hidden><span id="panelLabel">Panels</span><div class="world-gate__swatches" role="group" aria-labelledby="panelLabel"></div></div>
+              <div class="ui-field swatch-field" id="panelColourField" hidden><span id="panelColourLabel">Panel colour</span><div class="world-gate__swatches" role="group" aria-labelledby="panelColourLabel"></div></div>
               <label class="ui-field"><span>Graphics</span><span class="ui-select-wrap"><select class="ui-select" id="quality"><option value="Auto" selected>Auto</option><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Ultra">Ultra</option></select></span></label>
               <small class="settings-hint" id="qualityAuto" aria-live="polite"></small>
               <small class="settings-hint match-only">Applies from your next match.</small>
@@ -406,6 +411,10 @@
           <span class="world-gate__backdrop-label" id="worldGatePanelLabel"></span>
           <div class="world-gate__swatches world-gate__swatches--panels"></div>
         </div>
+        <div class="world-gate__panels world-gate__colours" role="group" aria-labelledby="worldGateColourLabel" hidden>
+          <span class="world-gate__backdrop-label" id="worldGateColourLabel"></span>
+          <div class="world-gate__swatches"></div>
+        </div>
       </div>
       <div class="world-gate__confirm" id="worldGateConfirm" role="alertdialog" aria-modal="true" aria-labelledby="worldGateConfirmTitle" aria-describedby="worldGateConfirmText" hidden>
         <strong id="worldGateConfirmTitle"></strong>
@@ -419,11 +428,15 @@
     <div class="home-lamp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="city-picker-content">
       <div class="home-header">
-        <button class="brand-home" id="mainScreenLogo" type="button" aria-label="Cue Master home" title="Return to game modes"><img class="brand-logo city-picker-brand" src="/billiard-logo.svg" width="300" height="72" alt=""></button>
-        <button class="world-chip" id="worldChip" type="button" data-world-chip aria-haspopup="dialog" aria-controls="worldGate" title="Switch world"><span class="world-chip__mark"></span><span class="world-chip__name"></span><span class="lobby-sr">Switch world</span></button>
-        <div id="homeWallet" class="home-wallet" aria-label="Your progress"></div>
-        <button class="wallet-chip level-chip" id="homeLevel" type="button" hidden></button>
-        <button class="avatar-choice home-avatar" id="openAppSettings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="appSettings"></button>
+        <div class="home-place">
+          <button class="brand-home" id="mainScreenLogo" type="button" aria-label="Cue Master home" title="Return to game modes"><img class="brand-logo city-picker-brand" src="/billiard-logo.svg" width="300" height="72" alt=""></button>
+          <button class="world-chip" id="worldChip" type="button" data-world-chip aria-haspopup="dialog" aria-controls="worldGate" title="Switch world"><span class="world-chip__mark"></span><span class="world-chip__name"></span><span class="lobby-sr">Switch world</span></button>
+        </div>
+        <div class="home-player">
+          <button class="wallet-chip level-chip" id="homeLevel" type="button" title="Trophy Room" hidden><span class="home-portrait" id="homePortrait" aria-hidden="true"></span><span class="wallet-copy" id="homeLevelCopy" aria-hidden="true"></span></button>
+          <div id="homeWallet" class="home-wallet" role="group" aria-label="Your progress"></div>
+        </div>
+        <button class="wallet-chip settings-chip" id="openAppSettings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="appSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg></button>
       </div>
       <div id="homeModes" class="screen">
         <p class="home-kicker">8-Ball · 9-Ball · Snooker</p>
@@ -623,13 +636,13 @@
   </div>
   <div id="victoryConfetti" aria-hidden="true"></div>
   <aside class="camera-zoom game-hud" aria-label="Camera controls">
-    <span class="zoom-label">ZOOM</span>
+    <svg class="ico zoom-label" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-zoom"/></svg>
     <button class="zoom-button" id="zoomIn" type="button" aria-label="Zoom in"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <div class="zoom-ruler"><input id="cameraZoom" type="range" min="0.65" max="2.5" step="0.05" value="1" aria-label="Camera magnification" aria-valuetext="1 times zoom"></div>
     <button class="zoom-button" id="zoomOut" type="button" aria-label="Zoom out"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></button>
     <button class="zoom-button zoom-value" id="zoomFit" type="button" aria-label="Reset zoom to fit the table" title="Fit table">1.0×</button>
     <button class="zoom-button" id="panTable" type="button" aria-label="Pan table" aria-pressed="false" title="Pan table · Hold Shift + Space and drag" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hand"/></svg></button>
-    <div class="fine-aim"><span class="control-label">Aim</span><button id="fineAim" class="ui-button" type="button" aria-label="Aim adjustment. Drag up or down, tap the end arrows for a fine step, or use the arrow keys."><span aria-hidden="true"><svg class="ico aim-before" viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="aim-ruler"></span><svg class="ico aim-after" viewBox="0 0 24 24"><use href="#i-down"/></svg></span></button><small>Drag to aim</small></div>
+    <div class="fine-aim"><svg class="ico aim-label" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-aim"/></svg><button id="fineAim" class="ui-button" type="button" aria-label="Aim adjustment. Drag up or down, tap the end arrows for a fine step, or use the arrow keys."><span aria-hidden="true"><svg class="ico aim-before" viewBox="0 0 24 24"><use href="#i-up"/></svg><span class="aim-ruler"></span><svg class="ico aim-after" viewBox="0 0 24 24"><use href="#i-down"/></svg></span></button></div>
   </aside>
   <footer class="game-hud" aria-label="Shot controls">
     <button class="ui-button hud-toggle" id="toggleHud" type="button" aria-expanded="false" aria-controls="score" title="Expand game details"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg><span>Details</span></button>
@@ -638,15 +651,14 @@
       <output id="tvPower" aria-label="Remote shot power">50%</output>
       <button class="ui-button" id="tvMenu" type="button">Menu</button>
     </div>
-    <button class="ui-button hud-action" id="lockAim" type="button" aria-pressed="false" title="Lock aim to pull back and shoot on the table"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg><span class="hud-label">Aim lock</span></button>
+    <button class="ui-button hud-action" id="lockAim" type="button" aria-pressed="false" aria-label="Lock aim" title="Lock aim to pull back and shoot on the table"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg></button>
     <div class="contact">
-      <span class="control-label">Spin</span>
       <button class="ui-button" id="tip" aria-label="Adjust cue ball spin" aria-haspopup="dialog" aria-controls="spinDialog" aria-expanded="false" type="button"><span id="tipMark"></span></button>
     </div>
     <div class="power">
-      <div class="power-label"><span class="control-label">Shot power</span><output id="powerValue">0%</output></div>
+      <div class="power-label"><output id="powerValue" aria-label="Shot power">0%</output></div>
       <button class="ui-button" id="stroke" type="button" aria-label="Pull the cue left and release to shoot" aria-describedby="strokeHint">
-        <span class="cue-track" aria-hidden="true"><span class="cue-stick"></span><span class="cue-target"></span></span>
+        <span class="cue-track" aria-hidden="true"><span class="cue-stick"></span></span>
         <span class="power-track" aria-hidden="true"><span></span></span>
       </button>
       <small id="strokeHint">Pull left and release to shoot</small>
