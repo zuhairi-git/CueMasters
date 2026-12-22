@@ -982,6 +982,25 @@ body.tv-mode #tvPower { color: var(--ink-link); }
 .shot-highlight-art { width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
 .shot-highlight-copy strong { color: var(--ink-gold); font: 800 1.1rem var(--display); letter-spacing: .06em; text-shadow: var(--engrave); text-transform: uppercase; }
 .shot-highlight-copy small { color: var(--ink); }
+/* Phones: a slim plate only as wide as its words, so it hides as little of the table as it can. Taps beside
+   its keys reach the table. Stated with the layout so it outranks every world skin and the touch rules below. */
+:root[data-layout^="phone"] .shot-highlight:not([hidden]) {
+  gap: 8px;
+  width: max-content;
+  max-width: min(360px, calc(100% - 24px));
+  min-height: 46px;
+  padding: 0 2px 0 12px;
+  pointer-events: none;
+}
+:root[data-layout^="phone"] .shot-highlight-art { flex: none; width: 24px; height: 24px; }
+:root[data-layout^="phone"] .shot-highlight-copy { gap: 3px; padding-block: 6px; }
+:root[data-layout^="phone"] .shot-highlight-copy strong { font-size: .92rem; line-height: 1.1; letter-spacing: .03em; }
+:root[data-layout^="phone"] .shot-highlight-copy small { font-size: .75rem; line-height: 1.2; }
+/* The close key keeps its full finger of room but drops its box. */
+:root[data-layout^="phone"] .shot-highlight .toast-dismiss { flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; border-color: transparent; background: none; box-shadow: none; }
+/* During a replay "Skip replay" closes the plate as well, so one key is enough. */
+:root[data-layout^="phone"] .shot-highlight #skipShotReplay { margin-right: 4px; padding-inline: 12px; font-size: .75rem; }
+:root[data-layout^="phone"] .shot-highlight #skipShotReplay:not([hidden]) + .toast-dismiss { display: none; }
 /* Calls land on the cloth like a marker dropped on the table. */
 .shot-callout:not([hidden]), .shot-callout:not([data-tone="great"]) {
   padding: 8px 22px;

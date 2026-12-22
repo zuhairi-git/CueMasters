@@ -257,8 +257,6 @@
 [data-experience=neon] header.game-hud #score .player-score.active, [data-experience=neon] .compact-hud header.game-hud #score .player-score.active { box-shadow: inset 0 -2px 0 var(--ink-gold), 0 0 14px var(--halo); }
 /* Turn ring: a hairline that only changes colour; no pulse, no transition. */
 [data-experience=neon] .game-hud .player-ring { padding: 2px; transition: none; }
-/* No tray pop and no pot flight (main.ts skips it here): the tray just updates. */
-[data-experience=neon] .game-hud .score-ball.just-potted { animation: none; }
 [data-experience=neon] footer.game-hud #stroke { background-image: none; }
 [data-experience=neon]:where([data-layout^="phone"]) header.game-hud > #score { background-image: none; }
 

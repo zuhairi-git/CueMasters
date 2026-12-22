@@ -396,7 +396,6 @@
 [data-experience=cartoon] .player-avatar { box-shadow: 0 0 0 2px var(--line); }
 /* Turn ring: the cartoon outline round the active seat's ring. */
 [data-experience=cartoon] .game-hud .player-score.active .player-ring { box-shadow: 0 0 0 2px var(--line); }
-[data-experience=cartoon] .game-hud .score-ball.just-potted { animation-duration: .32s; }
 [data-experience=cartoon] .ball-on:not([hidden]), [data-experience=cartoon] header.game-hud #shotClock:not([hidden]), [data-experience=cartoon] #shotClock:not([hidden]) { border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(180deg, var(--pane-gold), var(--pane-gold)), var(--pane-strong); font-weight: 900; }
 [data-experience=cartoon] header.game-hud #shotClock.urgent, [data-experience=cartoon] #shotClock.urgent { border-color: var(--ink-danger); background: var(--pane-strong); }
 [data-experience=cartoon] .game-hud .hud-action, [data-experience=cartoon] header.game-hud #openSettings { border: 3px solid var(--line); border-radius: 14px; background-color: var(--control); background-image: none; box-shadow: 0 3px 0 var(--line); color: var(--ink); transition: transform .14s var(--squash), box-shadow .1s ease-out, background-color .16s ease-out; }

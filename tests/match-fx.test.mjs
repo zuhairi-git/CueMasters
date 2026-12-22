@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSource } from './load-source.mjs';
 
-const { turnRing, shouldAnimate, trayOwner, flightKeyframes, coinCount } = await loadSource('match-fx');
+const { turnRing, shouldAnimate, trayOwner, flightKeyframes, rollKeyframes, coinCount } = await loadSource('match-fx');
 
 test('without a clock the turn ring is full and steady', () => {
   assert.deepEqual(turnRing(), { fraction: 1, urgency: 'none', key: 'none' });
@@ -58,6 +58,21 @@ test('flight keyframes arc upward unless calm and never print NaN', () => {
   assert.equal(y(calm[1]), 160);
   const broken = flightKeyframes({ x: Number.NaN, y: 0 }, { x: 0, y: Number.POSITIVE_INFINITY }, Number.NaN, false);
   assert.ok(broken.every(frame => !/NaN|Infinity|undefined/.test(frame.transform)));
+});
+
+test('a potted ball enters over the top of the plate and rolls to the portrait without a bounce', () => {
+  const read = frames => frames.map(frame => /translate\(([-\d.]+)px, ([-\d.]+)px\).*rotate\(([-\d]+)deg\)/.exec(frame.transform).slice(1).map(Number));
+  for (const [portrait, direction] of [[22, -1], [138, 1]]) {
+    const path = read(rollKeyframes(160, { x: portrait, y: 22 }, 20));
+    assert.ok(path[0][1] < 0, 'starts above the plate');
+    assert.deepEqual(path.at(-1).slice(0, 2), [portrait, 22]);
+    for (let i = 1; i < path.length; i++) {
+      assert.ok((path[i][0] - path[i - 1][0]) * direction > 0, 'keeps rolling one way');
+      assert.ok(path[i][1] >= path[i - 1][1], 'never jumps up');
+      assert.ok((path[i][2] - path[i - 1][2]) * direction > 0, 'turns the way it rolls');
+    }
+  }
+  assert.ok(rollKeyframes(Number.NaN, { x: Number.NaN, y: 0 }, 0).every(frame => !/NaN|Infinity/.test(frame.transform)));
 });
 
 test('coins do not fly under reduced motion, Low effects or in Neon Arcade', async () => {

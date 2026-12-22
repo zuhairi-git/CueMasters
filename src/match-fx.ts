@@ -16,7 +16,7 @@ export function shouldAnimate(o: { reduced: boolean; fx?: string; hidden: boolea
   return !o.reduced && o.fx !== 'low' && !o.hidden && !o.tv;
 }
 
-/** Seat whose tray receives a potted ball: the group's owner, else the shooter (open table, 9-ball). */
+/** Seat whose plate receives a potted ball: the group's owner, else the shooter (open table, 9-ball). */
 export function trayOwner(index: number, o: { nineBall: boolean; groups: readonly (string | null | undefined)[]; groupOf: (i: number) => string | null | undefined; turn: number }) {
   if (o.nineBall) return o.turn;
   const group = o.groupOf(index);
@@ -37,6 +37,24 @@ export function flightKeyframes(from: { x: number; y: number }, to: { x: number;
     { transform: at((fx + tx) / 2, (fy + ty) / 2 - lift, 1.1), offset: .55 },
     { transform: at(tx, ty, scale), opacity: .9 },
   ];
+}
+
+/**
+ * A potted ball inside its owner's plate: in over the top edge at the end away from the portrait, down to the
+ * portrait's height, then level until it is behind it. It turns as far as it travels and never bounces.
+ */
+export function rollKeyframes(width: number, to: { x: number; y: number }, size: number): FlightFrame[] {
+  const safe = (n: number) => Number.isFinite(n) ? n : 0;
+  const tx = safe(to.x), ty = safe(to.y), ball = safe(size) || 1;
+  const fromX = tx < safe(width) / 2 ? safe(width) - ball : ball, fromY = -ball / 2;
+  const steps = 10;
+  return Array.from({ length: steps + 1 }, (_, step) => {
+    const travelled = step / steps;
+    const x = fromX + (tx - fromX) * travelled;
+    const y = fromY + (ty - fromY) * (1 - (1 - Math.min(1, travelled / .4)) ** 2);
+    const turn = (x - fromX) / (ball / 2) * 180 / Math.PI;
+    return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) rotate(${turn.toFixed(0)}deg)` };
+  });
 }
 
 /** How many coins fly to the counter on the result card: more for a bigger purse, never more than 16. */

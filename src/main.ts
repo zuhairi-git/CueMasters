@@ -4,7 +4,7 @@ import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalA
 import { celebrate, stopCelebration } from './celebration';
 import { cueArtwork } from './svg-cue';
 import { ballBadge } from './svg-ball';
-import { coinCount, flightKeyframes, shouldAnimate, trayOwner, turnRing } from './match-fx';
+import { coinCount, rollKeyframes, shouldAnimate, trayOwner, turnRing } from './match-fx';
 import { coinBurst } from './coin-burst';
 import { gameAudio } from './audio';
 import { createFrameGovernor, resolveGraphics } from './graphics-quality';
@@ -800,8 +800,6 @@ let rushPots: { ball: number; pocket: number }[] = [];
 let balls = rack(false, Math.random);
 const pocketDrops = new Map<number, ReturnType<typeof startPocketDrop>>();
 const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-/** Balls that just landed in a tray: their badge pops once when the plates are redrawn. */
-const recentPots = new Set<number>();
 const highlightLabels: Record<ShotHighlight, string> = {
   bank: 'Bank shot',
   kick: 'Kick shot',
@@ -891,7 +889,7 @@ function updatePocketDrops(dt: number) {
         // Pocket Rush shows what each ball earned once the shot settles: a scratch can still void it.
         if (!rush) {
           showPocketPopup(index, drop.pocket);
-          flyToTray(index, drop.pocket);
+          rollBehindPlayer(index);
         }
       }
     }
@@ -925,31 +923,36 @@ function showPocketPopup(index: number, pocket: { x: number; z: number }, text?:
   window.setTimeout(remove, 900);
 }
 /**
- * The potted ball flies from its pocket to its owner's tray (or the plate, where the tray is not shown).
- * Decoration only: the plates already state ownership. Not in snooker, Pocket Rush, Neon Arcade (which adds
- * no animation of its own), reduced motion, Low effects, a hidden page or on the TV.
+ * The potted ball drops into the top of its owner's plate and rolls along it, left or right, until it is
+ * gone behind the player's portrait. Decoration only: the plates already state ownership. Not in snooker,
+ * Pocket Rush, Neon Arcade (which adds no animation of its own), reduced motion, Low effects, a hidden
+ * page or on the TV.
  */
-function flyToTray(index: number, pocket: { x: number; z: number }) {
+function rollBehindPlayer(index: number) {
   if (snooker || rush || document.documentElement.dataset.experience === 'neon') return;
   if (!shouldAnimate({ reduced: replayMotion.matches, fx: document.documentElement.dataset.fx, hidden: document.hidden, tv: tvEnabled })) return;
   const plate = score.querySelector<HTMLElement>('.player-score[data-seat="' + trayOwner(index, { nineBall, groups, groupOf, turn }) + '"]');
-  const target = [plate?.querySelector<HTMLElement>('.score-ball[data-ball="' + index + '"]'), plate?.querySelector<HTMLElement>('.potted-balls'), plate]
-    .find((element): element is HTMLElement => Boolean(element && element.getBoundingClientRect().width > 0));
-  const from = tableScreenPoint(pocket.x, pocket.z, radius);
-  if (!target || !from || typeof document.body.animate !== 'function') return;
-  const box = target.getBoundingClientRect();
+  const box = plate?.getBoundingClientRect();
+  const portrait = plate?.querySelector('.player-ring')?.getBoundingClientRect();
+  if (!plate || !box?.width || !portrait?.width || typeof document.body.animate !== 'function') return;
+  // The lane lies over the plate, outside it because the plates are redrawn mid-roll. It clips the ball to
+  // the plate, and a hole cut where the portrait is puts the ball behind the player.
+  const lane = document.createElement('span');
+  lane.className = 'pot-lane';
+  lane.setAttribute('aria-hidden', 'true');
+  const to = { x: portrait.left + portrait.width / 2 - box.left, y: portrait.top + portrait.height / 2 - box.top };
+  const size = Math.min(22, portrait.width * .7);
+  lane.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;border-radius:${getComputedStyle(plate).borderRadius};`
+    + `--portrait-x:${to.x}px;--portrait-y:${to.y}px;--portrait-r:${portrait.width / 2}px;--pot-size:${size}px`;
   const ball = ballBadge(index);
-  ball.className = 'pot-flight svg-ball-badge';
-  ball.setAttribute('aria-hidden', 'true');
-  document.body.append(ball);
-  const done = () => {
-    ball.remove();
-    recentPots.add(index);
-    target.classList.add('just-potted');
-    window.setTimeout(() => recentPots.delete(index), 900);
-  };
-  ball.animate(flightKeyframes(from, { x: box.left + box.width / 2, y: box.top + box.height / 2 }, Math.max(.5, Math.min(1, box.width / 22)), false) as Keyframe[],
-    { duration: 560, easing: 'cubic-bezier(.25, .8, .35, 1)', fill: 'forwards' }).finished.then(done, done);
+  ball.className = 'pot-roll svg-ball-badge';
+  lane.append(ball);
+  // Balls potted together follow one another instead of rolling on top of each other.
+  const delay = document.querySelectorAll('.pot-lane').length * 180;
+  document.body.append(lane);
+  const done = () => lane.remove();
+  ball.animate(rollKeyframes(box.width, to, size) as Keyframe[],
+    { duration: 800, delay, easing: 'cubic-bezier(.3, .2, .5, 1)', fill: 'both' }).finished.then(done, done);
 }
 function canControl() {
   if (shotReplay) return false;
@@ -1441,7 +1444,6 @@ function showScore() {
         const badge = ballBadge(ball.number);
         badge.dataset.ball = String(ball.number);
         badge.classList.add(ball.potted ? 'achieved' : 'pending');
-        if (ball.potted && recentPots.has(ball.number)) badge.classList.add('just-potted');
         badge.title = t(ball.potted ? 'Ball {number} · pocketed' : 'Ball {number} · on table', { number: ball.number });
         badge.setAttribute('aria-label', badge.title);
         tray.append(badge);

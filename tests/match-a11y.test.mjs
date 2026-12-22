@@ -54,18 +54,18 @@ test('each seat plate names its seat and keeps the turn ring out of the accessib
   assert.match(score, /ring\.className = 'player-ring';\s*ring\.setAttribute\('aria-hidden', 'true'\)/);
 });
 
-test('a potted ball flies to the tray badge that names it, and only where motion is welcome', () => {
+test('a potted ball rolls behind its owner, and only where motion is welcome', () => {
   const score = main.match(/function showScore\(\) \{[\s\S]*?\n\}/)?.[0];
   assert.ok(score);
-  // The tray badge keeps its spoken name; the pop is a class on top of it.
+  // The tray badge keeps its spoken name; the roll is decoration beside it.
   assert.match(score, /badge\.dataset\.ball = String\(ball\.number\)/);
   assert.match(score, /badge\.setAttribute\('aria-label', badge\.title\)/);
-  const fly = main.match(/function flyToTray\([\s\S]*?\n\}/)?.[0];
+  const fly = main.match(/function rollBehindPlayer\([\s\S]*?\n\}/)?.[0];
   assert.ok(fly);
   assert.match(fly, /if \(snooker \|\| rush \|\| document\.documentElement\.dataset\.experience === 'neon'\) return;/);
   assert.match(fly, /shouldAnimate\(\{ reduced: replayMotion\.matches, fx: document\.documentElement\.dataset\.fx, hidden: document\.hidden, tv: tvEnabled \}\)/);
   assert.match(fly, /setAttribute\('aria-hidden', 'true'\)/);
-  assert.match(main, /showPocketPopup\(index, drop\.pocket\);\s*flyToTray\(index, drop\.pocket\);/);
+  assert.match(main, /showPocketPopup\(index, drop\.pocket\);\s*rollBehindPlayer\(index\);/);
 });
 
 test('result coins fly in before the count starts, and the count still shows without them', () => {
