@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { loadSource } from './load-source.mjs';
 
 const read = name => readFile(new URL('../' + name, import.meta.url), 'utf8');
 const html = await read('index.html');
@@ -40,6 +41,48 @@ test('every new lobby button joins the TV focus loop', () => {
   const modes = inside('homeModes');
   for (const id of ['resumeMatch', 'quickPlay', 'dailyPlay', 'dailyShare']) assert.match(modes, new RegExp(`<button[^>]*id="${id}"`), id);
   assert.match(modes, /id="weekGoals"/);
+});
+
+test('Showdown is the headline: the first card under the title, reachable and readable in every world', () => {
+  const modes = inside('homeModes');
+  const order = ['cityPickerTitle', 'showdownCard', 'resumeMatch', 'quickPlay', 'dailyPlay', 'rushModeCard'].map(id => modes.indexOf(`id="${id}"`));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), order.join());
+  // It opens its own ladder, so it must not carry data-mode, which is wired to the other modes' screens.
+  const card = modes.match(/<button[^>]*id="showdownCard"[^>]*>/)[0];
+  assert.doesNotMatch(card, /data-mode/);
+  for (const id of ['showdownArt', 'showdownFace', 'showdownBoss', 'showdownProgress', 'showdownSteps', 'showdownAction']) {
+    assert.equal(modes.split(`id="${id}"`).length, 2, id);
+    assert.ok(home.includes(`'#${id}'`), id + ' is filled in by the lobby');
+  }
+  // The words stand on the badge pane, never straight on the art. A world that repaints the caption keeps it.
+  for (const [name, sheet] of Object.entries({ premium: skin, ...worlds })) {
+    for (const [, rule] of sheet.matchAll(/\.showdown-copy \{([^}]*)\}/g)) {
+      if (/background/.test(rule)) assert.match(rule, /background: [^;]*var\(--pane-badge\)/, name);
+    }
+  }
+});
+
+test('an unfinished duel resumes from the saved match, and only with its own boss', () => {
+  assert.match(home, /game === 'pool' && mode\?\.kind === 'showdown' && Number\.isInteger\(mode\.boss\) && bossSpecs\[mode\.boss\] && saved\.state\.showdown\?\.boss === mode\.boss/);
+  // Starting a duel never silently replaces a match of a pool table the player is not looking at.
+  assert.match(home, /holdsOtherSave\('pool'\)\) \{ showMainScreen\(\); showOtherSave\('pool'\); \}\s*else start\(\{ kind: 'showdown'/);
+});
+
+test('every mode card is topped by its own scene, and the five are equals', async () => {
+  const { modeArt, modeArtIds } = await loadSource('mode-art');
+  const modes = inside('homeModes');
+  const cards = modes.slice(modes.indexOf('class="mode-grid"'), modes.indexOf('week-card'));
+  assert.deepEqual([...cards.matchAll(/class="mode-art" data-art="(\w+)"/g)].map(match => match[1]).sort(), [...modeArtIds].sort());
+  assert.doesNotMatch(cards, /mode-cta/, 'only the headline carries a Play plate');
+  for (const id of modeArtIds) assert.match(modeArt(id, 'premium', 'x'), /^<svg[^>]*viewBox="0 0 320 200"/);
+});
+
+test('the lobby holds still on low graphics, for reduced motion and in Neon Arcade', () => {
+  assert.match(skin, /html:not\(\[data-fx="low"\]\) [^{]*\.showdown-art > svg \{ animation:/);
+  const reduced = [...skin.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map(match => match[1]).join('\n');
+  assert.match(reduced, /\.mode-art > svg, \.showdown-art > svg[^{]*\{ transition: none; \}/);
+  const still = worlds.neon.match(/([^{}]*\.mode-card, \.showdown-face[^{}]*)\{ animation: none; \}/);
+  assert.ok(still && still[1].includes('.showdown-art > svg'));
 });
 
 test('the lobby header groups the player, keeps settings apart and says each thing once', () => {

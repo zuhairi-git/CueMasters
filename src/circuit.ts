@@ -25,7 +25,9 @@ export type Mode =
   // relaxed: the player chose "Ease up" after losing this stage twice; the computer plays one step weaker.
   | { kind: 'computer'; game: Game; city: City; stage: number; matchId: string; relaxed?: boolean }
   // Pocket Rush: a solo score attack on the pool table (brief 3.7).
-  | { kind: 'rush'; game: 'pool' };
+  | { kind: 'rush'; game: 'pool' }
+  // Showdown: a duel with one of the world's champions, each side with health to lose. boss: 0-4, in the order of the cities.
+  | { kind: 'showdown'; game: 'pool'; boss: number };
 
 const computerKey = worldKey('billiard-computer-circuit-v1');
 

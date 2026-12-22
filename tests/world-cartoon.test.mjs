@@ -1,6 +1,7 @@
 // The engine running inside Toon Town: its own towns, tables, words and storage, with the club's untouched.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fakeCanvas } from './fake-canvas.mjs';
 import { loadSource } from './load-source.mjs';
 import { wellFormed } from './world-suite.mjs';
 
@@ -104,21 +105,16 @@ test('toon balls and cues are flat paint: one outline and no gradients', () => {
 });
 
 test('the toon table, balls, cue, postcards and emblems are well-formed drawings', async () => {
-  const { SvgTable } = await loadSource('svg-table');
+  const { paintTable } = await loadSource('stage-table');
   const { cityArt, sprite } = await loadSource('art-cartoon');
-  const { pockets } = await loadSource('physics');
-  const table = { innerHTML: '' };
-  const renderer = Object.assign(Object.create(SvgTable.prototype), { table });
   const states = [
     { snooker: false, tableStyle: 'Club Green' }, { snooker: true, tableStyle: 'Burgundy Lounge' },
     ...cities.flatMap(city => [0, 4, 9].map(stage => ({ snooker: stage === 4, tableStyle: 'Club Green', venue: careerTable(city.id, stage, stage === 4) }))),
   ];
   for (const state of states) {
-    renderer.artwork({ ...state, balls: [] });
-    wellFormed(table.innerHTML, 'the toon table');
-    assert.doesNotMatch(table.innerHTML, /sv-grain|sv-lamp|sv-fibre|sv-pocket-fall/, 'no club lighting or grain on a toon table');
-    const layer = table.innerHTML.match(/<g class="sv-pockets">(.*)<\/g>$/)?.[1];
-    assert.equal([...(layer ?? '').matchAll(/fill="#120a3a"/g)].length, pockets.length, 'all six pockets are drawn last');
+    const canvas = fakeCanvas();
+    paintTable(canvas.context, state);
+    assert.ok(!canvas.log.some(([name]) => /^create(Pattern|RadialGradient)$/.test(name)), 'no club lighting or grain on a toon table');
   }
   for (let ball = 0; ball < 22; ball++) wellFormed(ballArtwork(ball, ball > 15, true), 'toon ball ' + ball);
   for (const cue of ['Carbon Black', 'Classic Maple', 'Rosewood', 'unknown']) wellFormed(cueArtwork(cue, true), 'the ' + cue + ' toon cue');
@@ -129,5 +125,5 @@ test('the toon table, balls, cue, postcards and emblems are well-formed drawings
   const { readFile } = await import('node:fs/promises');
   const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const [, id] of sprite.matchAll(/<symbol id="([\w-]+)"/g)) assert.ok(page.includes('<symbol id="' + id + '"'), id + ' exists in the page sprite');
-  assert.equal(new Set([...sprite.matchAll(/<symbol id="([\w-]+)"/g)].map(match => match[1])).size, 11);
+  assert.equal(new Set([...sprite.matchAll(/<symbol id="([\w-]+)"/g)].map(match => match[1])).size, 7);
 });

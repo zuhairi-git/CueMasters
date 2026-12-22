@@ -63,7 +63,7 @@ A world is:
 | Piece | Where |
 | --- | --- |
 | Towns, finals, halls, table finishes, themes, wording, wordmark | `src/world-<id>.ts`, registered in `src/worlds.ts` |
-| Drawing style of the table, balls and cue | `paint` in the world: `realistic` (lit, optionally grained) or `flat` (one outline, its weight and palette), read by `svg-table.ts`, `svg-ball.ts`, `svg-cue.ts` |
+| Drawing style of the table, balls and cue | `paint` in the world: `realistic` (lit, optionally grained) or `flat` (one outline, its weight and palette), read by the table painter (`stage-table.ts`, `stage-ball.ts`, `stage-cue.ts`) and by the ball badges (`svg-ball.ts`) |
 | Skin, laid over the club's base skin and downloaded on entry | `src/skin-<id>.css`, see `skins` in `src/bootstrap.ts` |
 | Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts`; flat emblems come from `src/art-emblems.ts` |
 | Loading screen and door | the inline styles and `#worldGate` in `index.html`, `src/gate.css` |
@@ -134,10 +134,13 @@ To see a season out of its dates, set `localStorage['cue-master-season']` to its
   difficulty. Try any cue's power and spin characteristics under **Settings → Cue**.
   You can re-rack freely and change the ruleset in Settings.
 
-The default overhead table uses SVG artwork for the table, cushions, cue, and
-balls. The scoreboard and player details share the same SVG ball artwork.
-Choose **3D view** or **Orbit** to use the Babylon scene. TV mode retains its
-lightweight Canvas 2D renderer. All views use the same physics and match state.
+The default overhead table is painted on a Canvas 2D stage (`src/stage.ts`): the room
+around the table, cloth and rails lit by a lamp, balls whose numbers roll with them, the
+cue, the aiming line, and impact effects (sparks, rings, trails, flashes and a small camera
+shake). It draws at the size of the screen; lower graphics settings, reduced motion and
+Neon Arcade calm the effects. TV mode and devices without WebGL use the same stage.
+The scoreboard and player details share the SVG ball badges. Choose **3D view** or
+**Orbit** to use the Babylon scene. All views use the same physics and match state.
 
 - On a keyboard, **Left/Right** rotate aim by one degree. Hold **Shift** or use
   **Up/Down** for one-tenth-degree adjustments. Unlock aim before adjusting;
@@ -150,7 +153,7 @@ lightweight Canvas 2D renderer. All views use the same physics and match state.
   depends on the browser; older WebKit TV fullscreen controls are supported.
 - Turn on **Settings → Play on TV** for a remote-friendly, fitted overhead view.
   Recognized TV browsers ask whether to enable it on their first visit and remember
-  the answer. TV mode draws a separate lightweight Canvas 2D table, without WebGL;
+  the answer. TV mode draws the Canvas 2D table without WebGL, with larger marks and fewer effects;
   the regular 3D table and room keep their existing design. If WebGL cannot start,
   the game uses the compatibility table while respecting your TV controls setting.
   With TV controls off, the compatibility table supports pointer aiming, cue-ball
@@ -186,6 +189,22 @@ lightweight Canvas 2D renderer. All views use the same physics and match state.
 - The centred player panels show the assigned groups and a stack of numbered balls.
   Pocketed balls are bright; balls still on the table appear faint. Ball in hand and
   the winning player also have explicit banners.
+
+## Showdown
+
+A ladder of five boss duels in every world, on the pool table (`src/showdown.ts`). The bosses are the
+champions of the five cities, each with a portrait (`src/showdown-art.ts`), a favourite power and a temper.
+
+- Both sides have health. Pot any of the nine balls, in any order, to hurt the other player; each pot in the
+  same visit hits harder, trick shots add extra, and clearing the rack pays a bonus and racks again.
+- Three balls in every rack are marked: **gold** hits twice as hard, **heart** gives health back, and the
+  **bomb** goes off when the cue ball touches it.
+- Good shots fill the energy bar. When it is full, arm one power for the next shot: **Thunder** (a heavy,
+  very fast cue ball), **Magnet** (the pockets pull) or **Shockwave** (the first ball hit scatters the rest).
+  Tap a key, press 1, 2 or 3, or use left and right on a TV remote while setting the power.
+- A scratch or hitting no ball costs health. One star for a win, more for health left and a long visit.
+  The first win over a boss pays the most coins and opens the next one.
+- `src/showdown-hud.ts` draws the bars, the power row and the marks. A duel is saved with the match.
 
 ## Progress, daily play and Pocket Rush
 
@@ -231,9 +250,10 @@ iOS configuration allow every orientation.
 
 ## Languages
 
-Choose **English** or **Suomi** above the game modes. The browser remembers your choice.
-English is the source language. To add another language, add a JSON catalog alongside
-`src/locales/fi.json` and register it in `src/i18n.ts` with the language's own name.
+The game speaks English, Arabic, Danish, Finnish, German, Norwegian, Persian, Spanish, Swedish and Turkish.
+Choose yours in **Settings**; the browser remembers it. English is the source language. A new string goes into all
+nine catalogs in `src/locales`: the tests compare each of them with `fi.json`. To add another language, add a JSON
+catalog there and register it in `src/i18n.ts` with the language's own name.
 The catalog uses the English text in `index.html` and in calls to `t()` as its keys.
 Keep placeholders such as `{city}` in the translated sentence and use explicit option
 values for settings. Missing translations fall back to English.
@@ -267,7 +287,7 @@ online reconnection. `tests/contrast.test.mjs` checks every text/surface pairing
 skin (`src/skin.css`), every world laid over it (`src/skin-<id>.css`, seasons included) and the world gate
 (`src/gate.css`) against WCAG AA in all themes. `tests/worlds.test.mjs` and the `tests/world-*.test.mjs` files
 check that each world is complete, draws well-formed artwork and never shares progress with another.
-`tests/translations.test.mjs` fails when a string passed to `t()` has no Finnish entry or a translation drops a placeholder.
+`tests/translations.test.mjs` fails when a string passed to `t()` has no Finnish entry, another language lacks a Finnish key, or a translation drops a placeholder.
 The progression, daily, weekly, match-stats, Pocket Rush, coach, layout and orientation modules each have their own tests. `npm run build` includes TypeScript
 checking. Visual and touch/camera review is manual.
 

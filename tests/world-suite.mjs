@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { fakeCanvas } from './fake-canvas.mjs';
 import { loadSource } from './load-source.mjs';
 
 // A browser forgives malformed SVG by silently dropping what follows it, so catch it here.
@@ -45,7 +46,8 @@ export async function worldSuite(id) {
   const { t } = await loadSource('i18n');
   const { ballArtwork } = await loadSource('svg-ball');
   const { cueArtwork } = await loadSource('svg-cue');
-  const { SvgTable } = await loadSource('svg-table');
+  const { paintTable } = await loadSource('stage-table');
+  (await loadSource('stage-canvas')).useSurfaces((w, h) => fakeCanvas(w, h));
   const { pockets } = await loadSource('physics');
   const art = await loadSource('art-' + id);
   const last = careerStages.length - 1;
@@ -98,24 +100,19 @@ export async function worldSuite(id) {
   });
 
   test(world.name + ' draws a well-formed table, balls, cue, postcards and emblems', async () => {
-    const table = { innerHTML: '' };
-    const renderer = Object.assign(Object.create(SvgTable.prototype), { table });
     const flat = world.paint.style === 'flat';
     const states = [
       { snooker: false, tableStyle: 'Club Green' }, { snooker: true, tableStyle: 'Burgundy Lounge' },
       ...cities.flatMap(city => [0, 4, 9].map(stage => ({ snooker: stage === 4, tableStyle: 'Club Green', venue: careerTable(city.id, stage, stage === 4) }))),
     ];
     for (const state of states) {
-      renderer.artwork({ ...state, balls: [] });
-      wellFormed(table.innerHTML, 'the table');
-      const layer = table.innerHTML.match(/<g class="sv-pockets">(.*)<\/g>$/)?.[1] ?? '';
+      const canvas = fakeCanvas();
+      paintTable(canvas.context, state);
       if (flat) {
-        assert.doesNotMatch(table.innerHTML, /sv-grain|sv-lamp|sv-fibre|sv-pocket-fall/, 'no lighting or grain on a flat table');
-        assert.equal(layer.split('fill="' + world.paint.pocket + '"').length - 1, pockets.length, 'all six pockets are drawn last');
-      } else {
-        assert.equal(/sv-grain/.test(table.innerHTML), world.paint.grain, 'rails are grained only where the world says so');
-        assert.equal(layer.split('fill="url(#sv-pocket)"').length - 1, pockets.length);
-      }
+        assert.ok(!canvas.log.some(([name]) => name === 'createPattern'), 'no grain or weave on a flat table');
+        const holes = canvas.log.filter(entry => entry[0] === 'fill' && entry.at(-2) === world.paint.pocket);
+        assert.ok(holes.length >= pockets.length, 'all six pockets are drawn');
+      } else assert.ok(canvas.log.some(([name]) => name === 'createConicGradient'), 'pockets sit in turned metal');
     }
     for (let ball = 0; ball < 22; ball++) {
       const drawing = ballArtwork(ball, ball > 15, true);

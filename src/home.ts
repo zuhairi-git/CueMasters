@@ -12,6 +12,9 @@ import { careerTable, challengeTable, cityFinishes, type CareerTable } from './t
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
+import { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } from './showdown-art';
+import { modeArt, type ModeArtId } from './mode-art';
+import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
 import { maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
 import { accoladeProgress } from './achievements';
@@ -192,7 +195,7 @@ function trophyRoom(snapshot: ProfileSnapshot) {
   ];
 }
 
-function selectionCard(options: { title: string; subtitle: string; detail: string; artwork: string; status?: string; action?: string; play?: () => void; stars?: number; final?: boolean; ribbon?: string; number?: number; accent?: string }) {
+function selectionCard(options: { title: string; subtitle: string; detail: string; artwork: string; status?: string; badge?: string; action?: string; play?: () => void; stars?: number; final?: boolean; ribbon?: string; number?: number; accent?: string }) {
   const card = options.play ? document.createElement('button') : document.createElement('article');
   card.className = 'selection-card';
   if (options.final) card.dataset.final = 'true';
@@ -206,7 +209,7 @@ function selectionCard(options: { title: string; subtitle: string; detail: strin
     card.onclick = options.play!;
   }
   card.innerHTML = `<span class="selection-scene" aria-hidden="true">${options.artwork}${locked ? art('lock', '0 0 24 24', 'lock-art') : ''}</span>
-    ${options.status ? `<span class="city-status">${statusIcon}${t(options.status)}</span>` : ''}
+    ${options.status ? `<span class="city-status">${statusIcon}${options.badge ?? t(options.status)}</span>` : ''}
     ${options.ribbon ? `<span class="selection-ribbon">${art('trophy', '0 0 96 96')}${options.ribbon}</span>` : ''}
     ${options.number ? `<span class="selection-number" aria-hidden="true">${options.number}</span>` : ''}
     <span class="selection-copy">
@@ -228,6 +231,41 @@ function selectionCard(options: { title: string; subtitle: string; detail: strin
     card.style.removeProperty('--scene-y');
   });
   return card;
+}
+
+/** A boss of the Showdown ladder is the champion of the city at that place in the career. */
+const champion = (boss: number) => cityFinals[cities[boss].id].champion;
+const powerName = (power: ShotPower) => power === 'thunder' ? t('Thunder') : power === 'magnet' ? t('Magnet') : t('Shockwave');
+
+/** How a Showdown is played, in three short cards: the duel itself, the powers and the marked balls. */
+function showdownRules() {
+  const item = (mark: string, name: string, text: string) =>
+    `<li class="rule-item"><span class="rule-mark" aria-hidden="true">${mark}</span><span class="rule-text">${name ? `<strong>${name}</strong> ` : ''}${text}</span></li>`;
+  const powers: Record<ShotPower, string> = {
+    thunder: t('A lightning-fast shot that ploughs through the pack.'),
+    magnet: t('Every pocket pulls the balls near it.'),
+    shockwave: t('The first ball you hit sends the others flying.'),
+  };
+  const marked: [Special, string, string][] = [
+    ['gold', t('Gold ball'), t('Hits twice as hard.')],
+    ['heart', t('Heart ball'), t('Gives you {health} health back.', { health: heartHeal })],
+    ['bomb', t('Bomb ball'), t('Explodes when the cue ball hits it.')],
+  ];
+  const rules = document.createElement('div');
+  rules.className = 'rule-cards';
+  rules.append(
+    panel('rule-card', `<h4>${t('The duel')}</h4><ol>${[
+      t('Pot any ball, in any order, to hurt your rival. You stay at the table while you pot.'),
+      t('Every ball in the same visit hits harder than the last, and trick shots add extra.'),
+      t('Potting the cue ball costs you {scratch} health. Hitting no ball costs {miss}.', { scratch: scratchDamage, miss: missAllDamage }),
+      t('Win for one star. Keep {health} health for two, and pot four in one visit as well for three.', { health: playerHealth / 2 }),
+    ].map((text, index) => item(String(index + 1), '', text)).join('')}</ol>`),
+    panel('rule-card', `<h4>${t('Powers')}</h4><p>${t('Good shots fill your energy. When it is full, arm one power for your next shot.')}</p><ul>${
+      shotPowers.map(power => item(powerIcon(power, 'rule-' + power), powerName(power), powers[power])).join('')}</ul>`),
+    panel('rule-card', `<h4>${t('Special balls')}</h4><p>${t('Three balls in every rack are marked.')}</p><ul>${
+      marked.map(([kind, name, text]) => item(specialIcon(kind, 'rule-' + kind), name, text)).join('')}</ul>`),
+  );
+  return rules;
 }
 
 // Saved matches, like all progress, belong to the world they were played in.
@@ -294,6 +332,10 @@ function savedSession(game: Game): typeof launch | undefined {
     if (mode?.kind === 'daily' && validDaily(mode.date, game)) return { mode: { kind: 'daily', game, date: mode.date }, state: saved.state };
     // Pocket Rush is played on the eight-ball table and always carries its own score and lives.
     if (game === 'pool' && mode?.kind === 'rush' && saved.state.rush) return { mode: { kind: 'rush', game: 'pool' }, state: saved.state };
+    // A boss duel is played on the same table and carries both sides' health.
+    if (game === 'pool' && mode?.kind === 'showdown' && Number.isInteger(mode.boss) && bossSpecs[mode.boss] && saved.state.showdown?.boss === mode.boss) {
+      return { mode: { kind: 'showdown', game: 'pool', boss: mode.boss }, state: saved.state };
+    }
     if (mode?.kind === 'challenge' && getChallenge(game, mode.challenge)) {
       return { mode: { kind: 'challenge', game, challenge: mode.challenge }, state: saved.state };
     }
@@ -317,6 +359,7 @@ export function labelGame(mode: Mode) {
     : mode.kind === 'daily' ? t('Daily Table #{number}', { number: dailyNumber(dayDate(mode.date) ?? new Date()) })
     : mode.kind === 'training' ? (mode.quick ? t('Quick Play') : t('Training')) + (mode.game === 'nineball' ? ' · ' + t('9-Ball') : '')
     : mode.kind === 'rush' ? t('Pocket Rush')
+    : mode.kind === 'showdown' ? t('Showdown') + ' · ' + champion(mode.boss)
     : t('Invite play');
   document.querySelector<HTMLElement>('#gameCity')!.textContent = name;
   // On a phone the game menu is where the match says which world it is played in.
@@ -352,7 +395,8 @@ export async function chooseGame() {
   } catch (error) { console.warn('CueMasters could not load the artwork of this world.', error); }
   const invite = /^[a-f0-9]{12}$/i.test(url.searchParams.get('join') ?? '');
   const page = linkedPage(url, preferredGame()) ?? savedPage() ?? { game: preferredGame(), view: 'home' };
-  let game = invite ? 'pool' : page.game;
+  // The boss ladder is a pool page whichever game is picked, so it leaves the picked one alone.
+  let game = invite ? 'pool' : page.view === 'showdown' ? preferredGame() : page.game;
   const saved = savedSession(game);
   const match: typeof launch | undefined = invite
     ? (pageInHistory()?.view === 'match' && saved?.mode.kind === 'casual' ? saved : { mode: { kind: 'casual' } })
@@ -371,14 +415,22 @@ export async function chooseGame() {
     let request: AbortController | undefined;
     let previousButton: HTMLButtonElement | undefined;
     type Setup = Circuit | 'training' | 'challenges';
-    let view: Setup | 'difficulty' | 'stages' | 'shop' | 'profile' | undefined;
+    let view: Setup | 'difficulty' | 'stages' | 'shop' | 'showdown' | 'profile' | undefined;
     let selectedCity: typeof cities[number] | undefined;
     const start = (mode: Mode) => resolve({ mode });
     const gameName = () => t(gameLabel(game));
 
     const gameButtons = [...modes.querySelectorAll<HTMLButtonElement>('button[data-game]')];
     const rushCard = document.querySelector<HTMLButtonElement>('#rushModeCard')!;
-    rushCard.querySelector<HTMLElement>('.mode-art')!.innerHTML = '<svg class="art" viewBox="-38 -38 76 82" aria-hidden="true" focusable="false">' + ballArtwork(8) + '</svg>';
+    const showdownCard = document.querySelector<HTMLButtonElement>('#showdownCard')!;
+    const keyArt = document.querySelector<HTMLElement>('#showdownArt')!;
+    keyArt.innerHTML = showdownKeyArt(experience, 'hero');
+    // The rivals stand at the right of the art with their heads near the top, so a tight frame crops the left and the table.
+    keyArt.firstElementChild?.setAttribute('preserveAspectRatio', 'xMaxYMin slice');
+    for (const scene of modes.querySelectorAll<HTMLElement>('.mode-art[data-art]')) {
+      const id = scene.dataset.art as ModeArtId;
+      scene.innerHTML = modeArt(id, experience, 'mode-' + id);
+    }
     // Each game is picked by its own ball: the eight, the nine and a snooker red.
     for (const button of gameButtons) {
       const ball = button.dataset.game === 'snooker' ? ballArtwork(1, true) : ballArtwork(button.dataset.game === 'nineball' ? 9 : 8);
@@ -407,8 +459,8 @@ export async function chooseGame() {
       document.querySelector<HTMLElement>('#challengesModeProgress')!.textContent = game === 'nineball' ? ''
         : t('{stars} of {total} stars', { stars: gameStars(game), total: starTotal });
       // Pocket Rush always plays on the eight-ball table, whichever game is picked; an unfinished one resumes.
-      const rushSession = savedSession('pool');
-      const rushUnfinished = rushSession?.mode.kind === 'rush' && !rushSession.state?.finished ? rushSession : undefined;
+      const poolSession = savedSession('pool');
+      const rushUnfinished = poolSession?.mode.kind === 'rush' && !poolSession.state?.finished ? poolSession : undefined;
       const bestRush = profileSnapshot().records.bestRush;
       document.querySelector<HTMLElement>('#rushModeProgress')!.textContent = [game === 'pool' ? '' : t('8-Ball table'),
         rushUnfinished ? t('Resume') : bestRush ? t('Best: {score}', { score: formatNumber(bestRush) }) : ''].filter(Boolean).join(' · ');
@@ -416,6 +468,7 @@ export async function chooseGame() {
         if (rushUnfinished) resolve(rushUnfinished);
         else if (!showOtherSave('pool')) start({ kind: 'rush', game: 'pool' });
       };
+      renderShowdown();
       const session = savedSession(game);
       resume.hidden = !session;
       resume.onclick = session ? () => resolve(session) : null;
@@ -428,7 +481,7 @@ export async function chooseGame() {
      * picks that game instead, so its Resume button shows, as every game's own modes do; the next tap starts.
      */
     function showOtherSave(target: Game) {
-      if (target === game || savedSession(target)?.state?.finished !== false) return false;
+      if (!holdsOtherSave(target)) return false;
       game = target;
       try { localStorage.setItem(preferenceKey, game); } catch {}
       savePage({ game, view: 'home' });
@@ -436,6 +489,84 @@ export async function chooseGame() {
       dailyNote.textContent = t('You have a saved {game} game. Resume it, or choose again to start a new one.', { game: gameName() });
       resume.focus();
       return true;
+    }
+
+    const holdsOtherSave = (target: Game) => target !== game && savedSession(target)?.state?.finished === false;
+
+    /** A boss duel left in the middle, and the boss it is against. */
+    function unfinishedDuel() {
+      const session = savedSession('pool');
+      if (session?.mode.kind === 'showdown' && !session.state?.finished) return { session, boss: session.mode.boss };
+    }
+
+    /** The headline card: the boss to beat next, or the duel to go back to. */
+    function renderShowdown() {
+      const { stars } = readLadder();
+      const duel = unfinishedDuel();
+      const next = stars.indexOf(0);
+      const boss = duel?.boss ?? (next < 0 ? bossSpecs.length - 1 : next);
+      document.querySelector<HTMLElement>('#showdownFace')!.innerHTML = bossFace(experience, boss, 'hero-face');
+      document.querySelector<HTMLElement>('#showdownBoss')!.textContent = champion(boss);
+      document.querySelector<HTMLElement>('#showdownProgress')!.textContent = next < 0 && !duel
+        ? t('{stars} of {total} stars', { stars: stars.reduce((sum, count) => sum + count, 0), total: bossSpecs.length * maxStars })
+        : t('Boss {number} of {total}', { number: boss + 1, total: bossSpecs.length });
+      document.querySelector<HTMLElement>('#showdownSteps')!.innerHTML = stars.map((earned, place) =>
+        `<i${earned ? ' data-beaten' : place === boss ? ' data-next' : ''}></i>`).join('');
+      document.querySelector<HTMLElement>('#showdownAction')!.textContent = duel ? t('Resume') : t('Play');
+      showdownCard.onclick = () => {
+        if (duel) { resolve(duel.session); return; }
+        previousButton = showdownCard;
+        picker.scrollTop = 0;
+        showLadder();
+      };
+    }
+
+    /** The boss ladder: five champions, each opened by beating the one before, and the rules underneath. */
+    function showLadder(focus = true) {
+      request?.abort();
+      view = 'showdown';
+      savePage({ game: 'pool', view });
+      picker.dataset.backgroundScreen = 'cities';
+      selectedCity = undefined;
+      shop.hidden = true;
+      modes.hidden = true;
+      setup.hidden = false;
+      setBack('← Game modes');
+      title.textContent = t('Showdown');
+      const ladder = readLadder();
+      const duel = unfinishedDuel();
+      const next = ladder.stars.indexOf(0);
+      const toughest = Math.max(...bossSpecs.map(spec => spec.health));
+      status.textContent = t('{stars} of {total} stars', { stars: ladder.stars.reduce((sum, count) => sum + count, 0), total: bossSpecs.length * maxStars })
+        + ' · ' + t('Knock out a champion to open the next.');
+      list.dataset.layout = 'showdown';
+      list.replaceChildren(...bossSpecs.map((spec, boss) => {
+        const open = bossOpen(ladder, boss);
+        const resumes = duel?.boss === boss;
+        const card = selectionCard({
+          title: champion(boss), subtitle: t(cities[boss].name), number: boss + 1,
+          // The gilt frame marks the one to press: the duel left in the middle, or else the boss to beat.
+          final: duel ? resumes : boss === next,
+          status: !open ? 'Locked' : boss === next ? 'Unlocked' : 'Completed', badge: boss === next ? t('Next') : undefined,
+          artwork: bossPortrait(experience, boss, 'boss-' + boss), stars: open ? ladder.stars[boss] : undefined,
+          detail: `<span class="boss-health">${t('{health} health', { health: spec.health })}${lobbyBar(spec.health / toughest)}</span>
+            <span class="boss-power">${powerIcon(spec.signature, 'boss-power-' + boss)}<span><small>${t('Favourite power')}</small><strong>${powerName(spec.signature)}</strong></span></span>
+            ${open ? boss === next ? `<span class="boss-note">${t('First win: {coins} coins', { coins: showdownCoins(boss, true) })}</span>` : ''
+              : `<span class="boss-note">${t('Beat {champion} first', { champion: champion(boss - 1) })}</span>`}`,
+          action: !open ? undefined : resumes ? t('Resume') : boss === next ? t('Fight') : t('Replay'),
+          play: !open ? undefined : () => {
+            if (duel && resumes) resolve(duel.session);
+            // A saved match of the pool table is pointed out on the home screen, beside its Resume key.
+            else if (holdsOtherSave('pool')) { showMainScreen(); showOtherSave('pool'); }
+            else start({ kind: 'showdown', game: 'pool', boss });
+          },
+        });
+        card.classList.add('boss-card');
+        // The portrait fills its frame whatever the frame's shape; heads are at the top, so shoulders are cropped first.
+        card.querySelector('.selection-scene > svg')?.setAttribute('preserveAspectRatio', 'xMidYMin slice');
+        return card;
+      }), sectionHeading(t('How it works'), t('You start every duel with {health} health.', { health: playerHealth })), showdownRules());
+      if (focus) (list.querySelector<HTMLElement>('[data-final]') ?? back).focus({ preventScroll: true });
     }
 
     /** The header's Cue Level, Quick Play, the Daily Table, the streak and this week's goals. */
@@ -531,6 +662,7 @@ export async function chooseGame() {
     refreshLobby = () => {
       updateGame();
       if (view === 'profile') showProfile(false);
+      if (view === 'showdown') showLadder(false);
     };
     levelChip.onclick = () => {
       if (!view) previousButton = levelChip;
@@ -563,7 +695,8 @@ export async function chooseGame() {
     homeLogo.onclick = () => {
       if (!view) return;
       showMainScreen();
-      gameButtons.find(button => button.dataset.game === game)?.focus();
+      picker.scrollTop = 0;
+      showdownCard.focus({ preventScroll: true });
     };
     back.onclick = () => {
       if (view === 'shop' && selectedCity) { showStages(selectedCity); return; }
@@ -798,6 +931,9 @@ export async function chooseGame() {
     if (setupView === 'profile') {
       previousButton = levelChip;
       showProfile();
+    } else if (setupView === 'showdown') {
+      previousButton = showdownCard;
+      showLadder();
     } else if (setupView !== 'home' && setupView !== 'match') {
       previousButton = buttons.find(button => button.dataset.mode === setupView);
       void showSetup(setupView);
@@ -805,7 +941,7 @@ export async function chooseGame() {
       if (setupView === 'computer' && city && careerCityStatus(city, careerProgress(game), game) !== 'Locked') showStages(city);
       if (page.view === 'shop') showShop();
       if (page.view === 'difficulty') showDifficulty();
-    } else gameButtons.find(button => button.dataset.game === game)?.focus();
+    } else showdownCard.focus({ preventScroll: true });
 
     if (page.panel === 'app-settings' || page.panel === 'background-settings') {
       settingsAvatar.click();
@@ -823,8 +959,8 @@ export async function chooseGame() {
       const controls = [homeLogo, worldChip, levelChip, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
         .filter(control => control.getClientRects().length);
       event.preventDefault();
-      // The Trophy Room is a page to read: up and down scroll it until it ends, then move between keys.
-      if (view === 'profile' && (key === 'up' || key === 'down')) {
+      // The Trophy Room and the boss ladder are pages to read: up and down scroll it until it ends, then move between keys.
+      if ((view === 'profile' || view === 'showdown') && (key === 'up' || key === 'down')) {
         const before = picker.scrollTop;
         picker.scrollTop += (key === 'up' ? -.6 : .6) * picker.clientHeight;
         if (picker.scrollTop !== before) return;

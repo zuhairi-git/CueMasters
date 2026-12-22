@@ -1,7 +1,7 @@
 import { isGame, type Game } from './circuit';
 import { worldKey } from './experience';
 
-const views = ['home', 'training', 'difficulty', 'challenges', 'online', 'computer', 'stages', 'shop', 'profile', 'match'] as const;
+const views = ['home', 'training', 'difficulty', 'challenges', 'online', 'computer', 'stages', 'shop', 'showdown', 'profile', 'match'] as const;
 export type PageView = typeof views[number];
 export type Page = {
   game: Game;
@@ -17,7 +17,7 @@ function validPage(value: unknown): value is Page {
   const { game, view, city, panel } = value as Page;
   return isGame(game) && views.includes(view)
     && (view !== 'challenges' || game !== 'nineball')
-    && (view !== 'online' || game === 'pool')
+    && (view !== 'online' && view !== 'showdown' || game === 'pool')
     && (view !== 'stages' || typeof city === 'string')
     && (city === undefined || typeof city === 'string' && (view === 'stages' || view === 'shop'))
     && (panel === undefined || (view === 'match'
@@ -60,6 +60,8 @@ export function linkedPage(url: URL, preferredGame: Game): Page | undefined {
     if (city) return { game, view: 'stages', city };
     return { game, view: 'computer' };
   }
+  // The boss duels are always played on the pool table, whichever game the link names.
+  if (circuit === 'showdown') return { game: 'pool', view: 'showdown' };
   if (circuit === 'profile') return { game, view: 'profile' };
   if (circuit === 'challenges' && game !== 'nineball' || circuit === 'online' && game === 'pool') return { game, view: circuit };
   if (requestedGame || circuit) return { game, view: 'home' };

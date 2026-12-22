@@ -3,6 +3,7 @@ import { shotHighlights, type ShotHighlight } from './shot-highlights';
 import type { Groups } from './pool-rules';
 import { validMatchStats, type MatchStats } from './match-stats';
 import { validRush, type RushState } from './pocket-rush';
+import { validShowdown, type ShowdownState } from './showdown';
 
 export interface SavedGame {
   version: 1; balls: Ball[]; snooker: boolean; nineBall?: boolean; versusComputer: boolean; onlineMode: boolean;
@@ -29,6 +30,10 @@ export interface SavedGame {
   stats?: MatchStats;
   /** Pocket Rush: score, lives, rack, run and the pocket multipliers. Only an offline, solo eight-ball table carries it. */
   rush?: RushState;
+  /** Showdown: both sides' health, energy and heat, and the marked balls. Only an offline pool table against the computer carries it. */
+  showdown?: ShowdownState;
+  /** Showdown, while balls are moving: this shot has already set off the bomb that still stands on the table. */
+  bombSpent?: boolean;
 }
 export function validGame(value: unknown): value is SavedGame {
   if (!value || typeof value !== 'object') return false;
@@ -66,7 +71,16 @@ export function validGame(value: unknown): value is SavedGame {
     && Array.isArray(s.aim) && s.aim.length === 2 && s.aim.every(v => finite(v, 1)) && Math.hypot(...s.aim) > 0.9
     && Array.isArray(s.tip) && s.tip.length === 2 && s.tip.every(v => finite(v, 0.78))
     && finite(s.strike, 0.2) && s.strike >= 0 && finite(s.shotPower, 1) && s.shotPower >= 0
-    && (s.rush === undefined || validRushTable(s));
+    && (s.rush === undefined || validRushTable(s))
+    && (s.showdown === undefined || validDuelTable(s));
+}
+/** A Showdown save: a pool table against the computer with balls 1 to 9, over exactly when one side has no health left. */
+function validDuelTable(s: SavedGame) {
+  const duel = s.showdown;
+  if (!validShowdown(duel) || s.rush || s.snooker || s.nineBall || !s.versusComputer || s.onlineMode) return false;
+  if (!s.balls.every((ball, index) => index <= 9 || ball.pocketed)) return false;
+  const beaten = duel.health.findIndex(health => health <= 0);
+  return s.finished ? beaten >= 0 && s.winner === 1 - beaten : beaten < 0 && s.winner === undefined;
 }
 /** A Pocket Rush save: its own state, on a solo eight-ball table, with as many balls left as the table shows between shots. */
 function validRushTable(s: SavedGame) {

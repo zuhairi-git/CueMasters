@@ -79,3 +79,9 @@ test('pauses and hidden tabs are not counted as slow frames', () => {
   }
   assert.equal(governor.level, 'High');
 });
+
+test('a display capped at 30 fps gets its level back: stepping down gained nothing', () => {
+  const governor = createFrameGovernor('High');
+  assert.deepEqual(run(governor, 30, 120), ['Medium', 'High']);
+  assert.deepEqual(run(governor, 20, 8), ['Medium'], 'a rate clearly under the cap still counts as slow');
+});

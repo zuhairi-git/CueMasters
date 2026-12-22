@@ -176,7 +176,7 @@ test('challenge balls do not overlap and the starter cue can complete the bank s
     }
   }
   const balls = challengeLayout(getChallenge('pool', 'bank'));
-  const angle = 72 * Math.PI / 180;
+  const angle = 71.4 * Math.PI / 180;
   let banked = false;
   let first;
   strikeBall(balls[0], Math.cos(angle), Math.sin(angle), shotSpeed(.5));
@@ -191,12 +191,12 @@ test('challenge balls do not overlap and the starter cue can complete the bank s
 });
 
 test('both kick pots are reachable with a cue-ball cushion contact before the red or solid', () => {
-  for (const [game, angle] of [['pool', 76.375 * Math.PI / 180], ['snooker', 301.06 * Math.PI / 180]]) {
+  for (const [game, angle, power] of [['pool', 76.78 * Math.PI / 180, .6], ['snooker', 29.96 * Math.PI / 180, .75]]) {
     configureTable(game);
     const balls = challengeLayout(getChallenge(game, 'kick-pot'));
     let first;
     let kick = false;
-    strikeBall(balls[0], Math.cos(angle), Math.sin(angle), shotSpeed(1));
+    strikeBall(balls[0], Math.cos(angle), Math.sin(angle), shotSpeed(power));
     for (let tick = 0; tick < 3000 && balls.some(isMoving); tick++) {
       const contact = step(balls, 1 / 300, undefined, (ball, cueContactMade) => {
         if (ball === balls[0] && first === undefined && !cueContactMade) kick = true;
@@ -216,7 +216,7 @@ test('snooker pots, doubles and plants are solvable on the snooker table with ro
   configureTable('snooker');
   try {
     // Angle from the +x axis in degrees, and power, for the middle of each shot's window.
-    for (const [id, middle, power] of [['red', 169.24, .6], ['bank', 168.28, .85], ['long-bank', 158.5, .85], ['combination', 125.36, .6]]) {
+    for (const [id, middle, power] of [['red', 169.55, .6], ['bank', 168.6, .85], ['long-bank', 159, .85], ['combination', 126.5, .6]]) {
       const challenge = getChallenge('snooker', id);
       // A tenth of a degree either side still works: about two fine-aim steps.
       for (const degrees of [middle - .1, middle, middle + .1]) {

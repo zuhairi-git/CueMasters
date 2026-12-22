@@ -25,6 +25,9 @@ FOUR WORLDS
 
 Each world keeps its own career, coins, cues and challenge stars, so you can start fresh in a new world at any time.
 
+SHOWDOWN
+Duel five champions in every world. Pot any ball to do damage, chain pots to hit harder, hunt the gold, heart and bomb balls, and charge three powers: Thunder, Magnet and Shockwave.
+
 CAREER
 Win ten games in each town to open the next one. Every town ends in a final against a named champion on a championship table. Earn points to climb the ranks, spend coins on better cues in the equipment shop, and unlock a themed table finish for every town you complete.
 
@@ -44,4 +47,8 @@ MADE FOR YOUR THUMBS
 PLAY ANYWHERE
 Career, challenges and training work offline. Your game saves automatically, so you can pick up an unfinished shot right where you left it.
 
-Available in English and Finnish.
+Available in English, Arabic, Danish, Finnish, German, Norwegian, Persian, Spanish, Swedish and Turkish.
+
+## Privacy policy (Play Console > App content)
+
+https://centerux.com/privacy/

@@ -194,8 +194,18 @@
 [data-experience=arena] .home-games .home-back, [data-experience=arena] .home-games .home-back:not([aria-pressed="true"]) { font-style: italic; }
 [data-experience=arena] .home-games .home-back[aria-pressed="true"] { background-image: none; }
 
-/* ---------- Mode cards: four programme slots ---------- */
-[data-experience=arena] .mode-art { background-color: var(--pane-strong); background-image: none; box-shadow: 0 0 0 2px var(--plate-fill); }
+/* ---------- Mode cards: programme slots ---------- */
+[data-experience=arena] .mode-art { border-color: var(--plate-fill); background-color: var(--pane-strong); }
+/* The headline is the title graphic: a slate caption with a red edge, cut on the slant across the picture. */
+[data-experience=arena] :is(.showdown-rival, .rule-card h4) { font-style: italic; }
+@media (min-width: 681px), (max-height: 520px) and (orientation: landscape) {
+  [data-experience=arena] .showdown-copy { background: linear-gradient(100deg, var(--pane-badge) calc(100% - 76px), var(--plate-fill) calc(100% - 75px) calc(100% - 66px), transparent calc(100% - 65px)); }
+  [data-experience=arena][dir="rtl"] .showdown-copy { background: linear-gradient(260deg, var(--pane-badge) calc(100% - 76px), var(--plate-fill) calc(100% - 75px) calc(100% - 66px), transparent calc(100% - 65px)); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-experience=arena] .showdown-copy { background: linear-gradient(100deg, var(--pane-badge) calc(100% - 52px), var(--plate-fill) calc(100% - 51px) calc(100% - 44px), transparent calc(100% - 43px)); }
+  [data-experience=arena][dir="rtl"] .showdown-copy { background: linear-gradient(260deg, var(--pane-badge) calc(100% - 52px), var(--plate-fill) calc(100% - 51px) calc(100% - 44px), transparent calc(100% - 43px)); }
+}
 [data-experience=arena] .mode-cta { background-image: none; font-style: italic; }
 
 /* ---------- Keys ---------- */
@@ -255,7 +265,6 @@
 
 /* ---------- Over the table ---------- */
 /* The table stands in a pool of floodlight on the arena floor. */
-[data-experience=arena] #svgTable { background: radial-gradient(ellipse 70% 60% at 50% 46%, #1b2d47, #06080c 78%); }
 [data-experience=arena] #pocketPicker:not([hidden]), [data-experience=arena] :is(.fullscreen-notice, .shot-highlight, .game-status-toast, .orientation-hint):not([hidden]) { border-color: var(--edge-soft); border-radius: var(--panel-radius); }
 [data-experience=arena] .shot-highlight:not([hidden]) { border-color: var(--ink-gold); }
 [data-experience=arena] .shot-highlight-copy strong { font-style: italic; text-shadow: none; }

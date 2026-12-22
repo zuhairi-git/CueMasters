@@ -142,7 +142,7 @@ const introWashes = ['rgba(16, 52, 40, .92)', 'rgba(4, 12, 9, .97)', 'rgba(74, 5
 // A pairing is { ink, on: [surface, ...washes painted over it], over: backdrops, finish (default wood), alpha (ink opacity) }.
 const pairs = [
   // Lobby and selection screens
-  ...mainInks.map(ink => ({ where: 'picture cards, wallet chips, kicker, game rail and mode plaques', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'picture cards, wallet chips, kicker, game rail and mode cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
   { where: 'hovered game in the rail', themes: pageThemes, ink: '--ink', on: ['--pane', '--pane-control'], over: everywhere },
   ...mainInks.map(ink => ({ where: 'gilt final card', themes: pageThemes, ink, on: ['--pane', '--pane-gold'], over: everywhere })),
   { where: 'card action tab', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-inset'], over: everywhere },
@@ -150,6 +150,16 @@ const pairs = [
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'titles and tier headings on the cloth floor', themes: pageThemes, ink, on: [], over: ['page'], finish: 'weave' })),
   { where: 'headline and tagline on a veiled photo', themes: pageThemes, ink: '--ink-photo', on: [], over: ['photo'], finish: 'lamp' },
   ...['--ink-badge', '--ink-badge-good', '--ink-badge-gold'].map(ink => ({ where: 'status badges and stage numbers over artwork', themes: pageThemes, ink, on: ['--pane-badge'], over: ['artwork'], finish: 'flat' })),
+  // The Showdown headline card: its words stand on the dark badge pane laid over the key art, in every theme.
+  ...['--ink-badge', '--ink-badge-gold'].map(ink => ({ where: 'Showdown headline card: title, line, boss and progress over the key art', themes: pageThemes, ink, on: ['--pane-badge'], over: ['artwork'], finish: 'flat' })),
+  { where: 'Showdown headline card: caption over the bare panel, where the art stops', themes: pageThemes, ink: '--ink-badge', on: ['--pane', '--pane-badge'], over: everywhere },
+  // The boss ladder: picture cards, the boss to beat in the gilt frame with a brass action plate, and the rule cards.
+  ...mainInks.map(ink => ({ where: 'boss card: name, city, health, power and note', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'boss to beat: name, city, health, power and note', themes: pageThemes, ink, on: ['--pane', '--pane-gold'], over: everywhere })),
+  { where: 'boss to beat: health bar against its groove', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-gold', '--pane-inset'], over: everywhere, min: 3 },
+  { where: 'Showdown Play plate and the Fight plate of the boss to beat', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
+  ...mainInks.map(ink => ({ where: 'Showdown rule cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  { where: 'Showdown rule numbers in their wells', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-inset'], over: everywhere },
   // Cue Level chip, Today strip, This week and the Trophy Room: every card is a .lobby-panel on --pane.
   ...[...mainInks, '--ink-good'].map(ink => ({ where: 'level chip, Daily Table, streak, This week and Trophy Room cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
   ...mainInks.map(ink => ({ where: 'hovered level chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
@@ -161,7 +171,7 @@ const pairs = [
   // Keys and brass plates, on every screen
   ...['--panel', '--control', '--hover'].flatMap(surface => mainInks.map(ink => (
     { where: 'wooden keys, selects, pause menu rows and rail keys (' + surface + ')', themes: [...pageThemes, 'table'], ink, on: [surface], over: ['none'] }))),
-  { where: 'brass plates: primary and switched-on keys, the chosen game, the career Play plate and the streak callout', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
+  { where: 'brass plates: primary and switched-on keys, the chosen game and the streak callout', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
   { where: 'brass tags: title ribbons, the VS medallion and the winner label', themes: [...pageThemes, 'table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
   // Dialogs open over the lobby and over the table.
   ...everyInk.flatMap(ink => [
@@ -190,6 +200,14 @@ const pairs = [
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'Pocket Rush multiplier chip by a pocket', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
   { where: 'Pocket Rush life marks on the rack plate', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'], min: 3 },
   ...['--ink', '--ink-soft', '--ink-gold'].map(ink => ({ where: 'Pocket Rush score and top five on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
+  // Showdown: the numbers under the plates, the row of powers (charging, ready and armed) and its bars, which
+  // are marks: 3:1 against their half-black groove.
+  ...['--ink-danger', '--ink-good'].map(ink => ({ where: 'Showdown damage and healing under a plate', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
+  ...['--ink-soft', '--ink-gold'].map(ink => ({ where: 'Showdown energy label', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
+  { where: 'Showdown energy figure on the active plate', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong', '--pane-gold'], over: ['felt'] },
+  ...['--ink-soft', '--ink'].map(ink => ({ where: 'Showdown power key', themes: ['table'], ink, on: ['--control'], over: ['none'], finish: 'flat' })),
+  { where: 'Showdown power key, armed', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'flat' },
+  ...['--ink', '--ink-good', '--ink-danger', '--ink-gold'].map(ink => ({ where: 'Showdown health and energy bars', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold', 'rgba(0, 0, 0, .5)'], over: ['felt'], min: 3 })),
   { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
   { where: 'encouraging line on a lost result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'] },
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'match stats row on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),

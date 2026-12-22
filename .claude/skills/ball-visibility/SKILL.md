@@ -23,6 +23,7 @@ player must be able to see, without opening a menu:
 | 8-Ball, groups set | Each seat shows its group (solids or stripes), its balls in and remaining | Own group; the 8 once the group is cleared |
 | 9-Ball | Balls potted per seat | Lowest-numbered ball on the table, then the one after it |
 | Snooker | Score per seat; reds and colours are shared | Red or colour as the rules require, then what follows |
+| Showdown | Every ball counts for both players, so each plate shows the health and energy the balls change, as numbers and bars | "Any ball", then the marked balls still up (gold, heart, bomb) with their icons |
 | Pocket Rush and other modes | Whatever the mode counts per player | Whatever the mode requires next |
 
 ## Where it lives today

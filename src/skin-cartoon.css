@@ -237,21 +237,36 @@
 [data-experience=cartoon] .game-ball { filter: none; }
 [data-experience=cartoon] .home-games [aria-pressed="true"] .game-ball { transform: rotate(-16deg) scale(1.2); }
 
-/* ---------- Mode cards: four big stickers, each with its own flavour ---------- */
+/* ---------- Mode cards: big stickers, each with its own flavour ---------- */
 [data-experience=cartoon] .mode-card { --felt: #ffd23f; transition: transform .18s var(--squash), box-shadow .16s ease-out; }
 [data-experience=cartoon] .mode-online { --felt: #6cc4ff; }
 [data-experience=cartoon] .mode-challenges { --felt: #ff8fa0; }
 [data-experience=cartoon] .mode-training { --felt: #86e3a4; }
-[data-experience=cartoon] .mode-art { border: 3px solid var(--line); background-color: var(--felt); background-image: none; box-shadow: 0 4px 0 var(--line); }
-[data-experience=cartoon] .mode-art .art { filter: none; }
+[data-experience=cartoon] .mode-rush { --felt: #c2a6ff; }
+/* The scene is a panel of the comic: an ink line closes it, no shading. */
+[data-experience=cartoon] .mode-art { border-color: var(--line); }
+[data-experience=cartoon] .mode-art::after { content: none; }
 [data-experience=cartoon] .mode-card .mode-title { font-weight: 900; letter-spacing: 0; text-transform: none; }
 [data-experience=cartoon] .mode-card .mode-text { font-weight: 600; }
 [data-experience=cartoon] .mode-progress { font-weight: 900; letter-spacing: .04em; }
-[data-experience=cartoon] .mode-card.mode-computer .mode-title { color: var(--ink); }
+/* The headline is the splash page: its words sit in a caption box cut on the slant, with an ink edge. */
+[data-experience=cartoon] .showdown-copy { margin-top: 0; padding-top: 12px; border-top: 3px solid var(--line); background: var(--pane-badge); }
+[data-experience=cartoon] .showdown-card .mode-title { font-weight: 900; letter-spacing: 0; }
+[data-experience=cartoon] .showdown-rival { font-weight: 900; letter-spacing: .04em; }
+[data-experience=cartoon] .showdown-rival strong { font-weight: 900; letter-spacing: 0; }
+[data-experience=cartoon] .showdown-face { box-shadow: 0 0 0 3px var(--plate-fill); }
+@media (min-width: 681px), (max-height: 520px) and (orientation: landscape) {
+  [data-experience=cartoon] .showdown-copy { padding-top: 22px; border-top: 0; background: linear-gradient(100deg, var(--pane-badge) calc(100% - 76px), var(--plate-fill) calc(100% - 75px) calc(100% - 66px), transparent calc(100% - 65px)); }
+  [data-experience=cartoon][dir="rtl"] .showdown-copy { background: linear-gradient(260deg, var(--pane-badge) calc(100% - 76px), var(--plate-fill) calc(100% - 75px) calc(100% - 66px), transparent calc(100% - 65px)); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  [data-experience=cartoon] .showdown-copy { padding-top: 10px; background: linear-gradient(100deg, var(--pane-badge) calc(100% - 52px), var(--plate-fill) calc(100% - 51px) calc(100% - 44px), transparent calc(100% - 43px)); }
+  [data-experience=cartoon][dir="rtl"] .showdown-copy { background: linear-gradient(260deg, var(--pane-badge) calc(100% - 52px), var(--plate-fill) calc(100% - 51px) calc(100% - 44px), transparent calc(100% - 43px)); }
+}
 [data-experience=cartoon] .mode-cta { background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); font-weight: 900; letter-spacing: .08em; }
 [data-experience=cartoon] .mode-card:focus-visible { outline: 3px solid var(--ink-gold); outline-offset: 4px; }
 @media (hover: hover) {
-  [data-experience=cartoon] .mode-card:hover .mode-art .art { transform: scale(1.14) rotate(-8deg); }
+  [data-experience=cartoon] .mode-card:hover .mode-art > svg { transform: scale(1.1) rotate(-2deg); }
 }
 
 /* ---------- Buttons: chunky keys that squash ---------- */
@@ -415,8 +430,6 @@
 
 /* ---------- Over the table ---------- */
 /* The table stands on the same sunburst as the lobby instead of the club's dark floor. */
-[data-experience=cartoon] #svgTable { background: radial-gradient(circle at 50% 50%, transparent 0 38%, var(--page) 96%), repeating-conic-gradient(from 0deg at 50% 50%, var(--page-glow) 0 9deg, var(--page) 9deg 18deg) var(--page); }
-html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page); }
 [data-experience=cartoon] #pocketPicker:not([hidden]), [data-experience=cartoon] :is(.fullscreen-notice, .shot-highlight, .game-status-toast, .orientation-hint):not([hidden]) { border: 3px solid var(--line); border-radius: 20px; background-color: var(--pane-strong); }
 [data-experience=cartoon] .shot-highlight:not([hidden]) { border-color: var(--plate-fill); box-shadow: 0 0 0 3px var(--line), 0 6px 0 3px var(--line); }
 [data-experience=cartoon] .shot-highlight-art { filter: none; }
@@ -475,14 +488,8 @@ html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page)
 /* ---------- Motion: the whole town is made of rubber ---------- */
 @media (prefers-reduced-motion: no-preference) {
   [data-experience=cartoon] .screen:not([hidden]) { animation: toon-screen .4s var(--squash) backwards; }
-  [data-experience=cartoon] .screen:not([hidden]) .mode-card { animation: toon-pop .5s var(--squash) backwards; }
-  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(2) { animation-delay: .07s; }
-  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(3) { animation-delay: .14s; }
-  [data-experience=cartoon] .screen:not([hidden]) .mode-card:nth-child(4) { animation-delay: .21s; }
-  [data-experience=cartoon] .mode-art .art { animation: toon-bob 2.6s ease-in-out infinite; }
-  [data-experience=cartoon] .mode-card:nth-child(2) .mode-art .art { animation-delay: -.6s; }
-  [data-experience=cartoon] .mode-card:nth-child(3) .mode-art .art { animation-delay: -1.2s; }
-  [data-experience=cartoon] .mode-card:nth-child(4) .mode-art .art { animation-delay: -1.8s; }
+  [data-experience=cartoon] .screen:not([hidden]) .mode-card { animation: toon-pop .5s var(--squash) calc(var(--place, 0) * .06s) backwards; }
+  [data-experience=cartoon] .screen:not([hidden]) .showdown-card { animation-name: toon-screen; }
   [data-experience=cartoon] .selection-card { animation-name: toon-pop; animation-duration: .42s; animation-timing-function: var(--squash); }
   [data-experience=cartoon] .ui-dialog[open] { animation: toon-pop .32s var(--squash) backwards; }
   [data-experience=cartoon] .shot-callout:not([hidden]) { animation: toon-boing .5s var(--squash) backwards; }
@@ -493,7 +500,6 @@ html[data-fx="low"][data-experience=cartoon] #svgTable { background: var(--page)
 @keyframes toon-screen { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 @keyframes toon-pop { from { opacity: 0; transform: scale(.7) rotate(-4deg); } }
 @keyframes toon-boing { 0% { opacity: 0; transform: scale(.3) rotate(-10deg); } 60% { opacity: 1; transform: scale(1.14) rotate(3deg); } }
-@keyframes toon-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
 @keyframes toon-wiggle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 
 /* ---------- Screen sizes ---------- */

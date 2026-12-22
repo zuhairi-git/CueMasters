@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { loadSource } from './load-source.mjs';
+
+const { chooseShot } = await loadSource('opponent');
+const { difficulties } = await loadSource('difficulty');
+const { isMoving, nineBallRack, shotSpeed, step, strikeBall } = await loadSource('physics');
+const { powerEffect } = await loadSource('showdown');
+
+/** A table with only the balls given, by number. */
+function table(places) {
+  const balls = nineBallRack();
+  balls.forEach((ball, index) => {
+    ball.pocketed = !places[index];
+    if (places[index]) Object.assign(ball, { x: places[index][0], z: places[index][1] });
+  });
+  return balls;
+}
+const left = balls => balls.map((ball, index) => index && !ball.pocketed ? index : 0).filter(Boolean);
+function play(balls, shot, effect = powerEffect()) {
+  strikeBall(balls[0], Math.sin(shot.angle), Math.cos(shot.angle), shotSpeed(shot.power) * effect.speed, 0, 0, effect.limit);
+  let contact;
+  for (let tick = 0; tick < 6000 && balls.some(isMoving); tick++) {
+    const hit = step(balls, 1 / 300, undefined, undefined, undefined, undefined, effect.table);
+    contact ??= hit;
+  }
+  return contact;
+}
+const steady = () => 0.5;
+const anyBall = { anyBall: true };
+
+test('in any-ball play every level takes the ball that is on, the eight and the nine included', () => {
+  for (const difficulty of difficulties) for (const ball of [1, 8, 9]) {
+    const balls = table({ 0: [0.15, 0.02], [ball]: [0.43, 0], [ball === 1 ? 2 : 1]: [-0.3, 0.9] });
+    const shot = chooseShot(balls, left(balls), difficulty, steady, false, anyBall);
+    assert.equal(play(balls, shot), ball, difficulty + ' goes for the ' + ball);
+    assert.equal(balls[ball].pocketed, true, difficulty + ' pots the ' + ball);
+    assert.equal(balls[0].pocketed, false);
+  }
+});
+
+test('the five-argument call plays exactly as it did, with the eight still held back', () => {
+  const balls = table({ 0: [0.15, 0.02], 8: [0.43, 0], 1: [-0.3, 0.9] });
+  const eightBall = chooseShot(balls, [1], 'Hard', steady);
+  assert.deepEqual(chooseShot(balls, [1], 'Hard', steady, false, {}), eightBall);
+  assert.equal(play(balls, eightBall), 1);
+});
+
+test('a fresh rack is broken hard, and no two breaks are alike', () => {
+  for (const difficulty of difficulties) {
+    const balls = nineBallRack(() => 0.4);
+    const legal = left(balls);
+    const [one, two] = [0.1, 0.9].map(seed => chooseShot(balls, legal, difficulty, () => seed, false, anyBall));
+    assert.ok(one.power > 0.9, difficulty);
+    assert.notEqual(one.angle, two.angle);
+    play(balls, one);
+    const spread = Math.max(...legal.map(index => Math.abs(balls[index].x)));
+    assert.ok(balls.some((ball, index) => index && index < 10 && ball.pocketed) || spread > 0.3, 'the rack opens');
+  }
+});
+
+test('of two easy balls a computer of some skill takes the one that is worth more', () => {
+  const layout = { 0: [0, 0], 3: [0.43, -0.3], 5: [-0.43, -0.3] };
+  for (const difficulty of ['Medium', 'Hard', 'Expert']) for (const gold of [3, 5]) {
+    const balls = table(layout);
+    const shot = chooseShot(balls, left(balls), difficulty, steady, false, { anyBall: true, prize: ball => ball === gold ? 1.4 : 1 });
+    assert.equal(play(balls, shot), gold, difficulty);
+  }
+});
+
+test('good players keep the run going until the table is clear', () => {
+  for (const difficulty of ['Hard', 'Expert']) {
+    const balls = table({ 0: [0, -0.5], 1: [0.4, -0.2], 2: [-0.35, 0.5], 3: [0.3, 0.8], 4: [-0.4, -0.7], 5: [0.1, 0.3] });
+    let visits = 0;
+    while (left(balls).length && visits++ < 6) {
+      const before = left(balls).length;
+      play(balls, chooseShot(balls, left(balls), difficulty, steady, false, anyBall));
+      assert.equal(balls[0].pocketed, false, difficulty + ' keeps the cue ball on the table');
+      if (left(balls).length === before) break;
+    }
+    assert.ok(left(balls).length <= 1, difficulty + ' leaves ' + left(balls).length);
+  }
+});
+
+test('with no pot on, the computer still hits a ball, and an armed power is part of the plan', () => {
+  // Balls frozen on the middle of the short rail, with nothing to aim at a pocket.
+  const layout = { 0: [0, -0.9], 1: [0, 1.225], 2: [0.075, 1.225], 3: [-0.075, 1.225] };
+  for (const difficulty of difficulties) {
+    const balls = table(layout);
+    const shot = chooseShot(balls, left(balls), difficulty, steady, false, anyBall);
+    assert.ok(shot.power > 0 && Number.isFinite(shot.angle));
+    assert.notEqual(play(balls, shot), undefined, difficulty + ' hits something');
+  }
+  for (const power of ['thunder', 'magnet', 'shockwave']) {
+    const balls = table({ 0: [0.1, 0.1], 1: [0.42, 0.03], 2: [-0.3, 0.9] });
+    const effect = powerEffect(power);
+    const shot = chooseShot(balls, left(balls), 'Expert', steady, false, { anyBall: true, effect });
+    play(balls, shot, effect);
+    assert.equal(balls[1].pocketed, true, power);
+    assert.equal(balls[0].pocketed, false, power);
+  }
+  assert.equal(chooseShot(table({ 0: [0, 0] }), [], 'Hard', steady, false, anyBall), undefined);
+});

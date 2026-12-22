@@ -68,7 +68,7 @@ export const challenges: Challenge[] = [
   { id: 'long-bank', game: 'snooker', tier: 'Pro', title: 'Copenhagen Long Bank', objective: 'Bank the red into any pocket.', kind: 'bank', attempts: 5,
     layout: [[0, -.071, -.71], [1, -.35, -.60]] },
   { id: 'kick-pot', game: 'snooker', tier: 'Pro', title: 'Kick Pot', objective: 'Bounce the cue ball off a cushion before hitting and potting the red.', kind: 'kick', attempts: 5,
-    layout: [[0, .32, -.55], [1, -.43, .19], [16, -.065, -.18]] },
+    layout: [[0, .32, -.55], [1, -.52, .08], [16, -.065, -.18]] },
   { id: 'combination', game: 'snooker', tier: 'Pro', title: 'Combination Pot', objective: 'Hit the red farther from the side pocket first and pot only the nearer red.', kind: 'combo', attempts: 3,
     layout: [[0, .182, -.405], [2, -.14, .09], [1, -.34, .054]] },
   { id: 'stockholm-run', game: 'snooker', tier: 'Pro', title: 'Stockholm Run', objective: 'Clear all three reds in one visit.', kind: 'clear', attempts: 3,

@@ -49,7 +49,9 @@ export function resolveGraphics(choice: string, device: () => DeviceProfile = de
 
 /**
  * Feed it every frame time while graphics are on Auto. It returns a new level when the last few
- * seconds were too slow, and gives one step back after a long smooth spell.
+ * seconds were too slow, and gives one step back after a long smooth spell. A step down that leaves
+ * the rate where it was shows a capped display (battery saver, a 30 Hz screen), not a slow game: the
+ * level is given back, and only a rate clearly under that cap counts as slow from then on.
  */
 export function createFrameGovernor(start: GraphicsLevel) {
   let level = start;
@@ -58,6 +60,8 @@ export function createFrameGovernor(start: GraphicsLevel) {
   let slowSpells = 0;
   let smoothSpells = 0;
   let climbed = false;
+  let slow = 45;
+  let steppedAt: number | undefined;
   return {
     get level() { return level; },
     sample(milliseconds: number): GraphicsLevel | undefined {
@@ -68,16 +72,24 @@ export function createFrameGovernor(start: GraphicsLevel) {
       if (elapsed < 3000) return;
       const fps = frames * 1000 / elapsed;
       frames = elapsed = 0;
-      slowSpells = fps < 45 ? slowSpells + 1 : 0;
+      slowSpells = fps < slow ? slowSpells + 1 : 0;
       smoothSpells = fps >= 57 ? smoothSpells + 1 : 0;
       const index = graphicsLevels.indexOf(level);
+      if (slowSpells >= 2 && steppedAt !== undefined && fps >= 28 && Math.abs(fps - steppedAt) < 1) {
+        slow = fps - 4;
+        slowSpells = smoothSpells = 0;
+        steppedAt = undefined;
+        return level = graphicsLevels[index + 1];
+      }
       if (slowSpells >= 2 && index > 0) {
         slowSpells = smoothSpells = 0;
+        steppedAt = fps;
         return level = graphicsLevels[index - 1];
       }
       if (smoothSpells >= 10 && !climbed && index < graphicsLevels.indexOf(start)) {
         climbed = true;
         smoothSpells = 0;
+        steppedAt = undefined;
         return level = graphicsLevels[index + 1];
       }
     },

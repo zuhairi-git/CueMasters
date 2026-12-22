@@ -425,12 +425,13 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 @media (prefers-reduced-motion: no-preference) {
   .screen:not([hidden]) { animation: screen-enter .34s cubic-bezier(.2, .8, .2, 1) backwards; }
   .screen:not([hidden]) .mode-card { animation: plaque-in .46s var(--press) backwards; }
-  .screen:not([hidden]) .mode-card:nth-child(2) { animation-delay: .06s; }
-  .screen:not([hidden]) .mode-card:nth-child(3) { animation-delay: .12s; }
-  .screen:not([hidden]) .mode-card:nth-child(4) { animation-delay: .18s; }
+  .screen:not([hidden]) .mode-grid > .mode-card { animation-delay: calc(.06s + var(--place, 0) * .04s); }
+  html:not([data-fx="low"]) .screen:not([hidden]) .showdown-art > svg { animation: scene-settle .8s ease-out backwards; }
+  .screen:not([hidden]) :is(.showdown-face, .showdown-card .mode-cta) { animation: plaque-in .4s var(--press) .18s backwards; }
   .selection-card { animation-fill-mode: backwards; }
 }
 @keyframes screen-enter { from { opacity: 0; transform: translateY(12px); } }
+@keyframes scene-settle { from { transform: scale(1.12); } }
 @keyframes plaque-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 
 /* ---------- Lobby header ---------- */
@@ -489,66 +490,52 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
 .home-games [aria-pressed="true"] .game-ball { transform: rotate(-16deg) scale(1.1); }
 @media (hover: hover) { .home-games .home-back:not([aria-pressed="true"]):hover { background: var(--pane-control); filter: none; } }
 
-/* ---------- Mode plaques ---------- */
-.mode-grid { display: flex; flex-wrap: wrap; grid-template-columns: none; gap: clamp(8px, 1.4vw, 16px); }
+/* ---------- Mode cards: a scene on top, the words under it ---------- */
+/* Five partners of the same size. Two abreast on a phone, three over two on a tablet, one row from there up. */
+.mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mode-card {
   --felt: var(--baize);
   position: relative;
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
-  min-height: 0;
   margin: 0;
-  padding: 12px 8px;
+  padding: 0;
   overflow: hidden;
   border: 1px solid var(--brass-lo);
   border-radius: 10px;
   color: var(--ink);
   font: inherit;
-  text-align: center;
+  text-align: start;
   cursor: pointer;
   transform: none;
-  transition: transform .14s ease-out, box-shadow .16s ease-out, border-color .2s ease-out;
+  transition: transform .14s ease-out, border-color .2s ease-out;
 }
 .mode-online { --felt: #1c5a86; }
 .mode-challenges { --felt: #7a2338; }
 .mode-training { --felt: #5b5a2a; }
-/* Each emblem stands in a well lined with cloth. */
-.mode-art {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: clamp(58px, 17vw, 84px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background-color: var(--felt);
-  background-image: radial-gradient(circle at 50% 28%, rgba(255, 255, 255, .18), transparent 62%), var(--nap);
-  background-size: auto, 128px 128px;
-  box-shadow: inset 0 4px 10px rgba(0, 0, 0, .6), 0 0 0 2px var(--brass), 0 0 0 3px var(--brass-lo), 0 3px 0 3px var(--drop);
-}
-.mode-art .art { width: 88%; height: 88%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .45)); transition: transform .35s var(--press); }
-.mode-copy { display: grid; justify-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-.mode-card .mode-title { display: block; margin: 0; padding: 0; color: var(--ink); font: 700 clamp(.8rem, 3.4vw, 1.08rem)/1.15 var(--display); letter-spacing: .07em; overflow-wrap: normal; word-break: keep-all; hyphens: none; text-shadow: var(--engrave); text-transform: uppercase; }
-.mode-card .mode-text { display: none; margin: 0; padding: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.42; text-wrap: pretty; }
-.mode-progress { color: var(--ink-gold); font: 700 .7rem var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.mode-rush { --felt: #4a3a86; }
+/* Its place in the row, for the entrance: the cards arrive one after another. */
+.mode-grid > :nth-child(2) { --place: 1; }
+.mode-grid > :nth-child(3) { --place: 2; }
+.mode-grid > :nth-child(4) { --place: 3; }
+.mode-grid > :nth-child(5) { --place: 4; }
+/* The scene fills the top of the card and ends in a strip of the mode's own cloth. */
+.mode-art { position: relative; display: block; flex: none; width: 100%; aspect-ratio: 8 / 5; overflow: hidden; border: 0 solid var(--felt); border-bottom-width: 3px; background-color: var(--felt); }
+.mode-art > svg, .showdown-art > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; transition: transform .45s ease-out; }
+.mode-art::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -18px 18px -14px rgba(0, 0, 0, .6); }
+.mode-copy { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 9px 11px 11px; }
+.mode-card .mode-title { display: block; margin: 0; padding: 0; color: var(--ink); font: 800 clamp(.92rem, 4.1vw, 1.1rem)/1.12 var(--display); letter-spacing: .045em; overflow-wrap: break-word; hyphens: auto; text-shadow: var(--engrave); text-transform: uppercase; }
+.mode-card .mode-text { display: none; margin: 0; padding: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.4; text-wrap: pretty; }
+.mode-progress { margin-top: auto; padding-top: 2px; color: var(--ink-gold); font: 700 .7rem/1.3 var(--display); letter-spacing: .08em; text-transform: uppercase; }
 .mode-progress:empty { display: none; }
-/* The career is the headline act: a wide plaque with its own brass play plate. */
-.mode-card.mode-computer { flex: 1 1 100%; flex-flow: row wrap; align-items: center; gap: 12px 14px; padding: 14px; border-color: var(--brass); text-align: left; }
-.mode-computer .mode-art { width: clamp(78px, 23vw, 124px); }
-.mode-computer .mode-copy { flex: 1 1 0; justify-items: start; gap: 5px; }
-.mode-card.mode-computer .mode-title { color: var(--ink-gold); font-size: clamp(1.05rem, 4.4vw, 1.5rem); }
-.mode-card.mode-computer .mode-text { display: block; }
 .mode-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 100%;
   gap: 9px;
-  min-height: 48px;
-  padding: 8px 20px;
+  min-height: 52px;
+  padding: 8px 18px;
   border: 1px solid var(--brass-lo);
   border-radius: 8px;
   background-color: var(--plate-fill);
@@ -556,25 +543,107 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   background-size: auto, 256px 128px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--drop), 0 8px 14px rgba(0, 0, 0, .3);
   color: var(--ink-on-gold);
-  font: 800 1.02rem var(--display);
-  letter-spacing: .16em;
+  font: 800 1.1rem var(--display);
+  letter-spacing: .12em;
   text-transform: uppercase;
   transition: transform .12s ease-out, box-shadow .12s ease-out;
 }
 .mode-cta .ico { width: 15px; height: 15px; }
 .mode-card:focus-visible { outline: 2px solid var(--ink-gold); outline-offset: 4px; }
-.mode-card:active, .mode-card.is-pressed { transform: translateY(2px); box-shadow: var(--rim), 0 1px 0 var(--drop), 0 6px 12px rgba(0, 0, 0, .3); }
-.mode-card:active .mode-cta, .mode-card.is-pressed .mode-cta { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 0 var(--drop); }
+.mode-card:active, .mode-card.is-pressed { transform: translateY(3px) scale(.985); }
+.mode-card:active .mode-cta, .mode-card.is-pressed .mode-cta { transform: translateY(2px); }
 @media (hover: hover) {
-  .mode-card:hover { transform: translateY(-3px); border-color: var(--brass-hi); box-shadow: var(--rim), 0 5px 0 var(--drop), 0 22px 36px rgba(0, 0, 0, .5); }
-  .mode-card:hover .mode-art .art { transform: scale(1.07) rotate(-3deg); }
-  .mode-card:hover:active { transform: translateY(2px); }
+  .mode-card:hover { transform: translateY(-4px); }
+  .mode-card:hover :is(.mode-art, .showdown-art) > svg { transform: scale(1.06); }
+  .mode-card:hover:active { transform: translateY(3px) scale(.985); }
 }
-/* Pocket Rush sits under the three small plaques on a phone held upright: one slim row, emblem beside its words. */
-@media (max-width: 600px) {
-  .mode-card.mode-rush { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 14px; text-align: left; }
-  .mode-rush .mode-art { width: 52px; }
-  .mode-rush .mode-copy { justify-items: start; }
+/* Upright phones: Pocket Rush closes the grid lying down, its scene as wide as the others and its words beside it.
+   Nine-ball has no challenges, so there the four cards already make a square. */
+@media (max-width: 680px) and (orientation: portrait), (max-width: 680px) and (min-height: 521px) {
+  .city-picker:not([data-game="nineball"]) .mode-rush { flex-direction: row; grid-column: 1 / -1; }
+  .city-picker:not([data-game="nineball"]) .mode-rush .mode-art { width: calc(50% - 5px); border-width: 0; border-inline-end-width: 3px; }
+  .city-picker:not([data-game="nineball"]) .mode-rush .mode-text { display: block; font-size: .8rem; line-height: 1.32; }
+}
+@media (min-width: 681px) {
+  .mode-grid { gap: 14px; }
+  .mode-copy { gap: 6px; padding: 12px 14px 14px; }
+  .mode-card .mode-text { display: block; }
+}
+/* Tablets: three cards over two that lie down, scene beside words; nine-ball's four lie down in pairs. */
+@media (min-width: 681px) and (max-width: 999px) and (min-height: 521px) {
+  .mode-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mode-card { grid-column: span 2; }
+  :is(.mode-training, .mode-rush), .city-picker[data-game="nineball"] .mode-card { flex-direction: row; grid-column: span 3; }
+  :is(.mode-training, .mode-rush) .mode-art, .city-picker[data-game="nineball"] .mode-art { width: 48%; border-width: 0; border-inline-end-width: 3px; }
+}
+@media (min-width: 1000px) {
+  .mode-grid { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+}
+@media (min-width: 1600px) {
+  .mode-grid { gap: 18px; }
+  .mode-card .mode-title { font-size: 1.25rem; }
+}
+/* Phones held sideways: one low row of scenes and titles. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .mode-grid { grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+  .mode-copy { gap: 2px; padding: 6px 8px 8px; }
+  .mode-card .mode-title { font-size: .84rem; }
+  .mode-card .mode-text { display: none; }
+}
+
+/* ---------- Showdown: the headline card ---------- */
+/* The one big picture of the lobby. Its words stand on the dark badge pane in every theme, which fades into the art
+   beside them, so no scene decides their contrast. Upright phones stack the art over the words. */
+.showdown-card { width: 100%; margin-bottom: 10px; }
+.showdown-art { position: relative; display: block; flex: none; width: 100%; height: clamp(132px, 22vh, 230px); overflow: hidden; background-color: var(--pane-badge); }
+/* The first third of the art is left dark for the words. Stacked, that third is cropped away, so the two faces fill the frame. */
+.showdown-art > svg { inset: 0 0 auto auto; width: 142%; height: 100%; }
+/* Read from the right, the words change sides, and the duel turns round with them. */
+[dir="rtl"] .showdown-art { transform: scaleX(-1); }
+.showdown-copy { position: relative; display: grid; gap: 5px; min-width: 0; margin-top: -28px; padding: 28px 14px 13px; background: linear-gradient(180deg, transparent, var(--pane-badge) 26px); }
+.showdown-card .mode-title { color: var(--ink-badge-gold); font-size: clamp(1.75rem, 8.4vw, 2.5rem); font-weight: 900; line-height: 1; letter-spacing: .05em; text-shadow: none; }
+.showdown-text { color: var(--ink-badge); font-size: .9rem; line-height: 1.35; text-wrap: balance; }
+.showdown-bill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 11px; margin-top: 7px; }
+.showdown-face { flex: none; width: 54px; aspect-ratio: 1; overflow: hidden; border-radius: 50%; background-color: var(--pane-strong); box-shadow: 0 0 0 2px var(--brass), 0 0 0 3px var(--brass-lo); }
+.showdown-face > svg { display: block; width: 100%; height: 100%; }
+.showdown-rival { display: grid; flex: 100 1 92px; gap: 3px; min-width: 0; color: var(--ink-badge-gold); font: 700 .72rem/1.2 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.showdown-rival strong { color: var(--ink-badge); font: 800 1rem/1.1 var(--display); letter-spacing: .02em; text-transform: none; }
+/* One mark a boss: filled when beaten, outlined for the next. The line above says the same in words. */
+.showdown-steps { display: flex; gap: 4px; max-width: 150px; margin-top: 2px; }
+.showdown-steps i { flex: 1; height: 6px; border: 1px solid var(--ink-badge); border-radius: 3px; opacity: .45; }
+.showdown-steps i[data-beaten] { border-color: var(--ink-badge-gold); background: var(--ink-badge-gold); opacity: 1; }
+.showdown-steps i[data-next] { border-color: var(--ink-badge-gold); opacity: 1; }
+.showdown-card .mode-cta { flex: 1 0 auto; }
+@media (min-width: 681px), (max-height: 520px) and (orientation: landscape) {
+  .showdown-card { flex-direction: row; min-height: 230px; margin-bottom: 14px; }
+  .showdown-art { position: absolute; inset: 0; width: auto; height: auto; }
+  .showdown-art > svg { width: 62%; }
+  .showdown-copy { align-content: center; gap: 7px; width: 58%; margin: 0; padding-block: 18px; padding-inline: 22px 84px; background: linear-gradient(90deg, var(--pane-badge) calc(100% - 80px), transparent); }
+  [dir="rtl"] .showdown-copy { background: linear-gradient(270deg, var(--pane-badge) calc(100% - 80px), transparent); }
+  .showdown-card .mode-title { font-size: clamp(2.3rem, 5.2vw, 4.6rem); }
+  .showdown-text { font-size: 1rem; }
+}
+@media (min-width: 1000px) and (min-height: 521px) {
+  .showdown-card { min-height: clamp(250px, min(32vh, 27vw), 330px); }
+  .showdown-copy { gap: 9px; width: 54%; padding-inline: 32px 96px; }
+  .showdown-text { font-size: 1.1rem; }
+  .showdown-bill { gap: 10px 16px; margin-top: 10px; }
+  .showdown-face { width: 72px; }
+  .showdown-rival { font-size: .8rem; }
+  .showdown-rival strong { font-size: 1.25rem; }
+  .showdown-card .mode-cta { min-height: 62px; padding-inline: 28px; font-size: 1.3rem; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .showdown-card { min-height: 148px; margin-bottom: 8px; }
+  .showdown-art > svg { width: 56%; }
+  .showdown-copy { gap: 3px; width: 54%; padding-block: 10px; padding-inline: 16px 62px; background: linear-gradient(90deg, var(--pane-badge) calc(100% - 58px), transparent); }
+  [dir="rtl"] .showdown-copy { background: linear-gradient(270deg, var(--pane-badge) calc(100% - 58px), transparent); }
+  .showdown-card .mode-title { font-size: 1.7rem; }
+  .showdown-text { font-size: .86rem; }
+  .showdown-bill { gap: 8px 10px; margin-top: 5px; }
+  .showdown-face { width: 48px; }
+  .showdown-rival strong { font-size: .95rem; }
+  .showdown-card .mode-cta { min-height: 46px; padding-inline: 16px; font-size: 1.02rem; }
 }
 
 /* ---------- Keys and plates ---------- */
@@ -814,8 +883,11 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 
 /* Phones held upright: the brand lines give their room to Today; Quick Play spans the strip. */
 @media (max-width: 600px) {
+  /* Less wall above the headline card, so Resume and Quick Play stay on the first screen of a small phone. */
+  .city-picker { padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .city-picker-content { padding-block: 0; }
   #homeModes > :is(.home-kicker, .home-tagline) { display: none; }
-  .city-picker #homeModes h1 { margin-bottom: 12px; font-size: clamp(1.5rem, 7vw, 2rem); }
+  .city-picker #homeModes h1 { margin-bottom: 10px; font-size: clamp(1.5rem, 7vw, 2rem); }
   .home-today { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .home-today .quick-play { grid-column: 1 / -1; min-height: 56px; }
   .week-card { padding: 10px 12px 12px; }
@@ -838,6 +910,67 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
   .home-back.daily-share { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .level-chip, .level-chip:active { transition: none; transform: none; } }
+
+/* ---------- Showdown: the boss ladder ---------- */
+/* Each boss is a picture card that lies down on phones and tablets and hangs as a poster where five fit abreast.
+   The boss to beat wears the gilt frame of a final. */
+.city-list[data-layout="showdown"] { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.boss-card, .boss-card[data-final] { --portrait: clamp(108px, 31vw, 156px); flex-direction: row; grid-column: auto; }
+.boss-card .selection-scene, .boss-card[data-final] .selection-scene { flex: none; width: var(--portrait); min-height: 0; aspect-ratio: 6 / 7; }
+.boss-card .selection-copy, .boss-card[data-final] .selection-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 8px 8px 6px 14px; text-align: start; }
+.boss-card .selection-title, .boss-card[data-final] .selection-title { font-size: clamp(1.1rem, 4.8vw, 1.5rem); }
+.boss-card .selection-detail { display: grid; gap: 8px; width: 100%; font-size: .84rem; }
+/* The state is written across the foot of the portrait, clear of the name beside it. */
+.boss-card .city-status, .boss-card[data-status] .city-status { top: auto; right: auto; bottom: 14px; inset-inline-start: 14px; max-width: calc(var(--portrait) - 14px); letter-spacing: .03em; overflow-wrap: anywhere; }
+.boss-card .selection-number { inset-inline: 14px auto; }
+.boss-health { display: grid; gap: 4px; max-width: 280px; font-variant-numeric: tabular-nums; }
+.boss-power { display: flex; align-items: center; gap: 9px; }
+.boss-power > svg { flex: none; width: 34px; height: 34px; }
+.boss-power > span, .boss-card .selection-title { min-width: 0; overflow-wrap: anywhere; }
+.boss-power small { display: block; color: var(--ink-soft); font-size: .7rem; line-height: 1.2; }
+.boss-power strong { color: var(--ink); font: 700 .95rem/1.2 var(--display); }
+.boss-note { line-height: 1.3; }
+.boss-card[data-final] .selection-action { border-color: var(--brass-lo); background-color: var(--plate-fill); background-image: var(--plate), var(--metal); background-size: auto, 256px 128px; box-shadow: 0 2px 0 var(--drop); color: var(--ink-on-gold); font-size: .95rem; }
+.boss-card .selection-action { margin-top: auto; }
+@media (min-width: 681px) and (max-width: 999px) and (min-height: 521px) {
+  .boss-card .selection-copy, .boss-card[data-final] .selection-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: 20px; padding-inline: 22px 18px; }
+  .boss-card .selection-copy > :not(.selection-action) { grid-column: 1; }
+  .boss-card .selection-action { grid-area: 1 / 2 / span 5; align-self: center; margin: 0; }
+}
+@media (min-width: 1000px), (max-height: 520px) and (orientation: landscape) {
+  .city-list[data-layout="showdown"] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
+  .boss-card, .boss-card[data-final] { flex-direction: column; }
+  /* The boss to beat hangs a little larger than the rest. */
+  .boss-card[data-final] { margin-block: -8px; }
+  .boss-card .selection-scene, .boss-card[data-final] .selection-scene { width: 100%; }
+  .boss-card .selection-copy, .boss-card[data-final] .selection-copy { padding: 11px 9px 9px; }
+  .boss-card .selection-title, .boss-card[data-final] .selection-title { font-size: 1.22rem; }
+  .boss-card .city-status, .boss-card[data-status] .city-status { top: 14px; bottom: auto; inset-inline: auto 14px; max-width: calc(100% - 70px); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .city-list[data-layout="showdown"] { gap: 8px; margin-top: 18px; }
+  .boss-card .selection-scene, .boss-card[data-final] .selection-scene { aspect-ratio: 1; }
+  .boss-card .selection-title, .boss-card[data-final] .selection-title { font-size: .98rem; }
+  .boss-card .selection-copy, .boss-card[data-final] .selection-copy { padding: 8px 5px 5px; }
+  .boss-power { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .boss-power > svg { width: 24px; height: 24px; }
+  .boss-power strong { font-size: .8rem; }
+  .boss-card .city-status, .boss-card[data-status] .city-status { top: 11px; inset-inline-end: 11px; padding: 3px 6px; font-size: .6rem; }
+  .boss-card .selection-number { top: 11px; inset-inline: 11px auto; width: 28px; height: 28px; }
+}
+/* How it works: the duel, the powers and the marked balls. */
+.rule-cards { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.rule-card { padding: 14px 16px 16px; }
+.rule-card h4 { margin: 0 0 9px; color: var(--ink-gold); font: 800 .95rem var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.rule-card p { margin: 0 0 11px; color: var(--ink-soft); font-size: .88rem; line-height: 1.4; }
+.rule-card :is(ol, ul) { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rule-item { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; gap: 11px; }
+.rule-card ol > .rule-item { grid-template-columns: 26px minmax(0, 1fr); align-items: start; }
+.rule-mark > svg { display: block; width: 38px; height: 38px; }
+.rule-card ol .rule-mark { display: grid; place-items: center; width: 26px; aspect-ratio: 1; border: 1px solid var(--edge-soft); border-radius: 50%; background: var(--pane-inset); color: var(--ink-gold); font: 800 .82rem/1 var(--display); }
+.rule-text { color: var(--ink-soft); font-size: .88rem; line-height: 1.4; }
+.rule-text strong { display: block; color: var(--ink); font: 700 .95rem/1.25 var(--display); }
+@media (min-width: 681px) and (max-width: 999px) { .rule-card:first-child { grid-column: 1 / -1; } }
 
 /* ---------- Dialogs: cards laid on the table ---------- */
 .ui-dialog { border-color: var(--brass-lo); border-radius: 12px; background-color: var(--pane-strong); box-shadow: var(--rim), 0 3px 0 var(--drop), 0 34px 80px rgba(0, 0, 0, .6); color: var(--ink); }
@@ -1219,6 +1352,130 @@ header.game-hud #score .player-run .player-run-need { color: var(--ink-danger); 
 /* Phones have narrow plates: the break and the snookers needed stack. */
 :root[data-layout^="phone"] header.game-hud #score .player-run { flex-direction: column; gap: 0; border-radius: 8px; }
 :root[data-layout^="phone"] header.game-hud #score .player-run > span + span { padding-left: 0; border-left: 0; }
+/* The privacy policy, at the foot of Settings > Profile. */
+.settings-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-links .ui-button { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 140px; min-height: 44px; text-align: center; text-decoration: none; }
+
+/* ---------- Showdown: health on the plates, the row of powers, the marked balls ---------- */
+/* Health and energy run along the foot of each plate in every layout, above the active plate's gold line. */
+header.game-hud #score .duel-plate, .compact-hud header.game-hud #score .duel-plate { padding-bottom: 14px; }
+.duel-bars { position: absolute; left: 7px; right: 7px; bottom: 5px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 5px; pointer-events: none; }
+.duel-bars i { grid-column: 1; }
+.duel-bars b { grid-area: 1 / 2 / span 2; color: var(--ink-gold); font: 700 .6rem/11px var(--display); font-variant-numeric: tabular-nums; }
+header.game-hud #score .duel-plate .duel-bars { margin: 0; }
+.duel-bars i { position: relative; display: block; overflow: hidden; border-radius: 3px; background: rgba(0, 0, 0, .5); }
+.duel-bars i::before, .duel-bars i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.duel-health { height: 6px; }
+.duel-health::before { background: var(--ink); transform: translateX(calc(var(--lost) - 100%)); }
+.duel-health::after { background: var(--ink-good); transform: translateX(calc(var(--health) - 100%)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+.duel-health[data-low]::after { background: var(--ink-danger); }
+.duel-energy { height: 3px; }
+.duel-energy::before { background: var(--ink-gold); transform: translateX(calc(var(--energy) - 100%)); }
+/* The boss's plate mirrors the player's, so the two bars empty away from each other. */
+.duel-plate[data-seat="1"] .duel-bars { grid-template-columns: auto minmax(0, 1fr); }
+.duel-plate[data-seat="1"] .duel-bars i { grid-column: 2; transform: scaleX(-1); }
+.duel-plate[data-seat="1"] .duel-bars b { grid-column: 1; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-score .player-group::after { min-width: 24px; height: 22px; padding: 0 3px; border: 0; background: none; font-size: .92rem; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-avatar { flex-basis: 25px; width: 25px; height: 25px; }
+
+/* The three powers. Each key fills with the player's energy and opens when it is full. */
+.duel-powers {
+  position: fixed;
+  z-index: 1;
+  top: var(--duel-top, 64px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  padding: 3px;
+  border: 1px solid var(--brass-lo);
+  border-radius: 10px;
+  background-color: var(--pane-strong);
+  box-shadow: 0 2px 0 var(--drop), 0 6px 14px rgba(0, 0, 0, .35);
+  transform: translateX(-50%);
+}
+.duel-powers[hidden] { display: none; }
+.duel-powers[data-ready] { border-color: var(--ink-gold); box-shadow: 0 0 0 1px var(--ink-gold), 0 0 18px color-mix(in srgb, var(--ink-gold) 40%, transparent); }
+.duel-gauge { min-width: 104px; padding: 0 6px 0 10px; color: var(--ink-soft); font: 700 .74rem/1.2 var(--display); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.duel-powers[data-ready] .duel-gauge { color: var(--ink-gold); }
+.game-hud .duel-power {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px 12px 2px 6px;
+  overflow: hidden;
+  border: 1px solid var(--edge-soft);
+  border-radius: 8px;
+  background-color: var(--control);
+  background-image: none;
+  color: var(--ink-soft);
+  font: 700 .78rem/1.1 var(--display);
+}
+.game-hud .duel-power:disabled { opacity: 1; cursor: default; }
+.duel-powers[data-ready] .duel-power { border-color: var(--ink-gold); color: var(--ink); }
+.game-hud .duel-power[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--ink-gold); background-image: none; color: var(--ink-on-gold); }
+.duel-power-icon { flex: none; width: 28px; height: 28px; }
+.duel-power:disabled .duel-power-icon { opacity: .6; filter: saturate(.5); }
+.duel-power-icon svg, .duel-special svg { display: block; width: 100%; height: 100%; }
+.duel-power-name { min-width: 0; overflow: hidden; }
+/* Upright, a long name takes a second line instead of losing its end. */
+:where(:root[data-layout="phone-portrait"]) .duel-power-name { overflow-wrap: break-word; hyphens: auto; text-align: start; }
+.duel-gauge::after { content: ""; display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--ink-gold) var(--energy, 0%), rgba(0, 0, 0, .5) 0); }
+/* A phone held upright: the row is as wide as the scoreboard and the charge is a line across its top. */
+:where(:root[data-layout="phone-portrait"]) .duel-powers { width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)); flex-wrap: wrap; gap: 3px 5px; padding: 4px; }
+:where(:root[data-layout="phone-portrait"]) .duel-gauge { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; padding: 0 4px; font-size: .68rem; line-height: 1; }
+:where(:root[data-layout="phone-portrait"]) .duel-gauge::after { flex: 1; margin: 0; }
+:where(:root[data-layout="phone-portrait"]) .duel-powers .duel-power { flex: 1 1 auto; gap: 4px; padding: 2px 5px 2px 4px; font-size: .7rem; }
+:where(:root[data-layout="phone-portrait"]) .duel-power-icon { width: 24px; height: 24px; }
+/* Held sideways there is no height to spare: the keys stand between the plates, by their pictures. */
+:where(:root[data-layout="phone-landscape"]) .duel-powers { position: static; flex: none; gap: 4px; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; transform: none; }
+:where(:root[data-layout="phone-landscape"]) .duel-gauge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+:where(:root[data-layout="phone-landscape"]) .duel-powers .duel-power { width: 44px; padding: 0; }
+:where(:root[data-layout="phone-landscape"]) .duel-powers .duel-power-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+
+/* Marked balls: what the ball does rides on its corner, in the chip, on the phone strip and over the 3D table. */
+.duel-special { display: inline-block; flex: none; width: 18px; height: 18px; }
+.duel-marked { position: relative; display: inline-flex; align-items: center; }
+.duel-marked .duel-special { margin-left: -4px; }
+.duel-game .ball-on:not([hidden]) { gap: 6px; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on { gap: 4px; padding-inline: 5px; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on { display: grid; grid-auto-flow: column; justify-content: center; gap: 2px 3px; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on[hidden] { display: none; }
+:where(:root[data-layout^="phone"]) .duel-game .duel-any { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-column: 1 / -1; grid-row: 1; justify-self: center; background: none; padding: 0; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on .score-ball { width: 18px; height: 18px; }
+:where(:root[data-layout^="phone"]) .duel-game .duel-special { width: 14px; height: 14px; }
+.duel-marks[hidden] { display: none; }
+.duel-marks { position: fixed; z-index: 1; inset: 0; pointer-events: none; }
+.duel-marks .duel-special { position: absolute; left: -11px; top: -26px; width: 22px; height: 22px; }
+.duel-marks .duel-special[hidden] { display: none; }
+
+/* Sideways the strip holds plates, balls and keys: each plate keeps room for its portrait and its health. */
+:where(:root[data-layout="phone-landscape"]) .duel-game.compact-hud .game-hud .duel-plate { min-width: 80px; }
+:where(:root[data-layout="phone-landscape"]) .duel-game .mobile-ball-on .duel-any { max-width: 68px; font-size: .58rem; line-height: 1; text-align: center; white-space: normal; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-avatar { flex-shrink: 0; }
+/* The tab under a narrow plate shows the multiplier alone. */
+:root[data-layout^="phone"] .duel-game .player-run [data-short] { font-size: 0; }
+:root[data-layout^="phone"] .duel-game .player-run [data-short]::after { content: attr(data-short); font-size: .7rem; }
+/* Long callouts (a boss's name and the damage) wrap on a phone instead of leaving the screen. */
+:root[data-layout^="phone"] .shot-callout:not([hidden]) { width: max-content; padding-inline: 16px; border-radius: 18px; letter-spacing: .05em; white-space: normal; text-wrap: balance; }
+
+/* A blow lands on a plate: the damage in large figures under it. */
+.duel-blow { z-index: 4; padding: 3px 12px; font-size: 1.35rem; animation-duration: 1.1s; }
+.duel-blow[data-kind="hurt"] { border-color: var(--ink-danger); color: var(--ink-danger); }
+.duel-blow[data-kind="heal"] { border-color: var(--ink-good); color: var(--ink-good); }
+/* A boss's portrait stands in the same round frame as every other. */
+.boss-face { display: block; overflow: hidden; border-radius: 50%; }
+.boss-face > svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .duel-health::after { transition: none; } }
+html[data-fx="low"] .duel-health::after { transition: none; }
+
 /* Pocket Rush: a multiplier chip on the rail by each pocket (the ×5 in gold), the plate with the rack and the
    lives left, the score on the result card and the world's top five beneath it. Still, so nothing to calm. */
 .rush-pockets[hidden], .rush-pocket[hidden] { display: none; }
@@ -1443,7 +1700,6 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
 @media (prefers-reduced-motion: reduce) { .firework, .victory-flash { display: none; } }
 /* Coins flying from the winner to the coin counter (src/coin-burst.ts); a background only, no text. */
 /* The 2D table's vignette is extra lighting: Low graphics leave it out. */
-html[data-fx="low"] .sv-vignette { display: none; }
 .coin-fly { position: fixed; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, var(--ink-gold) 45%, var(--brass-lo)); box-shadow: 0 1px 0 var(--drop); pointer-events: none; will-change: transform; }
 html[data-fx="low"] .coin-fly { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .coin-fly { display: none; } }
@@ -1483,29 +1739,7 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
   .game-ball { width: 24px; height: 24px; }
 }
 @media (max-width: 340px) { .game-ball { display: none; } }
-/* Tablets and laptops: every plaque has room for its description. */
-@media (min-width: 681px) {
-  .mode-card { gap: 12px; padding: 18px 14px 20px; }
-  .mode-card .mode-text { display: block; }
-  .mode-art { width: clamp(84px, 11vw, 112px); }
-  .mode-card.mode-computer { flex-wrap: nowrap; gap: 22px; padding: 20px 24px; }
-  .mode-computer .mode-art { width: clamp(112px, 15vw, 150px); }
-  .mode-cta { flex: 0 0 auto; min-width: 150px; }
-}
-/* Desktops: all four in one row, with the career twice as wide. */
-@media (min-width: 1000px) {
-  .mode-grid { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
-  .mode-card.mode-computer { grid-column: span 2; flex-wrap: wrap; align-content: center; }
-  .mode-computer .mode-cta { flex: 1 1 100%; }
-  .mode-card { padding-block: 24px; }
-}
-/* Large desktops, ultrawide and 4K: the lobby grows with the screen instead of floating in it. */
-@media (min-width: 1600px) {
-  .mode-art { width: 128px; }
-  .mode-computer .mode-art { width: 168px; }
-  .mode-card .mode-title { font-size: 1.2rem; }
-  .mode-card.mode-computer .mode-title { font-size: 2rem; }
-}
+/* Ultrawide and 4K: the lobby grows with the screen instead of floating in it. */
 @media (min-width: 2400px) {
   body { font-size: 19px; }
   .city-picker-content { max-width: 1720px; }
@@ -1514,13 +1748,6 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 @media (max-height: 520px) and (orientation: landscape) {
   .home-games { margin-bottom: 8px; }
   .home-games .home-back, .home-games .home-back:not([aria-pressed="true"]) { min-height: 44px; }
-  .mode-grid { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
-  .mode-card { gap: 6px; padding: 8px 6px; }
-  .mode-card .mode-text, .mode-card.mode-computer .mode-text { display: none; }
-  .mode-art, .mode-computer .mode-art { width: 46px; }
-  .mode-card.mode-computer { grid-column: span 2; flex-wrap: nowrap; gap: 10px; padding: 8px 10px; }
-  .mode-card .mode-title, .mode-card.mode-computer .mode-title { margin: 0; font-size: .86rem; }
-  .mode-cta, .mode-computer .mode-cta { flex: 0 0 auto; min-width: 0; min-height: 44px; padding: 6px 14px; font-size: .86rem; }
   .intro-seat { width: 54px; }
   .intro-player { gap: 3px; }
   .intro-name { font-size: .82rem; }
@@ -1539,7 +1766,7 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 html[data-fx="low"] .home-lamp i { display: none; }
 html[data-fx="low"] :is(.mode-card, .selection-card, .wallet-chip, .lobby-panel, .lobby-bar, .daily-new, .level-number, .home-games, .home-back, .ui-button, .ui-dialog, footer.game-hud, .camera-zoom.game-hud, .hud-action, .game-notice, .shot-callout) { background-image: none; }
 @media (prefers-reduced-motion: reduce) {
-  .mode-card, .selection-card, .wallet-chip, .hud-action, .avatar-choice, .tone-swatch::before, .mode-art .art, .game-ball, .mode-cta, .ui-button, .home-back, .quick-play, .daily-play { transition: none; }
+  .mode-card, .selection-card, .wallet-chip, .hud-action, .avatar-choice, .tone-swatch::before, .mode-art > svg, .showdown-art > svg, .game-ball, .mode-cta, .ui-button, .home-back, .quick-play, .daily-play { transition: none; }
   .mode-card, .selection-card, .hud-action { transform: none; }
 }
 /* Phones: both plates wear the same plate; the player at the table is marked only by an underline,

@@ -39,3 +39,15 @@ export function inviteUrl() {
   url.hash = '';
   return url;
 }
+
+/** Links that leave the game (the privacy policy) open in the player's own browser, never over the game in the app's window. */
+export function installExternalLinks() {
+  if (!isNative) return;
+  document.addEventListener('click', event => {
+    const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[data-external]');
+    if (!link) return;
+    event.preventDefault();
+    void import('@tauri-apps/plugin-opener').then(({ openUrl }) => openUrl(link.href))
+      .catch(error => console.warn('CueMasters could not open a web page.', error));
+  });
+}

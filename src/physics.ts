@@ -196,14 +196,52 @@ export function nineBallRack(random?: () => number): Ball[] {
 
 // spinX/spinZ are the horizontal surface speeds produced by rotation, in m/s.
 // sideSpin is angular velocity about the vertical axis, in radians/s.
-export const rollingDeceleration = 0.25;
+export const rollingDeceleration = 0.21;
 const slidingDeceleration = 1.96;
 const ballRestitution = 0.96;
-const cushionRestitution = 0.78;
 const stopSpeed = 0.005;
-export const maxShotSpeed = 4.3;
-export const maxBallSpeed = 8;
-export const shotSpeed = (power: number) => maxShotSpeed * Math.max(0, Math.min(1, Number.isFinite(power) ? power : 0)) ** 1.35;
+export const maxShotSpeed = 6.6;
+export const maxBallSpeed = 9;
+/** Saved games and online play refuse a ball that spins faster than this, so it is a hard limit. */
+const maxSpin = 12;
+// A break needs far more pace than a pot. The curve keeps the lower half of the stroke for touch
+// shots and leaves the thunder for the last third of the pull.
+const strokeCurve = 1.65;
+export const shotSpeed = (power: number) => maxShotSpeed * Math.max(0, Math.min(1, Number.isFinite(power) ? power : 0)) ** strokeCurve;
+/** The stroke, from 0 to 1, that sends the cue ball off at a speed. */
+export const strokeFor = (speed: number) => Math.max(0, Math.min(1, speed / maxShotSpeed)) ** (1 / strokeCurve);
+
+// Rubber gives back most of a soft touch and less of a hard one.
+const cushionRestitution = (speed: number) => Math.max(0.7, 0.82 - 0.02 * speed);
+// The facings of a pocket are deader than a cushion, so a firm shot drops more often than it rattles out.
+const jawRestitution = 0.7;
+// Grip between two balls. Real balls have about twice this at pocket speed, which would push cut
+// shots off the line of the ghost ball; this keeps the turn small enough to see and learn.
+const ballGrip = 0.03;
+// How sharply side spin bends the cue ball's path, for each unit of spin against speed.
+const swerve = 0.2;
+
+/** Powers a player can put on a shot. They last until the balls stop. */
+export type TablePower = {
+  /** Weight of the cue ball against an object ball: above one it ploughs through a pack. */
+  heavy?: number;
+  /** Pull of the pockets on the object balls, in m/s² at the lip. */
+  magnet?: number;
+};
+/** How far from a pocket a magnet reaches, in metres. */
+export const magnetReach = 0.24;
+
+/**
+ * How far the object ball turns off the line through the two centres, in radians, when the cue
+ * ball rubs across it. `across` is the cue ball's speed over the line, `side` the speed of its
+ * surface from side spin and `along` its speed down the line. Positive turns the way it rubs.
+ */
+export function throwAngle(across: number, side: number, along: number) {
+  if (along < 1e-6) return 0;
+  return Math.atan(Math.max(-ballGrip, Math.min(ballGrip, (across + side) / (3.5 * (1 + ballRestitution) * along))));
+}
+/** Surface speed that side spin gives a struck ball, for each m/s of the shot. */
+export const sideRatio = (tipX: number) => tipX * 0.65;
 
 type Sound = (kind: 'ball' | 'rail' | 'pocket', strength: number, ball?: Ball) => void;
 type Cushion = { ax: number; az: number; bx: number; bz: number; jaw?: boolean };
@@ -299,12 +337,13 @@ export function configureTable(game: TableGame) {
 }
 configureTable('pool');
 
-export function strikeBall(ball: Ball, dx: number, dz: number, speed: number, tipX = 0, tipY = 0) {
+/** `limit` lifts the ceiling on the shot, up to the fastest any ball may travel. */
+export function strikeBall(ball: Ball, dx: number, dz: number, speed: number, tipX = 0, tipY = 0, limit = maxShotSpeed) {
   const directionLength = Math.hypot(dx, dz);
   if (!Number.isFinite(directionLength) || directionLength < 1e-10 || ball.pocketed) return;
   dx /= directionLength;
   dz /= directionLength;
-  speed = Math.max(0, Math.min(maxShotSpeed, Number.isFinite(speed) ? speed : 0));
+  speed = Math.max(0, Math.min(limit, maxBallSpeed, Number.isFinite(speed) ? speed : 0));
   tipX = Number.isFinite(tipX) ? tipX : 0;
   tipY = Number.isFinite(tipY) ? tipY : 0;
   const tipScale = Math.max(1, Math.hypot(tipX, tipY) / 0.78);
@@ -313,12 +352,12 @@ export function strikeBall(ball: Ball, dx: number, dz: number, speed: number, ti
   ball.vx = dx * speed;
   ball.vz = dz * speed;
   // Draw and follow. The tip marker reaches 78% of the radius, past where a real tip would miscue
-  // (about half the radius, which gives about 1.25x the ball's speed at the cloth). 1.3 puts the edge of
-  // the marker just past that: a medium stroke with full draw comes back about a metre, and only a
-  // full-power screw from close range crosses the table. (1.8 sent most hard draw shots the full length.)
-  ball.spinX = dx * speed * tipY * 1.3;
-  ball.spinZ = dz * speed * tipY * 1.3;
-  ball.sideSpin = -tipX * speed * 0.65 / radius;
+  // (about half the radius, which gives about 1.25x the ball's speed at the cloth). 0.85 keeps the edge of
+  // the marker inside that: a medium stroke with full draw comes back a little over a metre, and only a
+  // full-power screw from close range crosses the table.
+  ball.spinX = dx * speed * tipY * 0.85;
+  ball.spinZ = dz * speed * tipY * 0.85;
+  ball.sideSpin = -sideRatio(tipX) * speed / radius;
 }
 
 function guardBall(ball: Ball) {
@@ -331,7 +370,7 @@ function guardBall(ball: Ball) {
   const scale = Math.max(1, Math.hypot(ball.vx, ball.vz) / maxBallSpeed);
   ball.vx /= scale;
   ball.vz /= scale;
-  const spinScale = Math.max(1, Math.hypot(ball.spinX, ball.spinZ) / (maxBallSpeed * 1.5));
+  const spinScale = Math.max(1, Math.hypot(ball.spinX, ball.spinZ) / maxSpin);
   ball.spinX /= spinScale;
   ball.spinZ /= spinScale;
   ball.sideSpin = Math.max(-200, Math.min(200, ball.sideSpin));
@@ -343,12 +382,12 @@ function guardBall(ball: Ball) {
   if (Math.abs(ball.x) > xLimit) {
     const side = Math.sign(ball.x);
     ball.x = side * xLimit;
-    if (ball.vx * side > 0) ball.vx *= -cushionRestitution;
+    if (ball.vx * side > 0) ball.vx *= -cushionRestitution(Math.abs(ball.vx));
   }
   if (Math.abs(ball.z) > zLimit) {
     const side = Math.sign(ball.z);
     ball.z = side * zLimit;
-    if (ball.vz * side > 0) ball.vz *= -cushionRestitution;
+    if (ball.vz * side > 0) ball.vz *= -cushionRestitution(Math.abs(ball.vz));
   }
 }
 
@@ -398,13 +437,24 @@ function cushionContact(ball: Ball, cushion: Cushion, sound?: Sound) {
   const normalSpeed = ball.vx * nx + ball.vz * nz;
   if (normalSpeed >= 0) return;
   const impactSpeed = -normalSpeed;
-  const impulse = -(1 + cushionRestitution) * normalSpeed;
+  const impulse = (1 + (cushion.jaw ? jawRestitution : cushionRestitution(impactSpeed))) * impactSpeed;
   sound?.('rail', impactSpeed);
   ball.vx += nx * impulse;
   ball.vz += nz * impulse;
+  // The nose grips the ball above its middle. It takes most of the roll that was driving the ball
+  // into the rail and sets it rolling back out, so a bank runs on instead of dying off the cushion.
+  // A facing leaves the roll alone: it is what carries a ball that touches one on into the pocket.
+  if (!cushion.jaw) {
+    const roll = ball.spinX * nx + ball.spinZ * nz;
+    const rebound = 0.2 * roll + 0.4 * (impulse - impactSpeed);
+    // A ball that only brushes the rail keeps running along it, as one hugging the cushion should.
+    const grip = Math.max(0, Math.min(1, (impactSpeed - 0.15) / 0.5));
+    ball.spinX += nx * (rebound - roll) * grip;
+    ball.spinZ += nz * (rebound - roll) * grip;
+  }
   const tx = -nz, tz = nx;
   const slip = ball.vx * tx + ball.vz * tz + radius * ball.sideSpin;
-  const maxFriction = 0.12 * impulse;
+  const maxFriction = (cushion.jaw ? 0.1 : 0.14) * impulse;
   const friction = Math.max(-maxFriction, Math.min(maxFriction, -slip / 3.5));
   ball.vx += tx * friction;
   ball.vz += tz * friction;
@@ -446,16 +496,141 @@ function dropIntoPocket(ball: Ball, sound?: Sound) {
 }
 
 type RailContact = (ball: Ball, cueContactMade: boolean) => void;
-type BallContact = (first: number, second: number) => void;
+type BallContact = (first: number, second: number, speed: number) => void;
 /** A ball struck a pocket jaw. Reported only: it changes nothing about the contact. */
 type JawContact = (ball: Ball) => void;
 
-function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact) {
-  for (const ball of balls) {
+/** Side spin on the cue ball grips the cloth and carries it round in a gentle curve. */
+function bendPath(cue: Ball, dt: number) {
+  const speed = Math.hypot(cue.vx, cue.vz);
+  if (speed < 0.15) return;
+  const ratio = Math.max(-0.6, Math.min(0.6, radius * cue.sideSpin / speed));
+  const turn = -ratio * swerve * speed * dt;
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  // Only the heading changes: the ball gains nothing, and its roll turns with it.
+  [cue.vx, cue.vz] = [cue.vx * cos + cue.vz * sin, cue.vz * cos - cue.vx * sin];
+  [cue.spinX, cue.spinZ] = [cue.spinX * cos + cue.spinZ * sin, cue.spinZ * cos - cue.spinX * sin];
+}
+
+/** Moves the cue ball over open cloth, touching nothing: the path an aim guide can promise. */
+export function glide(cue: Ball, dt: number) {
+  if (cue.sideSpin) bendPath(cue, dt);
+  clothFriction(cue, dt);
+  cue.x += cue.vx * dt;
+  cue.z += cue.vz * dt;
+}
+
+/** Draws an object ball that is close to a pocket towards it, resting balls included. */
+function pullToPocket(ball: Ball, strength: number, dt: number) {
+  for (const pocket of pockets) {
+    const dx = pocket.x - ball.x, dz = pocket.z - ball.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > magnetReach || distance < 1e-6) continue;
+    // A ball at rest needs a nudge to get past the grip of the cloth.
+    const resting = Math.hypot(ball.vx, ball.vz) < 0.02;
+    const pull = Math.max(resting ? 0.03 : 0, strength * (1 - 0.6 * distance / magnetReach) * dt) / distance;
+    ball.vx += dx * pull;
+    ball.vz += dz * pull;
+    ball.spinX += dx * pull;
+    ball.spinZ += dz * pull;
+    return;
+  }
+}
+
+/** Throws every object ball near a point outwards. Returns the balls it moved. */
+export function blast(balls: Ball[], x: number, z: number, strength: number, reach = 0.5) {
+  const moved: number[] = [];
+  balls.forEach((ball, index) => {
+    if (!index || ball.pocketed) return;
+    const dx = ball.x - x, dz = ball.z - z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > reach || distance < 1e-6) return;
+    const kick = strength * (1 - 0.75 * distance / reach) / distance;
+    ball.vx += dx * kick;
+    ball.vz += dz * kick;
+    guardBall(ball);
+    moved.push(index);
+  });
+  return moved;
+}
+
+type PackContact = { a: number; b: number; nx: number; nz: number; push: number };
+/** Balls this close together feel a hard hit on any one of them at the same instant, in metres. */
+const packGap = 0.0032;
+/** A squeezed pack gives back less than two clean balls, or the cue ball would fly back up the table. */
+const packRestitution = 0.78;
+
+/**
+ * A hard hit on balls that touch each other. Passing it on one pair at a time sends it straight
+ * down the outside rows and leaves the middle of a rack standing still. Here the whole pack takes
+ * the hit together, squeezes, and springs apart, so a break opens every ball.
+ */
+function burstPack(balls: Ball[], cueWeight: number, onHit: (contact: PackContact, speed: number) => void) {
+  const reach = 2 * radius + packGap;
+  const contacts: PackContact[] = [];
+  let hit = 0;
+  for (let i = 0; i < balls.length; i++) {
+    const a = balls[i];
+    if (a.pocketed) continue;
+    for (let j = i + 1; j < balls.length; j++) {
+      const b = balls[j];
+      if (b.pocketed) continue;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+      const distance = Math.hypot(dx, dz);
+      if (distance > reach || distance < 1e-6) continue;
+      const nx = dx / distance, nz = dz / distance;
+      const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+      if (distance <= 2 * radius) hit = Math.max(hit, closing);
+      contacts.push({ a: i, b: j, nx, nz, push: 0 });
+    }
+  }
+  if (hit < 0.8 || contacts.length < 3) return;
+  const weightOf = (index: number) => index ? 1 : cueWeight;
+  const press = (contact: PackContact, push: number) => {
+    const a = balls[contact.a], b = balls[contact.b];
+    const pa = push / weightOf(contact.a), pb = push / weightOf(contact.b);
+    a.vx -= pa * contact.nx;
+    a.vz -= pa * contact.nz;
+    b.vx += pb * contact.nx;
+    b.vz += pb * contact.nz;
+  };
+  // Squeeze until nothing closes any more, then give the same pushes back.
+  for (let sweep = 0; sweep < 24; sweep++) {
+    let largest = 0;
+    // Alternate the direction so neither side of the rack is always served first.
+    for (let k = 0; k < contacts.length; k++) {
+      const contact = contacts[sweep % 2 ? contacts.length - 1 - k : k];
+      const a = balls[contact.a], b = balls[contact.b];
+      const closing = (a.vx - b.vx) * contact.nx + (a.vz - b.vz) * contact.nz;
+      const push = Math.max(-contact.push, closing / (1 / weightOf(contact.a) + 1 / weightOf(contact.b)));
+      contact.push += push;
+      largest = Math.max(largest, Math.abs(push));
+      press(contact, push);
+    }
+    if (largest < 0.002) break;
+  }
+  for (const contact of contacts) {
+    if (contact.push < 1e-6) continue;
+    onHit(contact, contact.push * (1 / weightOf(contact.a) + 1 / weightOf(contact.b)));
+    press(contact, contact.push * packRestitution);
+  }
+}
+
+function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact, power?: TablePower) {
+  const cueWeight = power?.heavy ?? 1;
+  const openX = noseX - 2 * radius, openZ = noseZ - 2 * radius;
+  let fastest = 0;
+  for (let index = 0; index < balls.length; index++) {
+    const ball = balls[index];
     if (ball.pocketed) continue;
     if (dropIntoPocket(ball, sound)) continue;
+    if (index && power?.magnet) pullToPocket(ball, power.magnet, dt);
     const { spinX, spinZ, sideSpin } = ball;
+    if (!index && sideSpin) bendPath(ball, dt);
+    if (!ball.vx && !ball.vz && !spinX && !spinZ && !sideSpin) continue;
     clothFriction(ball, dt);
+    fastest = Math.max(fastest, Math.abs(ball.vx), Math.abs(ball.vz));
     // Use angular velocity at the cloth, including the transition from skid to roll.
     rotateBall(ball, (spinZ + ball.spinZ) / (2 * radius),
       (sideSpin + ball.sideSpin) / 2, -(spinX + ball.spinX) / (2 * radius), dt);
@@ -463,18 +638,44 @@ function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound
     ball.z += ball.vz * dt;
     dropIntoPocket(ball, sound);
   }
-  // Revisit contacts so a packed rack transmits impulses during the same step.
+  if (fastest > 0.55) burstPack(balls, cueWeight, ({ a, b }, speed) => {
+    if (a === 0) firstContact ??= b;
+    if (speed < 0.05) return;
+    sound?.('ball', speed);
+    onContact?.(a, b, speed);
+  });
+  // Revisit contacts so touching balls pass impulses on during the same step.
   for (let iteration = 0; iteration < 6; iteration++) {
+    let touched = false;
     for (let i = 0; i < balls.length; i++) {
       const a = balls[i];
       if (a.pocketed) continue;
       for (let j = i + 1; j < balls.length; j++) {
         const b = balls[j];
         if (b.pocketed) continue;
-        const dx = b.x - a.x, dz = b.z - a.z;
+        let dx = b.x - a.x, dz = b.z - a.z;
         const squared = dx * dx + dz * dz;
         if (squared > 4 * radius * radius) continue;
-        const distance = Math.sqrt(squared);
+        touched = true;
+        let distance = Math.sqrt(squared);
+        // Two fast balls are found already overlapping, and the line between them has turned by then.
+        // Go back to the moment they touched, so a cut leaves on the line the player aimed.
+        const wx = b.vx - a.vx, wz = b.vz - a.vz;
+        const along = dx * wx + dz * wz, pace = wx * wx + wz * wz;
+        let late = 0;
+        if (along < 0 && pace > 0.0025) {
+          late = (along + Math.sqrt(along * along + pace * (4 * radius * radius - squared))) / pace;
+          if (late > dt * 1.5) late = 0;
+        }
+        if (late) {
+          dx -= wx * late;
+          dz -= wz * late;
+          distance = Math.hypot(dx, dz);
+          a.x -= a.vx * late;
+          a.z -= a.vz * late;
+          b.x -= b.vx * late;
+          b.z -= b.vz * late;
+        }
         const nx = distance ? dx / distance : 1, nz = distance ? dz / distance : 0;
         const correction = (2 * radius - distance) / 2;
         a.x -= nx * correction;
@@ -485,29 +686,55 @@ function substep(balls: Ball[], dt: number, firstContact?: number, sound?: Sound
         if (closing <= 1e-8) continue;
         if (i === 0) firstContact ??= j;
         sound?.('ball', closing);
-        onContact?.(i, j);
+        onContact?.(i, j, closing);
+        // Shares of the impulse. Two equal balls split it in half; a heavy cue ball keeps going.
+        const weight = i ? 1 : cueWeight;
+        const shareA = 2 / (1 + weight), shareB = 2 * weight / (1 + weight);
         const impulse = closing * (1 + ballRestitution) / 2;
-        a.vx -= impulse * nx;
-        a.vz -= impulse * nz;
-        b.vx += impulse * nx;
-        b.vz += impulse * nz;
+        a.vx -= impulse * shareA * nx;
+        a.vz -= impulse * shareA * nz;
+        b.vx += impulse * shareB * nx;
+        b.vz += impulse * shareB * nz;
+        // The balls rub as they touch. A cut or side spin turns the object ball a little and
+        // passes on some spin; each ball answers through its weight and its roll, 1 + 5/2.
+        const tx = -nz, tz = nx;
+        const grip = ballGrip * impulse;
+        const slip = (a.vx - b.vx) * tx + (a.vz - b.vz) * tz - radius * (a.sideSpin + b.sideSpin);
+        const rub = Math.max(-grip, Math.min(grip, slip / 7));
+        a.vx -= rub * tx;
+        a.vz -= rub * tz;
+        b.vx += rub * tx;
+        b.vz += rub * tz;
+        a.sideSpin += 2.5 * rub / radius;
+        b.sideSpin += 2.5 * rub / radius;
+        // Then on again for the time since they touched.
+        a.x += a.vx * late;
+        a.z += a.vz * late;
+        b.x += b.vx * late;
+        b.z += b.vz * late;
       }
     }
     for (const ball of balls) {
-      if (ball.pocketed || dropIntoPocket(ball, sound)) continue;
+      if (ball.pocketed) continue;
+      // Every cushion and pocket lies outside this line, and most balls are well inside it.
+      if (Math.abs(ball.x) < openX && Math.abs(ball.z) < openZ) continue;
+      if (dropIntoPocket(ball, sound)) continue;
       for (const cushion of cushions) {
         if (!cushionContact(ball, cushion, sound)) continue;
+        touched = true;
         if (cushion.jaw) onJaw?.(ball);
         else onRail?.(ball, firstContact !== undefined);
       }
       if (dropIntoPocket(ball, sound)) continue;
       guardBall(ball);
     }
+    // Nothing met anything, so another look would find the same.
+    if (!touched) break;
   }
   return firstContact;
 }
 
-export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact) {
+export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailContact, onContact?: BallContact, onJaw?: JawContact, power?: TablePower) {
   if (!Number.isFinite(dt) || dt <= 0) return;
   dt = Math.min(dt, 0.1);
   for (const ball of balls) guardBall(ball);
@@ -518,7 +745,7 @@ export function step(balls: Ball[], dt: number, sound?: Sound, onRail?: RailCont
   const count = Math.max(1, Math.ceil(dt / Math.min(1 / 300, radius * 0.2 / Math.max(fastest, 0.01))));
   let firstContact: number | undefined;
   for (let i = 0; i < count; i++) {
-    firstContact = substep(balls, dt / count, firstContact, sound, onRail, onContact, onJaw);
+    firstContact = substep(balls, dt / count, firstContact, sound, onRail, onContact, onJaw, power);
   }
   return firstContact;
 }

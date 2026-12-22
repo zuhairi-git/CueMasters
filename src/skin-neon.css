@@ -201,7 +201,7 @@
 [data-experience=neon] .accolade[data-tier="silver"] { --medal: #aeb8c8; }
 [data-experience=neon] .accolade[data-tier="gold"] { --medal: #e3c27a; }
 [data-experience=neon] .accolade:not([data-tier="none"]) .tier-mark { border: 2px solid var(--medal); background: var(--pane-strong); box-shadow: inset 0 0 0 5px var(--pane-strong), inset 0 0 0 20px var(--medal), 0 0 10px var(--halo); }
-[data-experience=neon] .wallet-stat .art, [data-experience=neon] .mode-art .art, [data-experience=neon] .game-ball { filter: none; }
+[data-experience=neon] .wallet-stat .art, [data-experience=neon] .game-ball { filter: none; }
 [data-experience=neon] :is(.wallet-stat strong, footer.game-hud #powerValue, #shotClock, .zoom-value, .result-reward, .selection-number) { font-family: var(--mono); letter-spacing: 0; }
 [data-experience=neon] .home-kicker, [data-experience=neon][data-theme] .home-backdrop[data-background] ~ .city-picker-content .home-kicker { border-color: var(--brass-lo); border-radius: 4px; color: var(--ink-gold); }
 [data-experience=neon] .home-games .home-back[aria-pressed="true"] { background-image: none; }
@@ -211,8 +211,14 @@
 [data-experience=neon] .mode-online { --ring: var(--brass); }
 [data-experience=neon] .mode-challenges { --ring: var(--ring-2); }
 [data-experience=neon] .mode-training { --ring: var(--ring-4); }
-[data-experience=neon] .mode-art { background-color: var(--pane-strong); background-image: none; box-shadow: 0 0 0 1.5px var(--ring), 0 0 16px var(--halo); }
-[data-experience=neon] .mode-card.mode-computer .mode-title { color: var(--ink); }
+[data-experience=neon] .mode-rush { --ring: var(--ink-link); }
+[data-experience=neon] .mode-art { border-color: var(--ring); background-color: var(--pane-strong); }
+[data-experience=neon] .mode-art::after { content: none; }
+[data-experience=neon] .showdown-card .mode-title { font-weight: 600; letter-spacing: .08em; }
+[data-experience=neon] .showdown-face { box-shadow: 0 0 0 2px var(--brass), 0 0 16px var(--halo); }
+/* Calm by design: the lobby's cards and pictures are simply there. */
+[data-experience=neon] .screen:not([hidden]) :is(.mode-card, .showdown-face, .showdown-card .mode-cta), [data-experience=neon]:root .screen:not([hidden]) .showdown-art > svg { animation: none; }
+[data-experience=neon] .mode-card:hover :is(.mode-art, .showdown-art) > svg { transform: none; }
 [data-experience=neon] .mode-cta { background-image: none; }
 
 /* ---------- Keys ---------- */
@@ -256,7 +262,6 @@
 [data-experience=neon]:where([data-layout^="phone"]) header.game-hud > #score { background-image: none; }
 
 /* ---------- Over the table ---------- */
-[data-experience=neon] #svgTable { background: radial-gradient(ellipse at 50% 45%, var(--page-glow), var(--page) 76%); }
 [data-experience=neon] .shot-callout:not([hidden]), [data-experience=neon] .shot-callout:not([data-tone="great"]) { border-color: var(--brass-lo); border-radius: var(--radius); background-image: none; box-shadow: 0 0 18px var(--halo), 0 10px 22px rgba(0, 0, 0, .45); text-shadow: none; }
 [data-experience=neon] .shot-callout[data-tone="great"]:not([hidden]) { border-color: var(--plate-fill); background-image: none; }
 [data-experience=neon] .match-intro:not([hidden]) { background: radial-gradient(ellipse at center, var(--intro-wash), var(--intro-edge) 76%); color: var(--ink); }
@@ -277,3 +282,7 @@
 [data-experience=neon] :is(.result-xp-total, .result-level-coins) { font-family: var(--mono); letter-spacing: 0; }
 [data-experience=neon] .victory-flash { display: none; }
 [data-experience=neon] .avatar-illustration { background: var(--control); }
+
+/* A duel adds no motion here: the bars jump and the figures stand still. */
+[data-experience=neon] .duel-health::after { transition: none; }
+[data-experience=neon] .duel-blow { animation: none; transform: translate(-50%, 0); }

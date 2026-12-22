@@ -189,6 +189,16 @@ A solo score attack on the pool table. Fifteen balls, the cue ball in hand behin
 - Clearing the table pays 250 × lives left and re-racks with fresh multipliers; the run carries on.
 - The game ends when the last life goes. The best five scores per world are kept.
 
+### 3.7b Showdown (headline mode)
+
+Why: a rack against the computer has no stakes until the last ball. A duel gives every pot a visible result,
+every visit a rising curve and every game an opponent with a face.
+
+- Balls 1 to 9, any ball in any order. Health instead of racks: damage per pot, times the heat of the visit.
+- Marked balls make the choice of shot matter; powers give a comeback and one big moment every few visits.
+- Losing is quick and cheap (no coins at stake), winning opens the next boss. No timers and nothing to buy.
+- Balance is measured by playing whole duels on the real physics; the target win rates are in `src/showdown.ts`.
+
 ### 3.8 Phones in both orientations
 
 - One layout source of truth (`src/layout.ts`): `phone-portrait` (width ≤ 600 px), `phone-landscape`

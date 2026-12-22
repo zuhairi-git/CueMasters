@@ -74,7 +74,7 @@
 /* ---------- Home ---------- */
 .city-picker-content { max-width: 1180px; padding-block: clamp(4px, 4vh, 48px); }
 .home-header {
-  margin-bottom: clamp(14px, 3vh, 30px);
+  margin-bottom: clamp(12px, 2vh, 26px);
 }
 .home-wallet:empty { display: none; }
 .wallet-chip {
@@ -107,10 +107,10 @@
   letter-spacing: .02em;
   text-transform: uppercase;
 }
-.city-picker h1 { margin-bottom: 8px; font-size: clamp(2rem, 6.2vw, 4.2rem); line-height: 1; }
+.city-picker h1 { margin-bottom: 8px; font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1; }
 .home-tagline {
   max-width: 44ch;
-  margin: 0 auto clamp(14px, 2.6vh, 26px);
+  margin: 0 auto clamp(12px, 2vh, 20px);
   color: #dfe8f7;
   text-align: center;
   text-wrap: balance;
@@ -161,46 +161,6 @@
 }
 .home-games [aria-pressed="true"]::after { display: none; }
 
-.mode-grid { gap: clamp(10px, 1.6vw, 18px); }
-@media (min-width: 1000px) { .mode-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
-.mode-card {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(16px, 2.2vw, 26px);
-  border: 1px solid color-mix(in srgb, var(--mode-accent) 40%, transparent);
-  border-radius: 22px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--mode-accent) 17%, var(--panel)), var(--panel) 64%);
-  box-shadow: inset 0 1px #ffffff1f, 0 18px 40px #00000066;
-  transition: transform .18s ease-out, box-shadow .18s ease-out, border-color .18s ease-out;
-}
-.mode-card > * { position: relative; }
-@media (hover: hover) {
-  .mode-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--mode-accent);
-    box-shadow: inset 0 1px #ffffff1f, 0 0 0 1px var(--mode-accent), 0 24px 50px #00000080;
-  }
-}
-.mode-icon {
-  width: 58px;
-  height: 58px;
-  border: 0;
-  border-radius: 18px;
-  background: linear-gradient(160deg, var(--mode-accent), color-mix(in srgb, var(--mode-accent) 58%, #000));
-  color: #0b1424;
-  box-shadow: inset 0 1px #ffffff80, 0 8px 18px color-mix(in srgb, var(--mode-accent) 32%, transparent);
-}
-[data-theme="ivory"] .mode-icon { color: #0b1424; }
-.mode-icon svg { stroke-width: 2; }
-.mode-card .mode-title {
-  margin-top: 18px;
-  font-family: var(--display);
-  font-size: clamp(1.15rem, 1.9vw, 1.5rem);
-  font-weight: 700;
-  letter-spacing: .03em;
-  text-transform: uppercase;
-}
-.mode-card .mode-text { margin: 10px 0 0; font-size: .92rem; line-height: 1.45; }
 .home-links .home-back { border-radius: 999px; padding-inline: 18px; }
 #resumeMatch { border-color: var(--accent); color: var(--accent); }
 
@@ -418,10 +378,6 @@ button.selection-card:active { transform: scale(.985); }
 /* ---------- Devices ---------- */
 /* Phones */
 @media (max-width: 680px) {
-  .mode-card { padding: 14px; gap: 6px 14px; border-radius: 18px; }
-  .mode-icon { width: 50px; height: 50px; border-radius: 15px; grid-row: 1 / span 2; align-self: center; }
-  .mode-card .mode-title { margin-top: 0; padding-right: 30px; font-size: 1.12rem; }
-  .mode-card .mode-text { margin: 0; padding-right: 30px; font-size: .86rem; }
   .home-links { gap: 8px; margin-top: 18px; }
   .home-links .home-back { flex: 1 1 auto; }
   .selection-copy { padding: 13px 15px 15px; }
@@ -438,19 +394,10 @@ button.selection-card:active { transform: scale(.985); }
   .city-picker h1 { margin-bottom: 8px; font-size: 1.5rem; }
   .home-games { margin-bottom: 10px; }
   .home-games .home-back { min-height: 38px; }
-  .mode-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .mode-card { display: flex; padding: 10px; border-radius: 16px; }
-  .mode-card .mode-text { display: none; }
-  .mode-icon { width: 38px; height: 38px; border-radius: 12px; }
-  .mode-card .mode-title { margin: 8px 0 0; font-size: .92rem; }
   .home-links { margin-top: 10px; }
   .city-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .match-intro .intro-title { font-size: clamp(1.6rem, 9vh, 2.6rem); }
   .intro-card { gap: 7px; }
-}
-/* Tablets */
-@media (min-width: 681px) and (max-width: 999px) {
-  .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Large desktops and TVs */
 @media (min-width: 1600px) {
@@ -466,7 +413,7 @@ button.selection-card:active { transform: scale(.985); }
 @media (prefers-reduced-motion: reduce) {
   .shot-callout:not([hidden]), .match-intro:not([hidden]), .intro-card, .intro-hint, .game-notice:not([hidden]),
   .result-stars .star.earned, .result-trophy:not([hidden]) { animation: none; }
-  .mode-card, .selection-card, .ui-button, .home-action, .home-back { transition: none; }
+  .selection-card, .ui-button, .home-action, .home-back { transition: none; }
 }
 
 /* ---------- Match header: three thin strips ---------- */

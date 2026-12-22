@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fakeCanvas } from './fake-canvas.mjs';
 import { loadSource } from './load-source.mjs';
 const { isTvBrowser, shouldAskAboutTv } = await loadSource('tv-detection');
-const { TvTable, tvViewport } = await loadSource('tv-table');
+const { StageTable } = await loadSource('stage');
+const { useSurfaces } = await loadSource('stage-canvas');
+const { stageViewport } = await loadSource('stage-view');
+useSurfaces((w, h) => fakeCanvas(w, h));
 const { rack, width, length } = await loadSource('physics');
 const { careerTable, challengeTable } = await loadSource('table-finishes');
 
@@ -30,36 +34,34 @@ test('the TV prompt respects both saved answers and never assumes desktop is a T
 
 test('TV table fits between HUD surfaces in landscape and portrait', () => {
   for (const [w, h, top, bottom] of [[1920, 1080, 180, 950], [3840, 2160, 200, 1960], [720, 1280, 210, 1120]]) {
-    const view = tvViewport(w, h, top, bottom);
+    const view = stageViewport(w, h, top, bottom);
     const tableW = (view.landscape ? length : width) + 0.30;
     const tableH = (view.landscape ? width : length) + 0.30;
-    assert.ok(view.cx - tableW * view.scale / 2 >= 0);
-    assert.ok(view.cx + tableW * view.scale / 2 <= w);
-    assert.ok(view.cy - tableH * view.scale / 2 >= top);
-    assert.ok(view.cy + tableH * view.scale / 2 <= bottom);
+    assert.ok(view.cx - tableW * view.scale / 2 >= -1e-8);
+    assert.ok(view.cx + tableW * view.scale / 2 <= w + 1e-8);
+    assert.ok(view.cy - tableH * view.scale / 2 >= top - 1e-8);
+    assert.ok(view.cy + tableH * view.scale / 2 <= bottom + 1e-8);
   }
 });
 test('the compatibility table also frames between side rails on a phone held sideways', () => {
   for (const [w, h, top, bottom, left, right] of [[844, 390, 56, 382, 127, 717], [667, 375, 52, 367, 80, 571]]) {
-    const view = tvViewport(w, h, top, bottom, left, right);
+    const view = stageViewport(w, h, top, bottom, 1, left, right);
     assert.equal(view.landscape, true);
     assert.equal(view.cx, (left + right) / 2);
-    assert.ok(view.cx - (length + 0.30) * view.scale / 2 >= left);
-    assert.ok(view.cx + (length + 0.30) * view.scale / 2 <= right);
-    assert.ok(view.cy + (width + 0.30) * view.scale / 2 <= bottom);
+    assert.ok(view.cx - (length + 0.30) * view.scale / 2 >= left - 1e-8);
+    assert.ok(view.cx + (length + 0.30) * view.scale / 2 <= right + 1e-8);
+    assert.ok(view.cy + (width + 0.30) * view.scale / 2 <= bottom + 1e-8);
   }
-  assert.deepEqual(tvViewport(1920, 1080, 180, 950), tvViewport(1920, 1080, 180, 950, 0, 1920));
+  assert.deepEqual(stageViewport(1920, 1080, 180, 950), stageViewport(1920, 1080, 180, 950, 1, 0, 1920));
 });
 test('TV renderer uses only Canvas 2D, caps its buffer, and preserves game state', () => {
   const requests = [];
-  const context = new Proxy({}, {
-    get: (_target, key) => key === 'fillStyle' ? '#ffffff' : (...args) => {
-      for (const value of args) if (typeof value === 'number') assert.ok(Number.isFinite(value), String(key));
-    },
-    set: (_target, key, value) => { if (key === 'fillStyle' || key === 'strokeStyle') assert.equal(typeof value, 'string'); return true; },
-  });
-  const canvas = { width: 0, height: 0, getContext: type => { requests.push(type); return context; } };
-  const renderer = new TvTable(canvas);
+  const canvas = fakeCanvas(0, 0);
+  const { context } = canvas;
+  canvas.getContext = type => { requests.push(type); return context; };
+  const renderer = new StageTable(canvas);
+  renderer.clock = () => 0;
+  renderer.setQuality('TV');
   renderer.resize(3840, 2160, 200, 1960);
   assert.ok(canvas.width <= 1920 && canvas.height <= 1080);
   for (const snooker of [false, true]) {
@@ -78,7 +80,7 @@ test('TV renderer uses only Canvas 2D, caps its buffer, and preserves game state
 });
 
 test('compatibility table pointer coordinates match balls and pockets at every orientation', () => {
-  const renderer = new TvTable({ getContext: () => ({}) });
+  const renderer = new StageTable(fakeCanvas());
   for (const [w, h] of [[1920, 1080], [3840, 2160], [720, 1280]]) {
     renderer.resize(w, h, 160, h - 140);
     for (const [x, z] of [[0, -0.65], [0.2, 0.4]]) {

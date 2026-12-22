@@ -16,7 +16,7 @@ type Highlight = typeof highlightKinds[number];
 export interface MatchSummary {
   matchId: string;            // idempotency key; minted per match and saved with it
   game: 'pool' | 'nineball' | 'snooker';
-  mode: 'career' | 'training' | 'casual' | 'online' | 'challenge' | 'daily' | 'rush' | 'quick';
+  mode: 'career' | 'training' | 'casual' | 'online' | 'challenge' | 'daily' | 'rush' | 'quick' | 'showdown';
   won: boolean | null;        // null when nobody local can win (hot-seat practice)
   vsComputer: boolean;
   difficulty?: number;        // 0..4 (Beginner..Expert)

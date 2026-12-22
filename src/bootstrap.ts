@@ -9,7 +9,7 @@ import { applyLobbyBackdrop, applyPanel } from './lobby-backdrop';
 import { installAppSettings, setTvPreference, tvPreference } from './app-settings';
 import { setupPwa } from './pwa';
 import { installFeel } from './feel';
-import { isNative, wakeOnlineService } from './platform';
+import { installExternalLinks, isNative, wakeOnlineService } from './platform';
 import { experience, experienceChosen, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { pageInHistory } from './page-state';
@@ -53,6 +53,7 @@ async function start() {
   applyLobbyBackdrop();
   applyPanel();
   installFeel();
+  installExternalLinks();
   setupPwa();
   wakeOnlineService();
   if (isNative) {

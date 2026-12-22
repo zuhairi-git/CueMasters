@@ -135,3 +135,12 @@ test('the new static settings text has a Finnish translation', () => {
     assert.ok(html.includes(escaped) || html.includes(text), `index.html no longer shows "${text}"`);
   }
 });
+
+test('the privacy policy is linked inside the game, and the app may open only that page', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const about = page.match(/<fieldset id="aboutSettings">[\s\S]*?<\/fieldset>/)?.[0] ?? '';
+  const links = [...about.matchAll(/<a [^>]*href="([^"]+)"[^>]*data-external>/g)].map(match => match[1]);
+  assert.deepEqual(links, ['https://centerux.com/privacy/']);
+  const capability = JSON.parse(await readFile(new URL('../src-tauri/capabilities/web-links.json', import.meta.url), 'utf8'));
+  assert.deepEqual(capability.permissions[0].allow.map(entry => entry.url), links);
+});

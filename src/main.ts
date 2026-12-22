@@ -14,15 +14,15 @@ import { art, icon, star } from './icons';
 import { openAppSettings, saveSoundPreference, soundPreference, tvPreference } from './app-settings';
 import { installSettingsTabs, setSwitch } from './settings-tabs';
 import { RemoteShot, remoteKey, remotePlacement } from './tv-controls';
-import { SvgTable } from './svg-table';
-import { TvTable, calledPocketBorderWidth, calledPocketColor } from './tv-table';
+import { powerColors, StageTable } from './stage';
+import { calledPocketBorderWidth, calledPocketColor } from './table-state';
 import { navigateTvControls, navigateTvDialog } from './tv-dialogs';
 import { installFullscreenControl } from './fullscreen';
 import { hudLayout, onLayoutChange } from './layout';
 import { installScreenChoice } from './orientation';
 import { isNative } from './platform';
 import { cueLength, cuePose } from './cue-geometry';
-import { directionToBall, traceShot } from './aim-guide';
+import { directionToBall, evenPath, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
 import { cities, isGame, onlineMedalName, resultMessage, type Game } from './circuit';
 import { awardCoins, careerReward, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
@@ -31,7 +31,7 @@ import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratin
 import { clearSession, gameLabel, labelGame, launch, saveSession } from './home';
 import { isWorldGateOpen, openWorldGate } from './world-gate';
 import { savedPage, savePage, savePagePanel } from './page-state';
-import { worldKey } from './experience';
+import { experience, worldKey } from './experience';
 import { world } from './worlds';
 import { difficulties, type Difficulty } from './difficulty';
 import { buildMatchSummary, cloneMatchStats, closeVisit, createMatchStats, currentVisit, lossLine, potPercent, recordShot, snookersNeeded, type Seat } from './match-stats';
@@ -43,6 +43,9 @@ import { canEaseUp, easedDifficulty, recordStageResult, stageKey, stageLosses } 
 import { showProgression, type Progression } from './result-card';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
+import { armPower, bombBlast, bossOpen, bossSpecs, ballPrize, canArm, createShowdown, fullEnergy, heatMultiplier, playShowdownShot, potDamage, powerEffect, readLadder, recordShowdown, showdownBalls, showdownCoins, showdownStars, shotPowers, specialOn, type ShotPower, type ShowdownState } from './showdown';
+import { ballWorth, createPowerBar, createSpecialMarks, healthBar, powerNames, quietWorld, specialMark, specialNames, specialText, specialsLeft } from './showdown-hud';
+import { bossFace } from './showdown-art';
 import { createRush, rushLives, scorePlace, scoreShot, type RushState } from './pocket-rush';
 import { constrainOrbit } from './camera-bounds';
 import {
@@ -57,19 +60,18 @@ import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop }
 import { chooseShot } from './opponent';
 import { requestCloudSave } from './cloud-save';
 import { ShotHighlights, ShotRecording, type ShotHighlight } from './shot-highlights';
-import { breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, poolMarks, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
+import { blast, breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, poolMarks, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
 
 // Pocket and cushion geometry differs per game, so settle it before any table is built.
 configureTable((launch.state?.snooker ?? ('game' in launch.mode && launch.mode.game === 'snooker')) ? 'snooker' : 'pool');
 
 const canvas = document.querySelector<HTMLCanvasElement>('#table')!;
 const tvCanvas = document.querySelector<HTMLCanvasElement>('#tvTable')!;
-const svgSurface = document.querySelector<SVGSVGElement>('#svgTable')!;
-let tvTable: TvTable | SvgTable | undefined;
 let overhead = true;
 let viewMode = false;
-let svgRenderer: SvgTable | undefined;
-let canvasRenderer: TvTable | undefined;
+/** The table seen from above: the everyday view, TV mode, and the only one on a device without WebGL. */
+let stage: StageTable | undefined;
+const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const statusText = document.querySelector<HTMLElement>('#statusText')!;
 const statusMessage = statusText.querySelector<HTMLElement>('.toast-message')!;
 const tableHelp = document.querySelector<HTMLDetailsElement>('#tableHelp')!;
@@ -189,7 +191,7 @@ function setCameraZoom(value: number) {
   if (!Number.isFinite(value)) return;
   cameraZoom = Math.max(0.65, Math.min(2.5, Math.round(value * 20) / 20));
   showZoom();
-  if (cameraZoom <= 1) svgRenderer?.resetPan();
+  if (cameraZoom <= 1) stage?.resetPan();
   syncPanControls();
   if (overhead && !viewMode) fitOverheadCamera();
   else {
@@ -274,18 +276,22 @@ const engine = (() => {
   }
 })();
 const headlessGraphics = engine instanceof NullEngine;
-function usesSvgTable() { return !tvEnabled && overhead && !viewMode; }
-function uses2dTable() { return tvEnabled || headlessGraphics || usesSvgTable(); }
+function usesStageZoom() { return !tvEnabled && overhead && !viewMode; }
+function uses2dTable() { return tvEnabled || headlessGraphics || usesStageZoom(); }
 function syncTableSurface() {
-  const svg = usesSvgTable();
-  svgSurface.toggleAttribute('hidden', !svg);
   tvCanvas.hidden = !uses2dTable();
   canvas.hidden = uses2dTable();
-  if (svg) {
-    tvTable = svgRenderer ??= new SvgTable(svgSurface);
-    svgRenderer.lean = graphicsLevel !== 'Low';
-  }
-  else if (uses2dTable()) tvTable = canvasRenderer ??= new TvTable(tvCanvas);
+  if (uses2dTable()) dressStage(stage ??= new StageTable(tvCanvas));
+}
+let stageQuality = '';
+/** Graphics level, reduced motion, and the theme colours the room round the table wears. */
+function dressStage(table: StageTable) {
+  const level = tvEnabled ? 'TV' : graphicsLevel;
+  if (stageQuality !== level) table.setQuality(level);
+  stageQuality = level;
+  table.calm = replayMotion.matches;
+  const page = getComputedStyle(document.documentElement);
+  table.tones = { page: page.getPropertyValue('--page').trim(), glow: page.getPropertyValue('--page-glow').trim() };
 }
 function activeTableCanvas() { return uses2dTable() ? tvCanvas : canvas; }
 const scene = new Scene(engine);
@@ -737,7 +743,9 @@ let venue: CareerTable | undefined;
 const challengeMode = () => mode.kind === 'challenge' || mode.kind === 'daily';
 // Pocket Rush plays by fixed arcade rules too: no settings that change the game, no re-rack, one player.
 const rushMode = () => mode.kind === 'rush';
-const isTournament = () => 'city' in mode || challengeMode() || rushMode();
+// Showdown: a duel with a champion on the pool table, each side with health to lose (showdown.ts).
+const duelMode = () => mode.kind === 'showdown';
+const isTournament = () => 'city' in mode || challengeMode() || rushMode() || duelMode();
 // The Daily Table is the challenge of its date, laid out in that day's mirror image. A stored date
 // that is not today still plays its own table: a session saved before midnight resumes as that day's.
 let dailyCache: { date: string; table: ReturnType<typeof dailyFor>; challenge: NonNullable<ReturnType<typeof getChallenge>> } | undefined;
@@ -753,14 +761,15 @@ function dailyTable() {
 const activeChallenge = () => mode.kind === 'challenge' ? getChallenge(mode.game, mode.challenge) : dailyTable()?.challenge;
 const currentGame = (): Game => snooker ? 'snooker' : nineBall ? 'nineball' : 'pool';
 const tableKind = () => snooker ? 'snooker' : 'pool';
-let difficulty: Difficulty = mode.kind === 'computer' ? easedDifficulty(careerDifficulty(mode.city, mode.stage), mode.relaxed) : mode.kind === 'training' ? mode.difficulty : 'Medium';
-const equippedCareerCue = mode.kind === 'computer' ? careerCue(mode.game) : undefined;
+let difficulty: Difficulty = mode.kind === 'computer' ? easedDifficulty(careerDifficulty(mode.city, mode.stage), mode.relaxed) : mode.kind === 'training' ? mode.difficulty
+  : mode.kind === 'showdown' ? bossSpecs[mode.boss].difficulty : 'Medium';
+const equippedCareerCue = mode.kind === 'computer' || mode.kind === 'showdown' ? careerCue(mode.game) : undefined;
 let careerAttempts = 0;
 let careerBanked = false;
 let careerClean = true;
 let careerRacks: [number, number] = [0, 0];
-let versusComputer = mode.kind === 'computer' || mode.kind === 'training' && mode.opponent === 'computer';
-const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || rushMode() || snooker || nineBall);
+let versusComputer = mode.kind === 'computer' || mode.kind === 'showdown' || mode.kind === 'training' && mode.opponent === 'computer';
+const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || rushMode() || duelMode() || snooker || nineBall);
 let onlineMode = mode.kind === 'online';
 let awaitingOnline = onlineMode && (!launch.state || launch.awaitingOnline === true);
 let circuitMessage = '';
@@ -797,9 +806,15 @@ let shotPotCount = 0;
 // Pocket Rush: the score, lives, rack, run and pocket multipliers, and the object balls this shot dropped, in order, with their pockets.
 let rush: RushState | undefined = mode.kind === 'rush' ? createRush() : undefined;
 let rushPots: { ball: number; pocket: number }[] = [];
+// Showdown: both sides' health, energy and heat, and the marked balls. What the shot in play has set off already.
+let duel: ShowdownState | undefined = mode.kind === 'showdown' ? createShowdown(mode.boss) : undefined;
+let duelShown: [number, number] = duel ? [...duel.health] : [0, 0];
+let duelStruckBomb = false, duelBlasted = false;
+/** The city whose champion this duel is against; its championship table is the ring. */
+const duelCity = () => cities[mode.kind === 'showdown' ? mode.boss : 0];
+const bossName = () => world.finals[duelCity().id].champion;
 let balls = rack(false, Math.random);
 const pocketDrops = new Map<number, ReturnType<typeof startPocketDrop>>();
-const replayMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const highlightLabels: Record<ShotHighlight, string> = {
   bank: 'Bank shot',
   kick: 'Kick shot',
@@ -887,7 +902,7 @@ function updatePocketDrops(dt: number) {
         sound.potChime((currentVisit(matchStats, turn)?.balls ?? 0) + shotPotCount++);
         if (humanSeat(turn)) haptic('pot');
         // Pocket Rush shows what each ball earned once the shot settles: a scratch can still void it.
-        if (!rush) {
+        if (!rush && !duel) {
           showPocketPopup(index, drop.pocket);
           rollBehindPlayer(index);
         }
@@ -963,6 +978,7 @@ function playerName(seat: number) {
     const champion = careerStage(mode.city, mode.stage, mode.game).champion;
     if (champion) return champion;
   }
+  if (seat === 1 && duel) return bossName();
   return onlineMode ? seat === online.seat ? online.name : online.peerName : seat === 0 ? offlinePlayerOneName || online.name : versusComputer ? t('Computer') : offlinePlayerTwoName;
 }
 const colourNames = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
@@ -981,10 +997,19 @@ function seatAvatar(seat: number) {
   return playerAvatar(seat);
 }
 
+const bossFaces = new Map<string, string>();
+/** The portrait drawn for a seat; a boss brings a face of their own. `place` keeps the ids of two drawings apart. */
+function seatMarkup(seat: number, place: string) {
+  if (seat !== 1 || mode.kind !== 'showdown') return avatarMarkup(seatAvatar(seat));
+  const key = place + mode.boss;
+  if (!bossFaces.has(key)) bossFaces.set(key, '<span class="avatar-illustration boss-face">' + bossFace(experience, mode.boss, place) + '</span>');
+  return bossFaces.get(key)!;
+}
+
 function legalTargets() {
   const active = balls.flatMap((ball, index) => index && !ball.pocketed ? [index] : []);
-  // Pocket Rush has no groups and no order: every ball on the table is fair game.
-  if (rush) return active;
+  // Pocket Rush and Showdown have no groups and no order: every ball on the table is fair game.
+  if (rush || duel) return active;
   if (nineBall) return nineBallTargets(balls.map(ball => ball.pocketed));
   if (!snooker) return poolTargets(balls.map(ball => ball.pocketed), groups[turn]);
   const reds = active.filter(index => index <= 15);
@@ -994,7 +1019,7 @@ function legalTargets() {
 }
 // Only eight-ball asks for a called pocket, and only for the black.
 function needsCalledPocket() {
-  return !snooker && !nineBall && !rush && legalTargets().includes(8);
+  return !snooker && !nineBall && !rush && !duel && legalTargets().includes(8);
 }
 
 const playerDetails = document.querySelector<HTMLDialogElement>('#playerDetails')!;
@@ -1014,7 +1039,7 @@ function syncModalAvatars() {
   const primary = avatarMarkup(playerAvatar(0));
   if (gameMenuAvatar) gameMenuAvatar.innerHTML = primary;
   if (onlineHeaderAvatar) onlineHeaderAvatar.innerHTML = primary;
-  if (playerDetails.open) document.getElementById('playerDetailsAvatar')!.innerHTML = avatarMarkup(seatAvatar(detailsSeat));
+  if (playerDetails.open) document.getElementById('playerDetailsAvatar')!.innerHTML = seatMarkup(detailsSeat, 'details');
 }
 if (gameMenuAvatar) {
   gameMenuAvatar.onclick = () => {
@@ -1032,7 +1057,7 @@ onAvatarChange(() => {
 syncModalAvatars();
 function renderPlayerDetails() {
   document.getElementById('playerDetailsTitle')!.textContent = playerName(detailsSeat);
-  document.getElementById('playerDetailsAvatar')!.innerHTML = avatarMarkup(seatAvatar(detailsSeat));
+  document.getElementById('playerDetailsAvatar')!.innerHTML = seatMarkup(detailsSeat, 'details');
   const canPickAvatar = !onlineMode && !(detailsSeat === 1 && versusComputer);
   document.getElementById('playerDetailsAvatarPicker')!.hidden = !canPickAvatar;
   if (canPickAvatar) playerDetailsPicker.syncPressed();
@@ -1040,7 +1065,8 @@ function renderPlayerDetails() {
   offlinePlayerNameInput.value = playerName(detailsSeat);
   const current = finished ? winner === detailsSeat ? t('Winner') : t('Game finished') : turn === detailsSeat ? t('At the table now') : t('Waiting for their turn');
   const group = groups[detailsSeat];
-  let summaryText = current + ' · ' + (snooker ? t('Score: {score}. Balls below are shared table totals.', { score: scores[detailsSeat] })
+  let summaryText = current + ' · ' + (duel ? t('{health} health', { health: duel.health[detailsSeat] }) + ' · ' + t('Energy {percent}%', { percent: duel.energy[detailsSeat] }) + ' · ' + t('Every ball counts for both players.')
+    : snooker ? t('Score: {score}. Balls below are shared table totals.', { score: scores[detailsSeat] })
     : nineBall ? t('Nine-ball · Balls potted: {count}', { count: scores[detailsSeat] })
     : group ? t('{group} group', { group: t(group) }) : t('Open table · Groups unassigned. Showing all object balls.'));
   if (online.playerId && detailsSeat === (online.seat ?? 0)) {
@@ -1051,7 +1077,7 @@ function renderPlayerDetails() {
   document.getElementById('playerDetailsSummary')!.textContent = summaryText;
   const container = document.getElementById('playerDetailsBalls')!;
   container.replaceChildren();
-  const indices = balls.flatMap((_, i) => i > 0 && (nineBall ? i <= 9 : snooker || !group || groupOf(i) === group) ? [i] : []);
+  const indices = balls.flatMap((_, i) => i > 0 && (nineBall || duel ? i <= 9 : snooker || !group || groupOf(i) === group) ? [i] : []);
   for (const potted of [true, false]) {
     const numbers = indices.filter(i => balls[i].pocketed === potted);
     const section = document.createElement('section');
@@ -1062,7 +1088,7 @@ function renderPlayerDetails() {
     tray.className = 'player-detail-tray';
     for (const i of numbers) {
       const badge = ballBadge(i, snooker);
-      const label = snooker ? t(i <= 15 ? 'Red' : colourNames[i - 16]) : t('Ball {number}', { number: i });
+      const label = snooker ? t(i <= 15 ? 'Red' : colourNames[i - 16]) : duel ? ballWorth(duel, i) : t('Ball {number}', { number: i });
       badge.title = label;
       badge.setAttribute('aria-label', label);
       tray.append(badge);
@@ -1086,12 +1112,25 @@ mobileBallOn.setAttribute('aria-haspopup', 'dialog');
 mobileBallOn.setAttribute('aria-controls', 'ballOnDialog');
 // Eight-ball has no ball-on dialog: its chip opens the details of the player at the table, which list their balls.
 mobileBallOn.onclick = () => {
-  if (!(snooker || nineBall)) { detailsSeat = turn; renderPlayerDetails(); playerDetails.showModal(); return; }
+  if (!(snooker || nineBall || duel)) { detailsSeat = turn; renderPlayerDetails(); playerDetails.showModal(); return; }
   renderBallOnDialog(); ballOnDialog.showModal();
 };
 
 function describeBallOnState() {
   const targets = legalTargets();
+  if (duel) {
+    const marked = specialsLeft(duel, ball => !balls[ball].pocketed);
+    return {
+      eyebrow: t('Showdown'),
+      currentLabel: t('Any ball'),
+      currentDetail: t('Every ball counts for both players.'),
+      currentIcons: targets.map(index => ballBadge(index)),
+      nextLabel: t('Special balls'),
+      nextDetail: marked.map(({ ball, kind }) => t('Ball {number}', { number: ball }) + ': ' + specialText(kind)).join(' ') || t('No marked balls left in this rack.'),
+      nextIcons: marked.map(({ ball }) => ballBadge(ball)),
+      rule: t('Pot any ball, in any order, to hurt your rival. You stay at the table while you pot.'),
+    };
+  }
   if (nineBall) {
     const current = targets[0];
     const following = current ? balls.findIndex((ball, index) => index > current && index <= 9 && !ball.pocketed) : -1;
@@ -1154,7 +1193,7 @@ function describeBallOnState() {
 }
 
 function renderBallOnDialog() {
-  if (!(snooker || nineBall)) return;
+  if (!(snooker || nineBall || duel)) return;
   const state = describeBallOnState();
   document.getElementById('ballOnDialogEyebrow')!.textContent = state.eyebrow;
   document.getElementById('ballOnDialogTitle')!.textContent = t('Ball on');
@@ -1215,13 +1254,38 @@ function showEightBallOn() {
       + ', ' + t('then') + ' ' + t('Ball {number}', { number: 8 }));
   }
 }
+/** Showdown's chip: any ball may be hit, and the marked balls still up are shown with what they do. */
+function showDuelBallOn(state: ShowdownState) {
+  const marked = specialsLeft(state, ball => !balls[ball].pocketed);
+  const label = t('Any ball');
+  const spoken = [t('Ball on') + ': ' + label, ...marked.map(({ ball, kind }) => t('Ball {number}', { number: ball }) + ': ' + t(specialNames[kind]))].join(', ');
+  const title = document.createElement('span');
+  title.className = 'ball-on-title';
+  title.textContent = t('Ball on');
+  const name = document.createElement('strong');
+  name.textContent = label;
+  const pairs = (place: string) => marked.map(({ ball, kind }) => {
+    const pair = document.createElement('span');
+    pair.className = 'duel-marked';
+    pair.append(ballBadge(ball), specialMark(kind, place));
+    return pair;
+  });
+  ballOn.replaceChildren(title, name, ...pairs('chip'));
+  ballOn.setAttribute('aria-label', spoken);
+  const any = document.createElement('span');
+  any.className = 'mobile-ball-pill duel-any';
+  any.textContent = label;
+  mobileBallOn.replaceChildren(any, ...pairs('strip'));
+  mobileBallOn.setAttribute('aria-label', spoken);
+  if (ballOnDialog.open) renderBallOnDialog();
+}
 function showBallOn() {
   aimLegal = legalTargets();
-  tableHelp.hidden = !(snooker || nineBall) || finished;
+  tableHelp.hidden = !(snooker || nineBall || duel) || finished;
   // The setting only restyles the chip: off keeps the balls and drops the wording around them.
   tableHelp.classList.toggle('ball-on-compact', !ballOnEnabled);
   // Eight-ball's next ball rides on the phone strip; wide screens show it on the plates and their trays.
-  const eightBall = !snooker && !nineBall && !rush;
+  const eightBall = !snooker && !nineBall && !rush && !duel;
   mobileBallOn.setAttribute('aria-controls', eightBall ? 'playerDetails' : 'ballOnDialog');
   mobileBallOn.hidden = tableHelp.hidden && !(eightBall && !finished);
   if (eightBall && !finished) {
@@ -1233,6 +1297,7 @@ function showBallOn() {
     if (ballOnDialog.open) ballOnDialog.close();
     return;
   }
+  if (duel) { showDuelBallOn(duel); return; }
   const targets = legalTargets();
   if (nineBall) {
     const title = document.createElement('span');
@@ -1351,6 +1416,9 @@ function runChip(seat: number) {
   } else if (rush) {
     // Pocket Rush's run carries over misses never, and over re-racks always.
     if (rush.run >= 2) parts.push(['', t('Run {count}', { count: rush.run })]);
+  } else if (duel) {
+    // The heat of a Showdown visit: what the next pot is multiplied by.
+    if (duel.heat >= 1) parts.push(['', t('Next pot ×{multiplier}', { multiplier: formatScore(heatMultiplier(duel.heat + 1)) })]);
   } else if (visit && visit.balls >= 2) parts.push(['', t('Run {count}', { count: visit.balls })]);
   if (!parts.length) return;
   const chip = document.createElement('span');
@@ -1359,6 +1427,8 @@ function runChip(seat: number) {
     const part = document.createElement('span');
     if (kind) part.className = kind;
     part.textContent = text;
+    // Narrow plates show only the multiplier; the plate's own label keeps the whole phrase.
+    if (duel) part.dataset.short = '×' + formatScore(heatMultiplier(duel.heat + 1));
     chip.append(part);
   }
   return chip;
@@ -1395,6 +1465,7 @@ function rushPlate(state: RushState) {
 }
 function showScore() {
   showBallOn();
+  showPowers();
   if (playerDetails.open) renderPlayerDetails();
   const seats: HTMLElement[] = [0, 1].map(seat => {
     const item = document.createElement('button');
@@ -1409,14 +1480,14 @@ function showScore() {
     marker.className = 'group-marker ' + (snooker || !groups[seat] ? 'open' : groups[seat]!.toLowerCase());
     marker.setAttribute('aria-hidden', 'true');
     marker.classList.add('svg-group-marker');
-    const icon = ballBadge(snooker ? 1 : nineBall || groups[seat] === 'Stripes' ? 9 : groups[seat] === 'Solids' ? 1 : 0, snooker);
+    const icon = ballBadge(snooker ? 1 : nineBall || duel || groups[seat] === 'Stripes' ? 9 : groups[seat] === 'Solids' ? 1 : 0, snooker);
     marker.append(...icon.childNodes);
     const left = balls.filter((ball, index) => !ball.pocketed && groupOf(index) === groups[seat]).length;
     const name = document.createElement('strong');
     name.className = 'player-name';
     const avatar = document.createElement('span');
     avatar.className = 'player-avatar';
-    avatar.innerHTML = avatarMarkup(seatAvatar(seat));
+    avatar.innerHTML = seatMarkup(seat, 'plate');
     const nameLabel = document.createElement('span');
     nameLabel.className = 'player-name-text';
     nameLabel.textContent = playerName(seat);
@@ -1459,6 +1530,15 @@ function showScore() {
       tray.className = 'potted-balls empty';
       tray.textContent = t('Best: {score}', { score: formatScore(Math.max(rush.score, profileSnapshot().records.bestRush)) });
     }
+    if (duel) {
+      // Showdown: the balls are shared, so the plate shows the health they take and the energy they give.
+      detail.dataset.score = formatScore(duel.health[seat]);
+      detail.textContent = t('{health} health', { health: formatScore(duel.health[seat]) });
+      tray.className = 'potted-balls empty';
+      tray.textContent = t('Energy {percent}%', { percent: duel.energy[seat] });
+      item.classList.add('duel-plate');
+      item.append(healthBar(duel, seat === 1 ? 1 : 0, duelShown[seat]));
+    }
     item.append(marker, name, detail, tray);
     let run: HTMLElement | undefined;
     if (turn === seat && !finished) {
@@ -1474,18 +1554,19 @@ function showScore() {
       }
     }
     // The button's name replaces its content, so it speaks the plate's score, best and run as well.
-    const plate = [playerName(seat), detail.textContent, rush ? tray.textContent : '',
+    const plate = [playerName(seat), detail.textContent, rush ? tray.textContent : '', duel ? tray.textContent : '',
       ...[...run?.children ?? []].map(part => part.textContent)].filter(Boolean).join(' · ');
     item.setAttribute('aria-label', t('{player}, view player details', { player: plate }));
     return item;
   });
+  if (duel) duelShown = [...duel.health];
   // Pocket Rush has one player: the second plate carries the rack and the lives left.
   if (rush) seats[1] = rushPlate(rush);
   if (hudLayout() !== 'wide') {
     if (challengeMode()) {
       score.replaceChildren(seats[0], mobileBallOn);
     } else {
-      score.replaceChildren(seats[0], mobileBallOn, seats[1]);
+      score.replaceChildren(seats[0], mobileBallOn, ...(duel && hudLayout() === 'phone-landscape' ? [powerBar.element] : []), seats[1]);
     }
   } else {
     score.replaceChildren(seats[0], tableHelp, seats[1]);
@@ -1743,10 +1824,175 @@ function finishRushShot(state: RushState, potted: number[], scratch: boolean) {
   showReadyStatus();
   saveGame();
 }
+// ---- Showdown ----
+const powerBar = createPowerBar(armDuelPower);
+document.body.append(powerBar.element);
+const placeSpecialMarks = createSpecialMarks();
+const duelReady = () => Boolean(duel) && turn === 0 && !finished && !rolling && !strike && !shotReplay;
+function showPowers() {
+  // On a phone held sideways height is short, so the row sits in the strip between the plates.
+  if (hudLayout() !== 'phone-landscape' && powerBar.element.parentElement !== document.body) document.body.append(powerBar.element);
+  powerBar.update(finished ? undefined : duel, duelReady());
+}
+function armDuelPower(power: ShotPower) {
+  if (!duel || !duelReady() || !canControl() || !armPower(duel, 0, power)) return;
+  if (duel.armed) {
+    sound.fx('charge', 0.6);
+    showCallout(t('{power} armed', { power: t(powerNames[power]) }), 'great');
+  }
+  showPowers();
+  saveGame();
+}
+// 1, 2 and 3 arm the powers: a keyboard, or the digits of a TV remote.
+document.addEventListener('keydown', event => {
+  const index = ['1', '2', '3'].indexOf(event.key);
+  if (index < 0 || !duel || event.repeat || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
+  if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea')) return;
+  armDuelPower(shotPowers[index]);
+});
+/** The boss always answers with the same power, as soon as it is charged. */
+function armBoss() {
+  if (!duel || duel.armed || !canArm(duel, 1)) return;
+  const { signature } = bossSpecs[duel.boss];
+  armPower(duel, 1, signature);
+  sound.fx('charge', 1);
+  showCallout(t('{player} arms {power}!', { player: bossName(), power: t(powerNames[signature]) }), 'warn');
+}
+/** What the powers and the bomb do while the balls are running: called after every physics step with the balls just touched. */
+function runDuelEffects(contact: number | undefined) {
+  if (!duel) return;
+  const { blast: force } = powerEffect(duel.armed);
+  if (force && !duelBlasted && contact !== undefined) {
+    duelBlasted = true;
+    const at = balls[contact];
+    blast(balls, at.x, at.z, force);
+    stage?.burst('shockwave', at.x, at.z, powerColors.shockwave);
+    sound.fx('shockwave');
+    haptic('foul');
+  }
+  if (duelStruckBomb && duelBomb !== undefined) {
+    const at = balls[duelBomb];
+    duelBomb = undefined;
+    blast(balls, at.x, at.z, bombBlast.strength, bombBlast.reach);
+    stage?.burst('bomb', at.x, at.z);
+    sound.fx('shockwave', 0.8);
+    haptic('foul');
+  }
+}
+/** The bomb this shot can still set off. */
+let duelBomb: number | undefined;
+function standingBomb() {
+  return duel?.specials.find(entry => entry.kind === 'bomb' && !balls[entry.ball].pocketed)?.ball;
+}
+/** A number that flies off a plate, and the plate's jolt. The callout and the plate's label say the same in words. */
+function showPlateBlow(seat: number, amount: number, heals = false) {
+  const plate = score.querySelector<HTMLElement>('.player-score[data-seat="' + seat + '"]');
+  const box = plate?.getBoundingClientRect();
+  if (!plate || !box?.width || !amount || !shouldAnimate({ reduced: replayMotion.matches, fx: document.documentElement.dataset.fx, hidden: document.hidden, tv: tvEnabled })) return;
+  const blow = document.createElement('span');
+  blow.className = 'pocket-pop duel-blow';
+  blow.dataset.kind = heals ? 'heal' : 'hurt';
+  blow.setAttribute('aria-hidden', 'true');
+  blow.textContent = (heals ? '+' : '−') + amount;
+  blow.style.left = box.left + box.width / 2 + 'px';
+  blow.style.top = box.bottom + 14 + 'px';
+  document.body.append(blow);
+  window.setTimeout(() => blow.remove(), 1150);
+  if (heals || quietWorld || typeof plate.animate !== 'function') return;
+  const reach = Math.min(9, 3 + amount / 8);
+  plate.animate([0, -1, .8, -.6, .3, 0].map(share => ({ transform: 'translateX(' + share * reach + 'px)' })), { duration: 320, easing: 'ease-out' });
+}
+function finishDuelShot(state: ShowdownState, potted: number[], scratch: boolean) {
+  const shooter = turn === 1 ? 1 : 0, rival = shooter ? 0 : 1;
+  const kind = recognizeShot(scratch ? [] : potted, !scratch);
+  const charged = state.energy[0] >= fullEnergy;
+  const result = playShowdownShot(state, { seat: shooter, potted, firstContact, scratch, highlight: kind, cleared: !legalTargets().length });
+  const missedAll = result.events.some(event => event.kind === 'miss-all');
+  recordSettledShot(shooter, { potted: scratch ? [] : potted, foul: scratch || missedAll, highlight: kind, visitContinues: result.nextSeat === shooter && result.winner === undefined });
+  // Each ball's damage rises from its pocket, one after another; the total lands on the rival's plate.
+  // The pockets are read now: a cleared rack puts the balls back on the table.
+  const blows = result.events.flatMap(event => event.kind === 'hit' ? [{ ...event, pocket: pockets[nearestPocket(balls[event.ball])] }] : []);
+  blows.forEach(({ ball, damage, pocket }, place) => window.setTimeout(() => showPocketPopup(ball, pocket, '−' + damage), place * 140));
+  const healed = result.events.reduce((sum, event) => sum + (event.kind === 'heal' ? event.amount : 0), 0);
+  const gold = result.events.some(event => event.kind === 'hit' && event.special === 'gold');
+  if (result.newRack) resetMatch(true);
+  turn = result.nextSeat;
+  if (result.winner !== undefined) {
+    winner = result.winner;
+    finished = true;
+    placement = undefined;
+    if (scratch) respot(0);
+    settleDuel(state);
+  } else if (!result.newRack) {
+    if (scratch) respot(0);
+    placement = result.ballInHand ? 'foul' : undefined;
+    if (placement && canControl() && viewMode) viewToggle.click();
+    breaking = false;
+  } else if (result.ballInHand) placement = 'foul';
+  cpuWait = (result.dealt || result.taken ? 1.5 : 0.95) * bossSpecs[state.boss].tempo;
+  showScore();
+  showPlateBlow(rival, result.dealt);
+  showPlateBlow(shooter, result.taken);
+  showPlateBlow(shooter, healed, true);
+  if (result.winner !== undefined) sound.fx('ko');
+  else {
+    if (result.dealt && rival === 0 || result.taken && shooter === 0) { sound.fx('hurt', Math.max(result.dealt, result.taken) / 40); haptic('foul'); }
+    if (gold) sound.fx('gold');
+    if (healed) sound.fx('heal');
+    if (!charged && state.energy[0] >= fullEnergy) sound.fx('charge');
+    const own = shooter === 0;
+    if (scratch) showCallout(t('Scratch! −{damage} health', { damage: result.taken }), own ? 'warn' : 'good');
+    else if (missedAll) showCallout(t('No ball hit! −{damage} health', { damage: result.taken }), own ? 'warn' : 'good');
+    else if (result.newRack) showCallout(t('Rack cleared! {damage} damage', { damage: result.dealt }), own ? 'great' : 'warn');
+    else if (gold && own) showCallout(t('Golden hit! {damage} damage', { damage: result.dealt }), 'great');
+    else if (result.dealt) showCallout(own ? t('{damage} damage!', { damage: result.dealt }) : t('{player} hits you for {damage}', { player: bossName(), damage: result.dealt }),
+      own ? result.dealt >= 25 ? 'great' : 'good' : 'warn');
+    else if (own && !charged && state.energy[0] >= fullEnergy) showCallout(t('Power ready!'), 'great');
+    else soClose(shooter, 0, false, shotTargets);
+  }
+  showReadyStatus();
+  saveGame();
+}
+/** A duel is over: stars and coins for the player, once. A result restored later only shows them. */
+function settleDuel(state: ShowdownState) {
+  if (winner !== 0) { circuitMessage = ''; return; }
+  const { firstWin } = recordShowdown(state.boss, showdownStars(state));
+  awardCoins(showdownCoins(state.boss, firstWin), 'pool');
+  circuitMessage = '';
+}
+/** The ball that would knock the rival out if it dropped now: the one closest to a pocket among those rolling into one. */
+function knockoutBall(state: ShowdownState) {
+  const down = balls.filter((ball, index) => index && ball.pocketed && !previouslyPocketed[index]).length;
+  const left = state.health[turn === 0 ? 1 : 0] - balls.reduce((sum, ball, index) => {
+    if (!index || !ball.pocketed || previouslyPocketed[index]) return sum;
+    return sum + potDamage * (specialOn(state, index) === 'gold' ? 2 : 1) * heatMultiplier(state.heat + 1);
+  }, 0);
+  const lethal = (index: number) => left > 0 && potDamage * heatMultiplier(state.heat + down + 1) * (specialOn(state, index) === 'gold' ? 2 : 1) >= left;
+  let best: number | undefined, nearest = Infinity;
+  balls.forEach((ball, index) => {
+    if (!index || index > showdownBalls || previouslyPocketed[index] || Math.hypot(ball.vx, ball.vz) < 0.02 && !ball.pocketed || !lethal(index)) return;
+    if (ball.pocketed && !pocketDrops.has(index)) return;
+    const pocket = pockets[nearestPocket(ball)], distance = Math.hypot(pocket.x - ball.x, pocket.z - ball.z);
+    if (distance < nearest) { nearest = distance; best = index; }
+  });
+  return best;
+}
+/** The next boss, once this one is beaten. */
+const nextBoss = () => mode.kind === 'showdown' && winner === 0 && bossOpen(readLadder(), mode.boss + 1) ? mode.boss + 1 : -1;
+function restartDuel(boss: number) {
+  if (mode.kind !== 'showdown' || !finished || !bossSpecs[boss]) return;
+  mode = { ...mode, boss };
+  difficulty = bossSpecs[boss].difficulty;
+  labelGame(mode);
+  circuitMessage = '';
+  resetMatch();
+  saveGame();
+}
 function finishShot() {
   const potted = balls.flatMap((ball, index) => index && ball.pocketed && !previouslyPocketed[index] ? [index] : []);
   const scratch = balls[0].pocketed;
   if (rush) { finishRushShot(rush, potted, scratch); return; }
+  if (duel) { finishDuelShot(duel, potted, scratch); return; }
   if (mode.kind === 'computer' && turn === 0 && scratch) careerClean = false;
   const challenge = activeChallenge();
   if (challenge) {
@@ -1928,6 +2174,7 @@ let slowMotion = { scale: 1, elapsed: 0 };
 /** The ball whose pot would end the match on this shot, if there is one. */
 function decidingBall() {
   if (activeChallenge() || rush) return;
+  if (duel) return knockoutBall(duel);
   if (mode.kind === 'computer') {
     // In a series only the rack that can win it counts.
     const { racksToWin } = careerStage(mode.city, mode.stage, mode.game);
@@ -1961,8 +2208,10 @@ function updateSlowMotion(dt: number) {
   if (slowMotion.scale < 1) slowMotion.elapsed += dt;
   return slowMotion.scale;
 }
+/** The line is updated in place, so it always has this many points: enough for the curve that side spin gives it. */
+const aimLinePoints = 24;
 const aimLine = MeshBuilder.CreateLines('aim guide', {
-  points: [Vector3.Zero(), Vector3.Forward()], updatable: true,
+  points: Array.from({ length: aimLinePoints }, (_, i) => new Vector3(0, 0, i)), updatable: true,
 }, scene);
 aimLine.color = Color3.FromHexString('#f0e6ba');
 aimLine.isPickable = false;
@@ -2136,10 +2385,13 @@ function fire(strength: number) {
   previouslyPocketed = balls.map(ball => ball.pocketed);
   shotPotCount = 0;
   rushPots = [];
+  duelStruckBomb = duelBlasted = false;
+  duelBomb = standingBomb();
   slowMotion = { scale: 1, elapsed: 0 };
   shotPower = Math.max(0, Math.min(1, Number.isFinite(strength) ? strength : 0));
   if (activeChallenge()?.timeLimit) challengeClockRunning = true;
   strike = 0.19;
+  showPowers();
   coach.shot(humanSeat(turn));
 }
 stroke.onpointerdown = event => {
@@ -2330,11 +2582,13 @@ lockButton.onclick = toggleAimLock;
 function showReadyStatus() {
   const objective = document.querySelector<HTMLElement>('#careerObjective')!;
   const challenge = activeChallenge();
-  objective.hidden = (mode.kind !== 'computer' && !challenge && !rush) || finished;
+  objective.hidden = (mode.kind !== 'computer' && !duel && !challenge && !rush) || finished;
   if (rush && !finished) {
     // The match intro times out, so Pocket Rush keeps its rules on the HUD for the whole run.
     objective.textContent = [t('Three lives · pockets up to ×5'), t('Pockets turn clockwise after every pot'),
       t('A miss or a scratch costs a life')].join(' · ');
+  } else if (duel && !finished) {
+    objective.textContent = [t('Showdown'), t('Rack {number}', { number: duel.rack }), t('Pot any ball to do damage')].join(' · ');
   } else if (challenge && !finished) {
     objective.textContent = t(challenge.objective) + (challenge.timeLimit ? ''
       : ' · ' + t('Attempts left: {count}', { count: challenge.attempts - careerAttempts })
@@ -2372,7 +2626,7 @@ function showReadyStatus() {
 }
 
 function canPanTable() {
-  return cameraZoom > 1 && !tvEnabled && !viewMode && (usesSvgTable() || !uses2dTable());
+  return cameraZoom > 1 && !tvEnabled && !viewMode && (usesStageZoom() || !uses2dTable());
 }
 function endPanDrag() {
   if (!panDrag) return;
@@ -2511,7 +2765,7 @@ function aimAtPointer(event: PointerEvent, starting = false) {
 
 function tableHit(event: PointerEvent, includeRails = false) {
   const bounds = activeTableCanvas().getBoundingClientRect();
-  if (uses2dTable()) return tvTable?.pick(event.clientX - bounds.left, event.clientY - bounds.top, includeRails);
+  if (uses2dTable()) return stage?.pick(event.clientX - bounds.left, event.clientY - bounds.top, includeRails);
   return scene.pick(event.clientX - bounds.left, event.clientY - bounds.top, mesh => mesh === bed)?.pickedPoint;
 }
 function targetBallAtPointer(event: PointerEvent, bounds: DOMRect) {
@@ -2565,7 +2819,7 @@ function startPinch(controlCanvas: HTMLCanvasElement) {
   lastCueTap = 0;
   const span = pinchSpan();
   const bounds = controlCanvas.getBoundingClientRect();
-  const anchor = usesSvgTable() && svgRenderer ? svgRenderer.locate(span.x - bounds.left, span.y - bounds.top) : undefined;
+  const anchor = usesStageZoom() && stage ? stage.locate(span.x - bounds.left, span.y - bounds.top) : undefined;
   pinch = { ...span, zoom: cameraZoom, canvas: controlCanvas, anchor };
 }
 function movePinch() {
@@ -2573,10 +2827,10 @@ function movePinch() {
   const span = pinchSpan();
   const zoom = Math.max(0.65, Math.min(2.5, Math.round(pinch.zoom * span.distance / pinch.distance * 20) / 20));
   if (zoom !== cameraZoom) setCameraZoom(zoom);
-  if (pinch.anchor && svgRenderer && usesSvgTable()) {
+  if (pinch.anchor && stage && usesStageZoom()) {
     const bounds = pinch.canvas.getBoundingClientRect();
-    const at = svgRenderer.project(pinch.anchor.x, pinch.anchor.z);
-    svgRenderer.panBy(span.x - bounds.left - at.x, span.y - bounds.top - at.y);
+    const at = stage.project(pinch.anchor.x, pinch.anchor.z);
+    stage.panBy(span.x - bounds.left - at.x, span.y - bounds.top - at.y);
   } else panPerspectiveBy(span.x - pinch.x, span.y - pinch.y);
   pinch.x = span.x;
   pinch.y = span.y;
@@ -2641,8 +2895,8 @@ for (const controlCanvas of [canvas, tvCanvas]) {
       if (spaceCharge !== undefined) clearStroke();
       const viewport = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
       const origin = new Vector3(balls[0].x, radius, balls[0].z);
-      const from = uses2dTable() ? tvTable!.project(origin.x, origin.z) : Vector3.Project(origin, Matrix.Identity(), scene.getTransformMatrix(), viewport);
-      const to = uses2dTable() ? tvTable!.project(origin.x + aim.x, origin.z + aim.z) : Vector3.Project(origin.add(aim), Matrix.Identity(), scene.getTransformMatrix(), viewport);
+      const from = uses2dTable() ? stage!.project(origin.x, origin.z) : Vector3.Project(origin, Matrix.Identity(), scene.getTransformMatrix(), viewport);
+      const to = uses2dTable() ? stage!.project(origin.x + aim.x, origin.z + aim.z) : Vector3.Project(origin.add(aim), Matrix.Identity(), scene.getTransformMatrix(), viewport);
       const dx = (to.x - from.x) * (uses2dTable() ? 1 : bounds.width / engine.getRenderWidth());
       const dy = (to.y - from.y) * (uses2dTable() ? 1 : bounds.height / engine.getRenderHeight());
       const magnitude = Math.max(1, Math.hypot(dx, dy));
@@ -2678,7 +2932,7 @@ for (const controlCanvas of [canvas, tvCanvas]) {
       const dy = event.clientY - panDrag.y;
       panDrag.x = event.clientX;
       panDrag.y = event.clientY;
-      if (tvTable instanceof SvgTable && usesSvgTable()) tvTable.panBy(dx, dy);
+      if (stage && usesStageZoom()) stage.panBy(dx, dy);
       else panPerspectiveBy(dx, dy);
       return;
     }
@@ -2746,11 +3000,12 @@ function resetMatch(continueCareer = false) {
   shotHighlights = shotRecording = onlineHighlight = settledShot = cpuSweep = undefined;
   // The next rack of a series, or a challenge's next attempt, carries on the same match.
   // Pocket Rush's next rack carries on the run as well, so its visit stays open.
-  if (continueCareer) { if (!rush) closeVisit(matchStats); }
+  if (continueCareer) { if (!rush && !duel) closeVisit(matchStats); }
   else {
     matchId = mintMatchId();
     matchStats = createMatchStats(currentGame());
     if (rushMode()) rush = createRush();
+    if (mode.kind === 'showdown') { duel = createShowdown(mode.boss); duelShown = [...duel.health]; }
   }
   shotPotCount = 0;
   rushPots = [];
@@ -2767,7 +3022,7 @@ function resetMatch(continueCareer = false) {
   const challenge = activeChallenge();
   const preset = challenge ? challengeLayout(challenge) : undefined;
   const opening = mode.kind === 'computer' ? careerOpening(mode.city, mode.stage, mode.game, careerRacks[0] + careerRacks[1]) : undefined;
-  balls = preset ?? opening?.balls ?? (nineBall ? nineBallRack(Math.random) : rack(snooker, Math.random));
+  balls = preset ?? opening?.balls ?? (nineBall || duel ? nineBallRack(Math.random) : rack(snooker, Math.random));
   careerBanked = false;
   challengeTime = 0;
   challengeClockRunning = false;
@@ -2823,6 +3078,7 @@ function introRank(seat: number, stage?: { champion?: string }) {
   }
   if (seat === 0) return t('Level {level}', { level: profileSnapshot().level.level });
   if (stage?.champion) return t('City champion');
+  if (duel) return t('{health} health', { health: duel.full[1] });
   return versusComputer ? t(difficulty) : t('Same device');
 }
 function showMatchIntro(opener = 0) {
@@ -2832,23 +3088,24 @@ function showMatchIntro(opener = 0) {
   // Training (against the computer or two players on one device) is billed too. Online stays off: the
   // intro would block the shot while the server's clock is already running.
   const training = mode.kind === 'training' && !onlineMode && !challenge && !rushMode() ? mode : undefined;
-  document.body.classList.toggle('final-match', Boolean(stage?.final));
-  if (!challenge && !stage && !rushMode() && !training || tvEnabled) { matchIntro.hidden = true; return; }
+  document.body.classList.toggle('final-match', Boolean(stage?.final) || duelMode());
+  if (!challenge && !stage && !rushMode() && !duel && !training || tvEnabled) { matchIntro.hidden = true; return; }
   const text = (selector: string, value: string) => { matchIntro.querySelector<HTMLElement>(selector)!.textContent = value; };
-  matchIntro.dataset.kind = stage?.final ? 'final' : challenge || rushMode() ? 'challenge' : 'match';
+  matchIntro.dataset.kind = stage?.final || duel ? 'final' : challenge || rushMode() ? 'challenge' : 'match';
   // A match is billed with both players' portraits, names and ranks either side of the VS medallion.
   const bout = matchIntro.querySelector<HTMLElement>('.intro-bout')!;
-  bout.hidden = !stage && !training;
+  bout.hidden = !stage && !training && !duel;
   if (!bout.hidden) bout.querySelectorAll<HTMLElement>('.intro-player').forEach((player, index) => {
-    player.querySelector<HTMLElement>('.intro-seat')!.innerHTML = avatarMarkup(seatAvatar(index));
+    player.querySelector<HTMLElement>('.intro-seat')!.innerHTML = seatMarkup(index, 'intro');
     player.querySelector<HTMLElement>('.intro-name')!.textContent = playerName(index);
     player.querySelector<HTMLElement>('.intro-rank')!.textContent = introRank(index, stage);
   });
   // Career matches show what a first win pays; a cleared stage pays nothing again, and nothing else has a stake.
   const stakes = matchIntro.querySelector<HTMLElement>('#matchIntroStakes')!;
   const paying = stage && mode.kind === 'computer' && careerStageStatus(mode.city, mode.stage, careerProgress(mode.game), mode.game) !== 'Completed';
-  stakes.hidden = !paying;
-  stakes.textContent = paying && mode.kind === 'computer' ? t('Win: +{coins} coins', { coins: careerReward(mode.stage).coins }) : '';
+  const newBoss = duel && !readLadder().stars[duel.boss];
+  stakes.hidden = !paying && !newBoss;
+  stakes.textContent = duel && newBoss ? t('Win: +{coins} coins', { coins: showdownCoins(duel.boss, true) }) : paying && mode.kind === 'computer' ? t('Win: +{coins} coins', { coins: careerReward(mode.stage).coins }) : '';
   if (stage && mode.kind === 'computer') {
     text('.intro-eyebrow', stage.final ? t('{city} · The Final', { city: t(mode.city.name) })
       : t(mode.city.name) + ' · ' + t('Game {number}', { number: mode.stage + 1 }));
@@ -2856,6 +3113,11 @@ function showMatchIntro(opener = 0) {
     text('.intro-versus', (stage.champion ? t('You vs {champion}', { champion: stage.champion }) : t('You vs Computer') + ' · ' + t(difficulty))
       + (mode.relaxed ? ' · ' + t('Relaxed') : ''));
     text('.intro-detail', [t(stage.objective), stage.twist ? t(stage.twist) : ''].filter(Boolean).join(' '));
+  } else if (duel) {
+    text('.intro-eyebrow', t('Showdown') + ' · ' + t('Boss {number} of {total}', { number: duel.boss + 1, total: bossSpecs.length }));
+    text('.intro-title', t('You vs {champion}', { champion: bossName() }));
+    text('.intro-versus', t('Favourite power') + ': ' + t(powerNames[bossSpecs[duel.boss].signature]));
+    text('.intro-detail', t('Pot any ball to do damage. Every pot in a row hits harder, and good shots charge your powers.'));
   } else if (challenge) {
     const daily = dailyTable()?.table;
     text('.intro-eyebrow', daily ? t('Daily Table #{number}', { number: daily.number }) + ' · ' + t(daily.tier)
@@ -2876,7 +3138,7 @@ function showMatchIntro(opener = 0) {
   }
   matchIntro.hidden = false;
   // Pocket Rush's intro carries its rules, so it stays up long enough to read them (a tap still skips it).
-  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : rushMode() ? 9000 : training ? 2200 : 2800);
+  introTimer = window.setTimeout(() => { matchIntro.hidden = true; }, stage?.final ? 4200 : duel ? 6500 : rushMode() ? 9000 : training ? 2200 : 2800);
 }
 /**
  * Online, once the server has found an opponent: both players' portraits, names and ranks slide in
@@ -3071,6 +3333,7 @@ async function leaveGame({ openShop = false, keepMatch = false, mainScreen = fal
     if (!keepMatch && !mainScreen) {
       if ('city' in mode) home.searchParams.set('circuit', mode.kind);
       if (mode.kind === 'challenge') home.searchParams.set('circuit', 'challenges');
+      if (mode.kind === 'showdown') home.searchParams.set('circuit', 'showdown');
       if (mode.kind === 'computer' && careerCityStatus(mode.city, careerProgress(mode.game), mode.game) !== 'Completed') home.searchParams.set('careerCity', mode.city.id);
     }
     if (openShop) home.searchParams.set('careerShop', '1');
@@ -3142,6 +3405,7 @@ new MutationObserver(() => {
   refreshWorldButtons();
   labelGame(mode);
   showScore();
+  if (!rolling && !strike) showReadyStatus();
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 function nextCareerStage() {
   if (mode.kind !== 'computer' || winner !== 0) return -1;
@@ -3163,12 +3427,12 @@ function restartCareerStage(stage: number, relaxed = false) {
 }
 document.querySelector<HTMLButtonElement>('#noticeRetry')!.onclick = () => {
   if (mode.kind === 'computer' && winner !== 0) restartCareerStage(mode.stage);
-  if (challengeMode() || rushMode()) { circuitMessage = ''; resetMatch(); saveGame(); }
+  if (challengeMode() || rushMode() || duelMode()) { circuitMessage = ''; resetMatch(); saveGame(); }
 };
 document.querySelector<HTMLButtonElement>('#noticeEaseUp')!.onclick = () => {
   if (mode.kind === 'computer' && winner !== 0) restartCareerStage(mode.stage, true);
 };
-document.querySelector<HTMLButtonElement>('#noticeNext')!.onclick = () => restartCareerStage(nextCareerStage());
+document.querySelector<HTMLButtonElement>('#noticeNext')!.onclick = () => { if (duelMode()) restartDuel(nextBoss()); else restartCareerStage(nextCareerStage()); };
 /** The spoiler-free Daily Table line with the day's official stars: the share sheet, else the clipboard. */
 async function shareDaily() {
   if (mode.kind !== 'daily') return;
@@ -3192,9 +3456,9 @@ document.querySelector<HTMLButtonElement>('#openSettings')!.onclick = () => {
   for (const field of ['game', 'opponent', 'difficulty']) select(field).disabled = isTournament();
   // Say why a control is locked instead of leaving it greyed out.
   document.querySelector<HTMLElement>('#matchLockNote')!.hidden = !isTournament();
-  document.querySelector<HTMLElement>('#careerEquipmentNote')!.hidden = mode.kind !== 'computer';
-  select('cueStyle').disabled = mode.kind === 'computer';
-  document.querySelector<HTMLElement>('#tableStyleRow')!.hidden = mode.kind === 'computer';
+  document.querySelector<HTMLElement>('#careerEquipmentNote')!.hidden = mode.kind !== 'computer' && !duel;
+  select('cueStyle').disabled = mode.kind === 'computer' || duelMode();
+  document.querySelector<HTMLElement>('#tableStyleRow')!.hidden = mode.kind === 'computer' || duelMode();
   refreshCityFinishes();
   describeCue();
   document.querySelector<HTMLButtonElement>('#newMatch')!.disabled = isTournament();
@@ -3255,6 +3519,7 @@ function applyTableFinish() {
   }
   const challenge = activeChallenge();
   venue = mode.kind === 'computer' ? careerTable(mode.city.id, mode.stage, snooker)
+    : mode.kind === 'showdown' ? careerTable(duelCity().id, careerStages.length - 1, false)
     : challenge ? challengeTable(challenge.tier, Boolean(challenge.timeLimit), snooker) : undefined;
   buildSights(venue?.motif);
   brass.diffuseColor = Color3.FromHexString(venue?.trim ?? '#dfc48d');
@@ -3265,6 +3530,7 @@ function applyTableFinish() {
   document.body.classList.toggle('snooker-game', snooker);
   document.body.classList.toggle('nineball-game', nineBall);
   document.body.classList.toggle('rush-game', rushMode());
+  document.body.classList.toggle('duel-game', duelMode());
   document.body.classList.toggle('final-match', Boolean(venue?.championship));
   snookerLines.setEnabled(snooker);
   cloth.diffuseColor = Color3.FromHexString(felt);
@@ -3302,7 +3568,7 @@ function gameState(): SavedGame {
     ...(mode.kind === 'computer' ? { careerClean, careerRacks }
       : challengeMode() ? { careerAttempts, careerBanked, challengeTime,
         ...(finished ? { newStars: starsGained } : {}), ...(finished && mode.kind === 'daily' ? { dailyOfficial } : {}) } : {}),
-    ...(rush ? { rush } : {}) };
+    ...(rush ? { rush } : {}), ...(duel ? { showdown: duel, ...((rolling || strike) && duelBomb === undefined && standingBomb() !== undefined ? { bombSpent: true } : {}) } : {}) };
 }
 function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = false) {
   if (!animatePockets) {
@@ -3321,6 +3587,12 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
   matchStats = s.stats ? cloneMatchStats(s.stats) : createMatchStats(s.snooker ? 'snooker' : s.nineBall ? 'nineball' : 'pool');
   // A Pocket Rush resumes exactly: score, lives, rack, run and where each multiplier stands.
   rush = !rushMode() ? undefined : s.rush ? { ...s.rush, multipliers: [...s.rush.multipliers] } : createRush();
+  // A duel resumes exactly too: health, energy, heat, the marked balls and an armed power.
+  if (mode.kind === 'showdown') {
+    duel = s.showdown ? { ...s.showdown, health: [...s.showdown.health], full: [...s.showdown.full], energy: [...s.showdown.energy], specials: s.showdown.specials.map(entry => ({ ...entry })) }
+      : createShowdown(mode.boss);
+    duelShown = [...duel.health];
+  }
   if (!preserveLocalAim && spaceCharge !== undefined) clearStroke();
   if (animatePockets && (rolling || s.rolling || strike || s.strike)) {
     s.balls.forEach((ball, index) => {
@@ -3331,6 +3603,10 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
   } else if (!animatePockets) pocketDrops.clear();
   s.balls.forEach((ball, index) => { if (!ball.pocketed) pocketDrops.delete(index); });
   balls = s.balls.map(ball => ({ ...ball }));
+  // A duel's shot saved on the move goes on from what it had already set off: one shockwave, one bomb.
+  duelStruckBomb = false;
+  duelBlasted = s.firstContact !== undefined;
+  duelBomb = s.bombSpent ? undefined : standingBomb();
   const gameChanged = snooker !== s.snooker || nineBall !== Boolean(s.nineBall);
   snooker = s.snooker;
   nineBall = Boolean(s.nineBall);
@@ -3394,6 +3670,7 @@ function recordComputerResult() {
 }
 function trackShotContact(first: number, second: number) {
   shotHighlights?.contact(first, second);
+  if (first === 0 && second === duelBomb || second === 0 && first === duelBomb) duelStruckBomb = true;
 }
 function trackShotJaw(ball: typeof balls[number]) {
   shotHighlights?.jaw(ball);
@@ -3578,7 +3855,11 @@ function safeInsets() {
 function fitOverheadCamera() {
   syncTableSurface();
   const header = hudHeader.getBoundingClientRect();
-  document.documentElement.style.setProperty('--notice-top', header.bottom + 8 + 'px');
+  // Showdown's row of powers stands under the header, except on a phone held sideways, where the header holds it.
+  const powers = powerBar.element;
+  document.documentElement.style.setProperty('--duel-top', header.bottom + 5 + 'px');
+  const hudBottom = powers.parentElement === document.body && !powers.hidden ? header.bottom + 5 + powers.offsetHeight : header.bottom;
+  document.documentElement.style.setProperty('--notice-top', hudBottom + 8 + 'px');
   if (!overhead || viewMode) {
     if (!viewMode) panPerspectiveBy(0, 0);
     return;
@@ -3589,7 +3870,7 @@ function fitOverheadCamera() {
   const footer = footerEl.getBoundingClientRect();
   const layout = hudLayout();
   const safe = safeInsets();
-  const top = header.bottom - bounds.top + 6;
+  const top = hudBottom - bounds.top + 6;
   document.documentElement.style.setProperty('--shot-controls-height', bounds.bottom - footer.top + 'px');
   // Side rails (the vertical dock, which a phone held sideways always uses) leave the table the strip between them.
   const sideDock = layout !== 'phone-portrait' && document.body.classList.contains('vertical-controls');
@@ -3603,18 +3884,18 @@ function fitOverheadCamera() {
       else right = Math.min(right, rect.left - bounds.left - 4);
     }
   }
-  const zoomTop = layout === 'phone-portrait' && !document.body.classList.contains('compact-hud') && (!uses2dTable() || usesSvgTable()) ? (cameraZoomEl?.closest('footer') === footerEl ? footer.top : document.querySelector('.camera-zoom')!.getBoundingClientRect().top) : footer.top;
+  const zoomTop = layout === 'phone-portrait' && !document.body.classList.contains('compact-hud') && (!uses2dTable() || usesStageZoom()) ? (cameraZoomEl?.closest('footer') === footerEl ? footer.top : document.querySelector('.camera-zoom')!.getBoundingClientRect().top) : footer.top;
   const bottom = sideDock ? bounds.height - Math.max(6, safe.bottom) : Math.min(footer.top, zoomTop) - bounds.top - 6;
-  if (uses2dTable()) {
-    if (tvTable instanceof SvgTable) tvTable.resize(bounds.width, bounds.height, top, bottom, cameraZoom, left, right);
-    else tvTable?.resize(bounds.width, bounds.height, top, bottom, left, right);
+  if (uses2dTable() && stage) {
+    dressStage(stage);
+    stage.resize(bounds.width, bounds.height, top, bottom, usesStageZoom() ? cameraZoom : 1, left, right);
   }
   // The 3D camera starts from the same way round as the overhead table, so switching views keeps the picture.
   const availableHeight = Math.max(1, bottom - top);
   const availableWidth = Math.max(1, right - left - 16);
-  // Same rule as svgViewport: a landscape screen lays the table the way it comes out larger between the rails.
+  // Same rule as stageViewport: a landscape screen lays the table the way it comes out larger between the rails.
   const fits = (long: boolean) => Math.min(availableWidth / ((long ? length : width) + 0.27), availableHeight / ((long ? width : length) + 0.27));
-  const landscape = uses2dTable() && tvTable ? tvTable.landscape : bounds.width > bounds.height && fits(true) >= fits(false);
+  const landscape = uses2dTable() && stage ? stage.landscape : bounds.width > bounds.height && fits(true) >= fits(false);
   const tableWidth = (landscape ? length : width) + 0.27;
   const tableHeight = (landscape ? width : length) + 0.27;
   const unitsPerPixel = Math.max(tableWidth / availableWidth, tableHeight / availableHeight) / cameraZoom;
@@ -3659,8 +3940,7 @@ function resize() {
   fitOverheadCamera();
 }
 function applyGraphicsPreset() {
-  // The 2D table's balls lean their shadows away from the lamp except on Low.
-  if (svgRenderer) svgRenderer.lean = graphicsLevel !== 'Low';
+  if (stage) dressStage(stage);
   if (!headlessGraphics) {
     const { shadowSize } = graphicsPresets[graphicsLevel];
     scene.shadowsEnabled = shadowSize > 0;
@@ -3678,6 +3958,7 @@ const controlsObserver = new ResizeObserver(fitOverheadCamera);
 controlsObserver.observe(document.querySelector('header')!);
 controlsObserver.observe(document.querySelector('footer')!);
 if (cameraZoomEl) controlsObserver.observe(cameraZoomEl);
+controlsObserver.observe(powerBar.element);
 applyGraphicsPreset();
 
 // Turning the phone swaps the whole HUD. Any drag under way is dropped, since its axis may have just turned
@@ -3699,7 +3980,7 @@ function cancelGestures() {
 }
 onLayoutChange(layout => {
   cancelGestures();
-  svgRenderer?.resetPan();
+  stage?.resetPan();
   // The 3D view pans by screen offset; fitOverheadCamera only clamps it there, so drop it too.
   if (!viewMode) camera.targetScreenOffset.set(0, 0);
   setMobileMenu(false);
@@ -3734,7 +4015,8 @@ function updateTvControls() {
   };
   const [title, help] = labels[remote.stage];
   const stepText = shotReplay ? t('Replay') : online.departureDeadline !== undefined ? t('Opponent left. Waiting for their timer.') : finished ? t('Game finished') : busy ? rolling || strike ? t('Balls in motion') : t('Waiting for opponent') : title;
-  const helpText = shotReplay ? t('Skip replay') : finished || busy ? t('Back Menu') : remote.stage === 'pocket' ? help + ' · ' + pocketChoice.options[(calledPocket ?? 0) + 1].text : help;
+  const helpText = shotReplay ? t('Skip replay') : finished || busy ? t('Back Menu') : remote.stage === 'pocket' ? help + ' · ' + pocketChoice.options[(calledPocket ?? 0) + 1].text
+    : remote.stage === 'power' && duel && canArm(duel, 0) ? help + ' · ← → ' + (duel.armed ? t(powerNames[duel.armed]) : t('Pick a power')) : help;
   const powerText = Math.round(remote.power * 100) + '%';
   const presentation = [stepText, helpText, powerText].join('|');
   if (tvPresentation === presentation) return;
@@ -3795,6 +4077,14 @@ document.addEventListener('keydown', event => {
   } else if (stage === 'pocket' && ['left', 'right', 'up', 'down'].includes(key)) {
     calledPocket = ((calledPocket ?? 0) + (key === 'left' || key === 'up' ? 5 : 1)) % 6;
   }
+  if (stage === 'power' && duel && duelReady() && canArm(duel, 0) && (key === 'left' || key === 'right')) {
+    // With a power charged, left and right walk through "none" and the three powers; up and down keep the strength.
+    const choices = [undefined, ...shotPowers];
+    const next = choices[(choices.indexOf(duel.armed) + (key === 'right' ? 1 : choices.length - 1)) % choices.length];
+    if (next) armDuelPower(next); else { armPower(duel, 0, undefined); showPowers(); saveGame(); }
+    updateTvControls();
+    return;
+  }
   const action = remote.press(key, needsPocket);
   if (remote.stage === 'pocket') calledPocket ??= 0;
   if (action === 'menu') setMobileMenu(true);
@@ -3816,7 +4106,7 @@ const resultPlayers = document.querySelector<HTMLElement>('#resultPlayers')!;
 const confetti = document.querySelector<HTMLElement>('#victoryConfetti')!;
 let celebratedWin = false;
 function celebrateWin() {
-  const grand = mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
+  const grand = Boolean(duel) || mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   celebrate(confetti, grand);
   sound.fanfare();
   haptic('win');
@@ -3829,6 +4119,7 @@ function summaryMode(): MatchSummary['mode'] {
     case 'daily': return 'daily';
     case 'online': return 'online';
     case 'rush': return 'rush';
+    case 'showdown': return 'showdown';
     default: return onlineMode ? 'online' : 'casual';
   }
 }
@@ -3973,6 +4264,13 @@ function showRushResult(visible: boolean) {
   rushScoresList.replaceChildren(heading, list);
   rushScoresList.hidden = !scores.length;
 }
+/** What the result card says about a duel: what the stars were for, or how close it was. */
+function duelLine(state: ShowdownState) {
+  if (winner !== 0) return t('{player} had {health} health left. Charge a power and try again.', { player: bossName(), health: state.health[1] });
+  const stars = showdownStars(state);
+  return stars === 3 ? t('Perfect! Three stars.') : stars === 2 ? t('Pot four in one visit as well for the third star.')
+    : t('Win with 50 health left for a second star.');
+}
 function updateGameNotice() {
   if (shotReplay) return;
   if (finished) onMatchFinished();
@@ -3981,7 +4279,7 @@ function updateGameNotice() {
   // A loss the player takes alone: to the computer, or a failed challenge.
   const humanLost = kind === 'win' && (versusComputer && !onlineMode || challengeMode()) && winner !== undefined && winner !== 0;
   const names = [playerName(0), playerName(1)];
-  const avatars = [seatAvatar(0), seatAvatar(1)];
+  const avatars = [0, 1].map(seat => duel && seat === 1 ? 'boss' + duel.boss : seatAvatar(seat));
   const key = JSON.stringify([kind, winningPlayer, wonByForfeit, onlineMode, online.active, online.seat, names, avatars, document.documentElement.lang, circuitMessage, matchId, rush?.score, rush?.newBest]);
   if (key === noticeKey) return;
   noticeKey = key;
@@ -3998,7 +4296,7 @@ function updateGameNotice() {
     resultPlayers.replaceChildren(...(rush ? names.slice(0, 1) : names).map((name, seat) => {
       const player = document.createElement('div');
       player.className = 'result-player';
-      player.innerHTML = '<span class="result-portrait"><span class="result-rays"></span>' + avatarMarkup(avatars[seat]) + '</span>';
+      player.innerHTML = '<span class="result-portrait"><span class="result-rays"></span>' + seatMarkup(seat, 'result') + '</span>';
       const label = document.createElement('span');
       label.textContent = name;
       player.append(label);
@@ -4055,18 +4353,20 @@ function updateGameNotice() {
   const rematch = document.querySelector<HTMLButtonElement>('#noticeRematch')!;
   const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
   circuitButton.hidden = kind !== 'win' || !isTournament();
-  circuitButton.textContent = t(mode.kind === 'challenge' ? 'Return to challenges' : mode.kind === 'daily' ? 'Return to games' : mode.kind === 'computer' && careerCityStatus(mode.city, careerProgress(mode.game), mode.game) !== 'Completed' ? 'Return to games' : 'Return to cities');
+  circuitButton.textContent = t(mode.kind === 'challenge' ? 'Return to challenges' : mode.kind === 'daily' ? 'Return to games' : duel ? 'All bosses' : mode.kind === 'computer' && careerCityStatus(mode.city, careerProgress(mode.game), mode.game) !== 'Completed' ? 'Return to games' : 'Return to cities');
   const retry = document.querySelector<HTMLButtonElement>('#noticeRetry')!;
-  retry.hidden = kind !== 'win' || (mode.kind !== 'computer' && !challengeMode()) || (mode.kind === 'computer' && winner === 0);
+  retry.hidden = kind !== 'win' || (mode.kind !== 'computer' && !challengeMode() && !duel) || (mode.kind === 'computer' && winner === 0);
   // Another go at the Daily Table is practice: the day's first result stands.
-  retry.textContent = t(mode.kind === 'daily' ? 'Play again' : mode.kind === 'challenge' && winner === 0 ? 'Replay' : 'Try again');
+  retry.textContent = t(mode.kind === 'daily' ? 'Play again' : (mode.kind === 'challenge' || duel) && winner === 0 ? 'Replay' : 'Try again');
   // Lost this career game twice in a row: offer the same game against a computer one step weaker.
   document.querySelector<HTMLButtonElement>('#noticeEaseUp')!.hidden = kind !== 'win' || mode.kind !== 'computer' || winner !== 1
     || !canEaseUp(stageLosses(stageKey(mode.game, mode.city.id, mode.stage)), careerDifficulty(mode.city, mode.stage));
   const share = document.querySelector<HTMLButtonElement>('#noticeShare')!;
   share.hidden = kind !== 'win' || mode.kind !== 'daily';
   share.textContent = t('Share result');
-  document.querySelector<HTMLButtonElement>('#noticeNext')!.hidden = kind !== 'win' || nextCareerStage() < 0;
+  const next = document.querySelector<HTMLButtonElement>('#noticeNext')!;
+  next.hidden = kind !== 'win' || (duel ? nextBoss() : nextCareerStage()) < 0;
+  next.textContent = t(duel ? 'Next boss' : 'Next game');
   const progress = kind === 'win' && mode.kind === 'computer' && winner === 0 ? careerProgress(mode.game) : undefined;
   document.querySelector<HTMLButtonElement>('#noticeShop')!.hidden = !progress ||
     !careerCues.some(cue => !progress.owned.includes(cue.id) && cue.price <= progress.coins);
@@ -4074,7 +4374,7 @@ function updateGameNotice() {
   rematch.disabled = onlineMode && !online.active;
   const activeNow = activeChallenge();
   // The Daily Table shows this attempt's stars; a challenge falls back to its best once restored.
-  const rating = kind === 'win' && activeNow && winner === 0 ? challengeRating || (mode.kind === 'daily' ? 0 : challengeStars(activeNow)) : 0;
+  const rating = kind === 'win' && duel && winner === 0 ? showdownStars(duel) : kind === 'win' && activeNow && winner === 0 ? challengeRating || (mode.kind === 'daily' ? 0 : challengeStars(activeNow)) : 0;
   const stars = document.querySelector<HTMLElement>('#noticeStars')!;
   stars.hidden = !rating;
   stars.innerHTML = [1, 2, 3].map(place => star(place <= rating)).join('');
@@ -4082,7 +4382,7 @@ function updateGameNotice() {
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
   notice.dataset.outcome = !kind ? '' : isTournament() || humanLost ? winner === 0 ? 'win' : 'loss' : 'win';
-  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career') + (mode.relaxed ? ' · ' + t('Relaxed') : '')
+  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : duel ? t('Showdown') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career') + (mode.relaxed ? ' · ' + t('Relaxed') : '')
     : winningPlayer === undefined ? t('HONOURS EVEN') : humanLost ? t('GOOD GAME') : t('VICTORY');
   const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
   cheer.hidden = !humanLost;
@@ -4093,11 +4393,12 @@ function updateGameNotice() {
   showResultStats(kind === 'win' && (versusComputer || onlineMode || challengeMode()));
   document.querySelector<HTMLElement>('#noticeTitle')!.textContent = mode.kind === 'daily' ? t(winner === 0 ? 'Table cleared' : 'Not this time')
     : mode.kind === 'challenge' ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
+    : duel ? winner === 0 ? t('Knockout!') : t('{champion} wins the duel', { champion: bossName() })
     : mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game).final && winner !== undefined
       ? winner === 0 ? t('Champion of {city}!', { city: t(mode.city.name) }) : t('{champion} keeps the title', { champion: playerName(1) })
       : t(winner === undefined ? 'Match drawn' : winner === 0 ? 'Game cleared' : 'Game failed')
     : winningPlayer === undefined ? t('Match drawn') : t('{player} wins!', { player: playerName(winningPlayer) });
-  document.querySelector<HTMLElement>('#noticeDetail')!.textContent = isTournament() ? circuitMessage || t('Saving tournament result…') : wonByForfeit ? t('Your opponent left and their timer expired.') : onlineMode && online.seat !== 0 ? t('What a game! Waiting for the host to start the next round.') : winningPlayer === undefined ? t('A close match. Time for a rematch?') : t('What a finish. Ready for another round?');
+  document.querySelector<HTMLElement>('#noticeDetail')!.textContent = duel ? duelLine(duel) : isTournament() ? circuitMessage || t('Saving tournament result…') : wonByForfeit ? t('Your opponent left and their timer expired.') : onlineMode && online.seat !== 0 ? t('What a game! Waiting for the host to start the next round.') : winningPlayer === undefined ? t('A close match. Time for a rematch?') : t('What a finish. Ready for another round?');
   showRushResult(Boolean(kind));
 }
 // Pocket Rush's multipliers: a small chip on the rail beside each pocket, placed every frame like the
@@ -4149,8 +4450,8 @@ engine.runRenderLoop(() => {
     else if (typeof spaceCharge === 'number') updateSpaceCharge(spaceCharge);
   }
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  // On Auto, ease the 3D scene down a level when the device cannot keep up with it.
-  const steppedLevel = !uses2dTable() && !document.hidden ? frameGovernor?.sample(engine.getDeltaTime()) : undefined;
+  // On Auto, ease the picture down a level when the device cannot keep up with it.
+  const steppedLevel = !document.hidden ? frameGovernor?.sample(engine.getDeltaTime()) : undefined;
   if (steppedLevel) {
     graphicsLevel = steppedLevel;
     setGraphicsFeel(steppedLevel);
@@ -4229,9 +4530,16 @@ engine.runRenderLoop(() => {
   }
   if (cpuTurn) {
     cpuWait -= dt;
+    if (cpuWait <= 0.7) armBoss();
     if (cpuWait <= 0 && !cpuSweep) {
       const level = autopilot ? autopilot.difficulty as Difficulty : difficulty;
-      let shot = chooseShot(balls, legalTargets(), level, Math.random, nineBall);
+      const boss = duel ? bossSpecs[duel.boss] : undefined;
+      const state = duel;
+      let shot = chooseShot(balls, legalTargets(), level, Math.random, nineBall, state ? { anyBall: true, prize: ball => ballPrize(state, 1, ball), effect: powerEffect(state.armed) } : undefined);
+      if (shot && boss) {
+        // Every boss has a hand of their own: how hard they hit and how steady they are.
+        shot = { ...shot, angle: shot.angle + boss.wobble * (Math.random() * 2 - 1), power: Math.min(1, Math.max(minimumShotPower, shot.power * boss.pace)) };
+      }
       if (shot && autopilot) {
         // Personality: powerhouses hit harder, gamblers and rookies wobble more on the aim.
         const wobble = (autopilot.aim - 1) * 0.012 * (Math.random() * 2 - 1);
@@ -4263,14 +4571,20 @@ engine.runRenderLoop(() => {
       }
     }
   }
-  if (strike && authoritative) {
+  // Once the player is on the way out the table stands still as it was saved, so a shot is finished and paid for once.
+  if (strike && authoritative && !returningHome) {
     strike = Math.max(0, strike - dt);
     if (!strike) {
-      const cue = mode.kind === 'computer' && turn === 0 ? equippedCareerCue
+      const cue = (mode.kind === 'computer' || duel) && turn === 0 ? equippedCareerCue
         : mode.kind === 'training' && (turn === 0 || !versusComputer)
           ? careerCues.find(entry => entry.id === select('cueStyle').value) : undefined;
-      const speed = shotSpeed(shotPower ** (cue?.power ?? 1));
-      strikeBall(cueBall, aim.x, aim.z, speed, tipX * (cue?.spin ?? 1), tipY * (cue?.spin ?? 1));
+      const effect = powerEffect(duel?.armed);
+      const speed = shotSpeed(shotPower ** (cue?.power ?? 1)) * effect.speed;
+      strikeBall(cueBall, aim.x, aim.z, speed, tipX * (cue?.spin ?? 1), tipY * (cue?.spin ?? 1), effect.limit);
+      if (duel?.armed && duel.armed !== 'shockwave') {
+        stage?.burst(duel.armed, cueBall.x, cueBall.z, powerColors[duel.armed]);
+        sound.fx(duel.armed);
+      }
       sound.queue('cue', speed);
       shotRecording?.capture(0, balls, new Map());
       if (resetSpinAfterShot) setTip(0, 0);
@@ -4280,11 +4594,13 @@ engine.runRenderLoop(() => {
   }
   const timeScale = updateSlowMotion(dt);
   updatePocketDrops(dt * timeScale);
-  if (rolling && authoritative) {
+  if (rolling && authoritative && !returningHome) {
     accumulator += dt * timeScale;
+    const power = duel?.armed ? powerEffect(duel.armed).table : undefined;
     while (accumulator >= fixedStep) {
-      const contact = step(balls, fixedStep, shotSound, trackShotRail, trackShotContact, trackShotJaw);
+      const contact = step(balls, fixedStep, shotSound, trackShotRail, trackShotContact, trackShotJaw, power);
       firstContact ??= contact;
+      if (duel) runDuelEffects(contact);
       accumulator -= fixedStep;
     }
     if (shotRecording) shotRecording.capture(dt * timeScale, balls, pocketPoses());
@@ -4322,8 +4638,10 @@ engine.runRenderLoop(() => {
       const direction = new Vector3(pose.direction.x, pose.direction.y, pose.direction.z);
       const rotationAxis = Vector3.Cross(Vector3.Up(), direction).normalize();
       cue.rotationQuaternion = Quaternion.RotationAxis(rotationAxis, Math.acos(direction.y));
-      const guide = traceShot(balls, aim.x, aim.z);
-      MeshBuilder.CreateLines('aim guide', { points: [origin.add(aim.scale(radius)), new Vector3(guide.impact.x, radius, guide.impact.z)], instance: aimLine });
+      // The same stroke as the top view's guide: side spin curves the way to the first ball.
+      const guide = traceShot(balls, aim.x, aim.z, tipX, pull > 0.08 ? pull : undefined);
+      const start = { x: origin.x + aim.x * radius, z: origin.z + aim.z * radius };
+      MeshBuilder.CreateLines('aim guide', { points: evenPath([start, ...(guide.cuePath?.slice(1) ?? [guide.impact])], aimLinePoints).map(point => new Vector3(point.x, radius, point.z)), instance: aimLine });
       if (aimLine.isVisible && guide.objectStart && guide.objectEnd) {
         objectGuide.isVisible = ghostBall.isVisible = true;
         ghostBall.position.set(guide.impact.x, 0.004, guide.impact.z);
@@ -4343,12 +4661,13 @@ engine.runRenderLoop(() => {
   sound.updateMotion(balls);
   sound.flush();
   updateSession(dt);
-  if (uses2dTable()) tvTable?.draw({
+  if (uses2dTable()) stage?.draw({
     balls: displayBalls, pocketDrops: dropPoses, aim, rolling: displayRolling, finished,
     placement: Boolean(placement) && !displayFrame, guides: guidesEnabled,
-    callEligible: callEligible && canControl(), calledPocket, legal: guidesEnabled ? aimLegal : undefined, snooker,
+    callEligible: callEligible && canControl(), calledPocket, pocketNumbers: tvEnabled, legal: guidesEnabled ? aimLegal : undefined, snooker,
     tableStyle: select('tableStyle').value, venue, cueStyle: select('cueStyle').value,
-    pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull,
+    pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull, side: tipX,
+    specials: duel?.specials, armed: duel?.armed,
   });
   else scene.render();
   ballHand.hidden = !placement || finished || displayRolling || strike > 0;
@@ -4361,10 +4680,12 @@ engine.runRenderLoop(() => {
     }
   }
   updateRushPockets(!rush || finished || Boolean(displayFrame));
+  powerBar.update(finished ? undefined : duel, duelReady());
+  placeSpecialMarks(uses2dTable() || finished || displayFrame ? undefined : duel, ball => tableScreenPoint(balls[ball].x, balls[ball].z, radius * 2), ball => !balls[ball].pocketed);
   coach.frame({
     enabled: !tvEnabled && !onlineMode, canAct: canControl() && !finished, moving: rolling || strike > 0,
     blocked: Boolean(shotReplay) || viewMode || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')) || isWorldGateOpen(),
-    game: currentGame(), challenge: challengeMode() || mode.kind === 'rush', versusComputer, finished,
+    game: currentGame(), challenge: challengeMode() || mode.kind === 'rush' || duelMode(), versusComputer, finished,
     ballInHand: placement === 'foul', callEight: callEligible && calledPocket === undefined, cueBallPocketed: balls[0].pocketed,
     firstContact, targets: shotTargets, groups, control: spaceCharge !== undefined ? 'space' : strokeVertical() ? 'rail' : 'bar',
   });
@@ -4372,8 +4693,8 @@ engine.runRenderLoop(() => {
 /** Where a point on the table is on screen, in page pixels; nothing when it is behind the 3D camera. */
 function tableScreenPoint(x: number, z: number, height: number, bounds = activeTableCanvas().getBoundingClientRect()) {
   if (uses2dTable()) {
-    if (!tvTable) return;
-    const point = tvTable.project(x, z);
+    if (!stage) return;
+    const point = stage.project(x, z);
     return { x: bounds.left + point.x, y: bounds.top + point.y };
   }
   const point = Vector3.Project(new Vector3(x, height, z), Matrix.Identity(), scene.getTransformMatrix(),

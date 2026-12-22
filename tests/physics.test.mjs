@@ -7,7 +7,7 @@ const source = await readFile(new URL('../src/physics.ts', import.meta.url), 'ut
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
 const physics = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 // `radius` is the pool ball here; tests that put snooker on the table read `physics.radius`.
-const { radius, width, length, noseInset, cushions, pockets, pocketJaws, pocketTargets, pocketDropDistance, pocketMouthRadius, configureTable, tableSpecs, snookerScale, snookerMarks, poolMarks, rack, nineBallRack, step, strikeBall, isMoving, shotSpeed, maxBallSpeed, rollingDeceleration } = physics;
+const { radius, width, length, noseInset, cushions, pockets, pocketJaws, pocketTargets, pocketDropDistance, pocketMouthRadius, configureTable, tableSpecs, snookerScale, snookerMarks, poolMarks, rack, nineBallRack, step, strikeBall, isMoving, shotSpeed, strokeFor, throwAngle, sideRatio, blast, maxShotSpeed, maxBallSpeed, rollingDeceleration } = physics;
 const ball = (x = 0, z = 0, vx = 0, vz = 0) => ({ x, z, vx, vz, spinX: vx, spinZ: vz, sideSpin: 0, pocketed: false });
 const advance = (balls, time, dt = 1 / 300) => {
   for (let t = 0; t < time - 1e-9; t += dt) step(balls, Math.min(dt, time - t));
@@ -139,7 +139,7 @@ test('fast shots do not tunnel through another ball at a large timestep', () => 
 
 test('break remains finite, separates the rack, and eventually settles', () => {
   const balls = rack();
-  strikeBall(balls[0], 0, 1, 4.3);
+  strikeBall(balls[0], 0, 1, maxShotSpeed);
   advance(balls, 25);
   for (const b of balls) {
     assert.ok(Number.isFinite(b.x) && Number.isFinite(b.z));
@@ -166,7 +166,7 @@ test('small rack variations change the spread of identical breaks', () => {
     for (let i = 1; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
       assert.ok(Math.hypot(balls[i].x - balls[j].x, balls[i].z - balls[j].z) >= 2 * radius);
     }
-    strikeBall(balls[0], 0, 1, 4.3);
+    strikeBall(balls[0], 0, 1, maxShotSpeed);
     advance(balls, 2);
   }
   const spreadDifference = first.slice(1).reduce((total, b, i) =>
@@ -188,17 +188,17 @@ test('shot strength is bounded, monotonic, and gives finer control for soft shot
   assert.equal(shotSpeed(0), 0);
   assert.equal(shotSpeed(-10), 0);
   assert.equal(shotSpeed(NaN), 0);
-  assert.equal(shotSpeed(100), 4.3);
+  assert.equal(shotSpeed(100), maxShotSpeed);
   assert.ok(shotSpeed(0.2) < shotSpeed(0.5) && shotSpeed(0.5) < shotSpeed(1));
-  assert.ok(shotSpeed(0.2) < 0.2 * 4.3);
+  assert.ok(shotSpeed(0.2) < 0.2 * maxShotSpeed);
   const b = ball();
   strikeBall(b, 10, 0, 999, 999, 999);
-  assert.equal(b.vx, 4.3);
+  assert.equal(b.vx, maxShotSpeed);
   assert.ok(Number.isFinite(energy([b])));
 });
 
 test('all pocket approaches stay contained at soft, hard, and excessive speeds', () => {
-  for (const pocket of pockets) for (const offset of [-0.5, -0.25, 0, 0.25, 0.5]) for (const speed of [0.3, 2, 4.3, 8]) {
+  for (const pocket of pockets) for (const offset of [-0.5, -0.25, 0, 0.25, 0.5]) for (const speed of [0.3, 2, 4.3, maxShotSpeed, 9]) {
     const toward = Math.atan2(pocket.x, pocket.z);
     const startX = pocket.x - Math.sin(toward) * 0.25;
     const startZ = pocket.z - Math.cos(toward) * 0.25;
@@ -226,7 +226,7 @@ test('six hard breaks with varied spin never leave the frame or gain energy', ()
   for (let shot = 0; shot < 6; shot++) {
     const balls = rack();
     const angle = (shot - 2.5) * 0.03;
-    strikeBall(balls[0], Math.sin(angle), Math.cos(angle), 4.3, (shot % 3 - 1) * 0.4, shot % 2 ? 0.5 : -0.5);
+    strikeBall(balls[0], Math.sin(angle), Math.cos(angle), maxShotSpeed, (shot % 3 - 1) * 0.4, shot % 2 ? 0.5 : -0.5);
     let previousEnergy = energy(balls);
     for (let frame = 0; frame < 300; frame++) {
       step(balls, 1 / 30);
@@ -399,7 +399,7 @@ test('snooker pockets still accept straight and rail-hugging pots', () => {
     for (const p of pockets) {
       const distance = Math.hypot(p.x, p.z);
       const b = ball(p.x - p.x / distance * 0.16, p.z - p.z / distance * 0.16, p.x / distance, p.z / distance);
-      advance([b], 0.25);
+      advance([b], 0.6);
       assert.equal(b.pocketed, true, JSON.stringify(p));
     }
     const hugging = ball(width / 2 - 0.04, 0.5, 0, 2);
@@ -429,7 +429,77 @@ test('draw comes back a believable distance, not the length of the table', () =>
   const medium = drawBack(0.3, 0.75, -0.78);
   assert.ok(medium > 0.6 && medium < 1.6, `medium stroke, full draw, close: ${medium.toFixed(2)} m`);
   const long = drawBack(1.5, 1, -0.78);
-  assert.ok(long > 0.4 && long < 1.6, `full power, full draw, 1.5 m away: ${long.toFixed(2)} m`);
+  assert.ok(long > 0.4 && long < 1.9, `full power, full draw, 1.5 m away: ${long.toFixed(2)} m`);
   assert.ok(drawBack(0.3, 0.55, -0.78) < 0.5, 'a soft stroke only draws a little');
   assert.ok(drawBack(0.3, 0.75, -0.3) < 0.2, 'a touch of draw is a touch of draw');
+});
+
+test('a stroke and its speed convert back and forth', () => {
+  for (const power of [0, .1, .5, .9, 1]) assert.ok(Math.abs(strokeFor(shotSpeed(power)) - power) < 1e-9);
+  assert.equal(strokeFor(99), 1);
+});
+
+test('a full break opens every ball in the rack', () => {
+  for (const make of [() => rack(), () => nineBallRack()]) {
+    const balls = make(), start = structuredClone(balls);
+    strikeBall(balls[0], .003, 1, maxShotSpeed);
+    advance(balls, 3);
+    const moved = balls.slice(1).filter((b, i) => !start[i + 1].pocketed && (b.pocketed || Math.hypot(b.x - start[i + 1].x, b.z - start[i + 1].z) > .1));
+    assert.ok(moved.length >= start.filter(b => !b.pocketed).length - 2, 'moved ' + moved.length);
+  }
+});
+
+test('a bank runs on off the cushion instead of dying', () => {
+  const b = ball(.2, .3, 2, 0);
+  advance([b], .8);
+  assert.ok(b.vx < -1 && b.vx > -1.6, 'leaves at ' + b.vx);
+});
+
+test('side spin bends the cue ball only, and gains nothing', () => {
+  const cue = ball(0, -1), object = ball(.3, -1);
+  for (const b of [cue, object]) strikeBall(b, 0, 1, 2, .78);
+  const balls = [cue, object];
+  let before = energy(balls);
+  for (let i = 0; i < 90; i++) { step(balls, 1 / 300); const now = energy(balls); assert.ok(now <= before + 1e-9); before = now; }
+  assert.ok(cue.x > .005);
+  assert.equal(object.x, .3);
+});
+
+test('side spin turns the object ball a little and passes some spin on', () => {
+  const thrown = tip => {
+    const balls = [ball(0, -.3), ball()];
+    strikeBall(balls[0], 0, 1, 1.5, tip);
+    // Straighten the swerve so only the contact is measured.
+    balls[1].x = traceless(balls[0], tip);
+    while (!balls[1].vz) step(balls, 1 / 300);
+    return balls[1];
+  };
+  const traceless = (cue, tip) => { const free = { ...cue }; while (free.z < -2 * radius) step([free], 1 / 300); return free.x; };
+  const right = thrown(.78), left = thrown(-.78);
+  assert.ok(right.vx < 0 && left.vx > 0, 'right-hand side throws it left');
+  assert.ok(Math.abs(right.vx / right.vz) < .06);
+  assert.ok(Math.sign(right.sideSpin) !== Math.sign(left.sideSpin) && right.sideSpin !== 0);
+  assert.equal(throwAngle(1, 0, 0), 0);
+  assert.ok(sideRatio(.78) > 0);
+});
+
+test('powers: a heavy cue ball ploughs on, magnets gather, a blast scatters', () => {
+  const after = power => { const balls = [ball(0, -.2), ball()]; strikeBall(balls[0], 0, 1, 2); for (let i = 0; i < 60; i++) step(balls, 1 / 300, undefined, undefined, undefined, undefined, power); return balls; };
+  assert.ok(after({ heavy: 3 })[0].vz > after()[0].vz + .4);
+  assert.ok(after({ heavy: 3 })[1].vz > after()[1].vz);
+
+  const pocket = pockets[0];
+  const reach = 1 - .2 / Math.hypot(pocket.x, pocket.z);
+  const nearby = () => [ball(0, 0), ball(pocket.x * reach, pocket.z * reach)];
+  const pulled = nearby(), left = nearby();
+  for (let i = 0; i < 600; i++) { step(pulled, 1 / 300, undefined, undefined, undefined, undefined, { magnet: 1.2 }); step(left, 1 / 300); }
+  assert.equal(pulled[1].pocketed, true);
+  assert.equal(pulled[0].x, 0);
+  assert.equal(left[1].pocketed, false);
+
+  const scattered = [ball(), ball(.1, 0), ball(0, -.2), ball(.6, 1), { ...ball(.05, .05), pocketed: true }];
+  assert.deepEqual(blast(scattered, 0, 0, 2.5), [1, 2]);
+  assert.ok(scattered[1].vx > 1 && scattered[2].vz < 0);
+  assert.equal(scattered[0].vx, 0);
+  assert.equal(scattered[3].vx, 0);
 });

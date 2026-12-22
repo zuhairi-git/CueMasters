@@ -205,41 +205,6 @@
   box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent),
               0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.mode-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 16px;
-}
-.mode-card {
-  --mode-accent: #8de4f1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: clamp(20px, 3vw, 34px);
-  border: 1px solid #41617b;
-  border-top: 3px solid var(--mode-accent);
-  border-radius: 18px;
-  background: linear-gradient(155deg, var(--control), var(--panel) 68%);
-  box-shadow: 0 16px 36px color-mix(in srgb, var(--scrim) 35%, transparent);
-}
-.mode-icon svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.mode-computer { --mode-accent: #ffd08b; }
-.mode-challenges { --mode-accent: #d5b7f4; }
-.mode-training { --mode-accent: #9ce4ba; }
-.mode-icon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  color: var(--mode-accent);
-  font-size: 1.65rem;
-}
-[data-theme="ivory"] .mode-icon { color: var(--accent); }
-.mode-card .mode-title { margin: 22px 0 0; font: 500 clamp(1.4rem, 2.5vw, 2rem)/1.15 Georgia, serif; }
-.mode-card .mode-text, #setupStatus { color: var(--muted); }
-.mode-card .mode-text { margin: 12px 0 0; }
 .home-action, .home-back {
   min-height: 44px;
   padding: 9px 15px;
@@ -395,12 +360,6 @@ button.selection-card { cursor: pointer; }
   font: 700 .6rem/1.1 system-ui, sans-serif;
   letter-spacing: .12em;
   text-transform: uppercase;
-}
-@media (max-width: 680px) {
-  .mode-grid { grid-template-columns: 1fr; }
-  .mode-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; }
-  .mode-card .mode-title, .mode-card .mode-text { margin: 0; align-self: center; }
-  .mode-card .mode-text { grid-column: 2; justify-self: start; }
 }
 
 .harbor-clouds { animation: harbor-drift 36s ease-in-out infinite alternate; }

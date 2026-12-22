@@ -1,0 +1,8 @@
+{
+  "identifier": "web-links",
+  "description": "The privacy policy opens in the player's browser; no other address may be opened.",
+  "windows": ["main"],
+  "permissions": [
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://centerux.com/privacy/" }] }
+  ]
+}
