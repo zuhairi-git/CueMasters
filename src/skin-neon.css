@@ -259,6 +259,8 @@
 /* Turn ring: a hairline that only changes colour; no pulse, no transition. */
 [data-experience=neon] .game-hud .player-ring { padding: 2px; transition: none; }
 [data-experience=neon] footer.game-hud #stroke { background-image: none; }
+/* A plain bar of light, in the arcade's own three colours. */
+[data-experience=neon] .shot-bar { --shot-soft: #8fdcea; --shot-firm: #f2c879; --shot-hard: #e79ac6; --shot-gloss: none; }
 [data-experience=neon]:where([data-layout^="phone"]) header.game-hud > #score { background-image: none; }
 
 /* ---------- Over the table ---------- */

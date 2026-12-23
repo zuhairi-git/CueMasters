@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
-import { chooseGame } from './home';
+import { chooseGame, matchCard } from './home';
+import { failLoader, holdLoader, matchLoader } from './loading-screen';
 import { shouldAskAboutTv } from './tv-detection';
 import { remoteKey } from './tv-controls';
 import { installDialogFallback, installDialogDismissal } from './tv-dialogs';
@@ -22,28 +23,12 @@ const skins: Partial<Record<Experience, () => Promise<unknown>>> = {
   arena: () => import('./skin-arena.css'),
 };
 
-// Reusable for future async screens: showCueLoader('Loading match…'); hideCueLoader().
-const loader = document.querySelector<HTMLElement>('#cueLoader');
 const launchStarted = performance.now();
-// A broken initialization must never leave an opaque loading screen forever.
-window.setTimeout(() => hideCueLoader(), 8000);
-let loadingDepth = 0;
-let loaderTimer: number | undefined;
-export function showCueLoader(message = 'Loading…') {
-  loadingDepth++;
-  if (loaderTimer !== undefined) window.clearTimeout(loaderTimer);
-  if (!loader) return;
-  loader.classList.remove('cue-loader--leaving');
-  loader.hidden = false;
-  const label = loader.querySelector<HTMLElement>('.cue-loader__label');
-  if (label) label.textContent = message;
-}
-export function hideCueLoader() {
-  loadingDepth = Math.max(0, loadingDepth - 1);
-  if (loadingDepth || !loader) return;
-  loader.classList.add('cue-loader--leaving');
-  window.setTimeout(() => { if (!loadingDepth) loader.hidden = true; }, 400);
-}
+// The page arrives with the loading screen up; it stays until the lobby can answer a tap.
+const launched = holdLoader();
+// Every wait below has its own limit, so this is only for a step that hangs anyway. It has to be long: a slow
+// phone that is still starting would otherwise be shown a half-drawn lobby.
+window.setTimeout(launched, 40000);
 async function start() {
   try { await skins[experience]?.(); }
   catch (error) { console.warn('CueMasters could not load the skin of this world.', error); }
@@ -57,20 +42,28 @@ async function start() {
   setupPwa();
   wakeOnlineService();
   if (isNative) {
-    try { await (await import('./native-invites')).setupNativeInvites(); }
+    try {
+      const { setupNativeInvites } = await import('./native-invites');
+      await Promise.race([setupNativeInvites(), new Promise(resolve => { window.setTimeout(resolve, 5000); })]);
+    }
     catch (error) { console.warn('CueMasters could not enable native invitations.', error); }
     // Android: bring back newer progress from Google Play Games saved games, or upload this device's.
     try { await (await import('./cloud-save')).syncOnLaunch(); }
     catch (error) { console.warn('CueMasters could not sync saved games.', error); }
   }
-  // The home screen waits for a player choice. Never keep its loader up
-  // while awaiting that interaction.
-  window.setTimeout(() => hideCueLoader(), Math.max(0, 3000 - (performance.now() - launchStarted)));
+  // The lobby and the world gate wait for the player, so the loading screen leaves as soon as either is drawn.
+  const uncoverLaunch = () => { window.setTimeout(launched, Math.max(0, 3000 - (performance.now() - launchStarted))); };
+  let lobbyDrawn = uncoverLaunch;
   // A first visit starts at the world gate, unless the player arrived by an invite, a link or a match in progress.
   const arrival = new URL(location.href).searchParams;
   const direct = ['join', 'circuit', 'game', 'table'].some(param => arrival.has(param)) || pageInHistory()?.view === 'match';
-  if (!experienceChosen() && !direct) await openWorldGate();
-  await chooseGame();
+  if (!experienceChosen() && !direct) {
+    uncoverLaunch();
+    await openWorldGate();
+    // The lobby's artwork is still to be read. When that is quick this is never seen.
+    lobbyDrawn = holdLoader();
+  }
+  await chooseGame(() => lobbyDrawn());
   const url = new URL(location.href);
   if (url.searchParams.get('table') === '3d') {
     setTvPreference(false, false);
@@ -78,7 +71,7 @@ async function start() {
     try { history.replaceState(history.state, '', url.href); } catch {}
   }
   if (shouldAskAboutTv(navigator.userAgent, tvPreference())) {
-    hideCueLoader(); // Never cover the TV choice dialog with a blocking overlay.
+    launched(); // Never cover the TV choice dialog with a blocking overlay.
     const dialog = document.querySelector<HTMLDialogElement>('#tvDetection')!;
     const choices = [...dialog.querySelectorAll<HTMLButtonElement>('button')];
     await new Promise<void>(resolve => {
@@ -106,11 +99,17 @@ async function start() {
       choices[0].focus();
     });
   }
-  await import('./main');
-  hideCueLoader();
+  // From the tap in the lobby until the table is drawn, the loading screen shows which match is on its way.
+  const match = matchLoader(matchCard());
+  // An invite, or a match in progress, comes straight here without drawing the lobby.
+  lobbyDrawn();
+  launched();
+  await match.painted;
+  const { tableReady } = await import('./main');
+  await match.finish(tableReady);
 }
 
-void start().catch(() => {
-  hideCueLoader();
-  document.querySelector<HTMLElement>('#status')!.textContent = t('The game could not start. Please reload this page.');
+void start().catch(error => {
+  console.error('CueMasters could not start.', error);
+  failLoader(t('The game could not start. Please reload this page.'));
 });

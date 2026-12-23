@@ -2,7 +2,7 @@ import { glyphSize, rgb, shadeBall, type BallLight, type BallLook } from './stag
 import { alpha, asImage, createSurface, radial, type Surface } from './stage-canvas';
 import { paintCue } from './stage-cue';
 import { StageEffects, type Burst } from './stage-fx';
-import { guidePlan, paintGuides, powerColor } from './stage-guides';
+import { guidePlan, paintForecast, paintGuides, powerColor } from './stage-guides';
 import { paintRoom, type RoomTones } from './stage-room';
 import { clothColor, frameX, frameY, paintTable, tableHalf } from './stage-table';
 import { StageView } from './stage-view';
@@ -216,6 +216,7 @@ export class StageTable {
     ctx.scale(1000, 1000);
     fx.drawTrails(ctx, now, index => index ? colorOf(index) : state.armed ? powerColors[state.armed] : '#ffffff');
     ctx.restore();
+    if (state.forecast && !state.rolling && !state.finished) paintForecast(ctx, state.forecast, colorOf);
     paintGuides(ctx, guidePlan(state), state.pull);
     if (state.pocketNumbers && state.callEligible) this.numberPockets(ctx, state);
     this.balls(ctx, state, now, tx, ty, unit);
@@ -368,6 +369,7 @@ function pictureKey(state: TableState, view: StageView) {
     state.finished, state.guides, state.callEligible, state.pocketNumbers, state.calledPocket, state.legal?.join(','), state.armed, x.toFixed(1), y.toFixed(1), view.scale.toFixed(2), view.landscape].join('|');
   for (const ball of state.balls) key += ball.pocketed ? '-' : ball.x.toFixed(4) + ball.z.toFixed(4) + (ball.orientation ? ball.orientation[0].toFixed(3) + ball.orientation[2].toFixed(3) : '');
   for (const special of state.specials ?? []) key += special.kind + special.ball;
+  for (const { ball, points, bad } of state.forecast ?? []) key += '>' + ball + points[points.length - 1].x.toFixed(3) + points[points.length - 1].z.toFixed(3) + points.length + (bad ?? '');
   return key;
 }
 

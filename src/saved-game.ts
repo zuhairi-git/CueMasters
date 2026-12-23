@@ -4,6 +4,7 @@ import type { Groups } from './pool-rules';
 import { validMatchStats, type MatchStats } from './match-stats';
 import { validRush, type RushState } from './pocket-rush';
 import { validShowdown, type ShowdownState } from './showdown';
+import { validMagic, type MagicState } from './magic';
 
 export interface SavedGame {
   version: 1; balls: Ball[]; snooker: boolean; nineBall?: boolean; versusComputer: boolean; onlineMode: boolean;
@@ -34,6 +35,8 @@ export interface SavedGame {
   showdown?: ShowdownState;
   /** Showdown, while balls are moving: this shot has already set off the bomb that still stands on the table. */
   bombSpent?: boolean;
+  /** The sparks left for magic and the spells on the shot in play. Only offline games against the computer or a friend carry it. */
+  magic?: MagicState;
 }
 export function validGame(value: unknown): value is SavedGame {
   if (!value || typeof value !== 'object') return false;
@@ -72,7 +75,8 @@ export function validGame(value: unknown): value is SavedGame {
     && Array.isArray(s.tip) && s.tip.length === 2 && s.tip.every(v => finite(v, 0.78))
     && finite(s.strike, 0.2) && s.strike >= 0 && finite(s.shotPower, 1) && s.shotPower >= 0
     && (s.rush === undefined || validRushTable(s))
-    && (s.showdown === undefined || validDuelTable(s));
+    && (s.showdown === undefined || validDuelTable(s))
+    && (s.magic === undefined || !s.onlineMode && !s.rush && !s.showdown && validMagic(s.magic));
 }
 /** A Showdown save: a pool table against the computer with balls 1 to 9, over exactly when one side has no health left. */
 function validDuelTable(s: SavedGame) {

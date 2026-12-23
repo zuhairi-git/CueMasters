@@ -1,15 +1,15 @@
-import { showCueLoader, hideCueLoader } from './bootstrap';
+import { hideCueLoader, showCueLoader } from './loading-screen';
 import { t } from './i18n';
 import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalAvatar, robotAvatar } from './player-avatars';
 import { celebrate, stopCelebration } from './celebration';
 import { cueArtwork } from './svg-cue';
-import { ballBadge } from './svg-ball';
+import { ballBadge, ballColor } from './svg-ball';
 import { coinCount, rollKeyframes, shouldAnimate, trayOwner, turnRing } from './match-fx';
 import { coinBurst } from './coin-burst';
 import { gameAudio } from './audio';
 import { createFrameGovernor, resolveGraphics } from './graphics-quality';
 import { countUp, keepScreenAwake, setGraphicsFeel } from './feel';
-import { haptic, pullDistance } from './touch-feel';
+import { haptic, pullDistance, pullZone } from './touch-feel';
 import { art, icon, star } from './icons';
 import { openAppSettings, saveSoundPreference, soundPreference, tvPreference } from './app-settings';
 import { installSettingsTabs, setSwitch } from './settings-tabs';
@@ -19,6 +19,7 @@ import { calledPocketBorderWidth, calledPocketColor } from './table-state';
 import { navigateTvControls, navigateTvDialog } from './tv-dialogs';
 import { installFullscreenControl } from './fullscreen';
 import { hudLayout, onLayoutChange } from './layout';
+import { sideRailMiddle } from './stage-view';
 import { installScreenChoice } from './orientation';
 import { isNative } from './platform';
 import { cueLength, cuePose } from './cue-geometry';
@@ -58,6 +59,9 @@ import { paintCloth } from './cloth-texture';
 import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
 import { chooseShot } from './opponent';
+import { createForecast, findPot, type ForecastPath, type Stroke } from './forecast';
+import { canCast, castSpell, cloneMagic, createMagic, inSweetSpot, settleMagic, type MagicState, type Spell } from './magic';
+import { createMagicWand } from './magic-hud';
 import { requestCloudSave } from './cloud-save';
 import { ShotHighlights, ShotRecording, type ShotHighlight } from './shot-highlights';
 import { blast, breakPlacement, configureTable, cushions, cornerOpening, isMoving, length, nineBallRack, noseInset, pocketMouthRadius, pockets, poolMarks, rack, radius, shotSpeed, sideOpening, snookerMarks, step, strikeBall, tableGame, tableSpecs, width } from './physics';
@@ -181,15 +185,25 @@ let panKeyHeld = false;
 let panDrag: { canvas: HTMLCanvasElement; id: number; x: number; y: number } | undefined;
 // Start fitted; zoom remains adjustable during this visit.
 function zoomFov() { return 2 * Math.atan(Math.tan(1.1 / 2) / cameraZoom); }
+// From above, a phone's table never gets smaller than the fit: that only wastes the screen, and a stray pinch
+// would leave the table shrunk for the rest of the match.
+function smallestZoom() { return overhead && !viewMode && hudLayout() !== 'wide' ? 1 : 0.65; }
+function clampZoom(value: number) { return Math.max(smallestZoom(), Math.min(2.5, Math.round(value * 20) / 20)); }
 function showZoom() {
+  zoomSlider.min = String(smallestZoom());
   zoomSlider.value = String(cameraZoom);
   const zoom = cameraZoom.toLocaleString(document.documentElement.lang || 'en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   zoomSlider.setAttribute('aria-valuetext', t('{zoom} times zoom', { zoom }));
   zoomFit.textContent = cameraZoom.toFixed(1) + '×';
 }
+/** The view or the way the phone is held has changed, and the smallest zoom with it. The caller refits the table. */
+function reclampZoom() {
+  cameraZoom = clampZoom(cameraZoom);
+  showZoom();
+}
 function setCameraZoom(value: number) {
   if (!Number.isFinite(value)) return;
-  cameraZoom = Math.max(0.65, Math.min(2.5, Math.round(value * 20) / 20));
+  cameraZoom = clampZoom(value);
   showZoom();
   if (cameraZoom <= 1) stage?.resetPan();
   syncPanControls();
@@ -769,7 +783,8 @@ let careerBanked = false;
 let careerClean = true;
 let careerRacks: [number, number] = [0, 0];
 let versusComputer = mode.kind === 'computer' || mode.kind === 'showdown' || mode.kind === 'training' && mode.opponent === 'computer';
-const online = new OnlineGame(mode.kind === 'computer' || challengeMode() || rushMode() || duelMode() || snooker || nineBall);
+// Snooker and nine-ball training have no invites, but their online matches connect like any other: a reload must rejoin them.
+const online = new OnlineGame(mode.kind !== 'online' && mode.kind !== 'casual' && (mode.kind === 'computer' || challengeMode() || rushMode() || duelMode() || snooker || nineBall));
 let onlineMode = mode.kind === 'online';
 let awaitingOnline = onlineMode && (!launch.state || launch.awaitingOnline === true);
 let circuitMessage = '';
@@ -808,6 +823,8 @@ let rush: RushState | undefined = mode.kind === 'rush' ? createRush() : undefine
 let rushPots: { ball: number; pocket: number }[] = [];
 // Showdown: both sides' health, energy and heat, and the marked balls. What the shot in play has set off already.
 let duel: ShowdownState | undefined = mode.kind === 'showdown' ? createShowdown(mode.boss) : undefined;
+/** Sparks and spells; read only where magicMode() says the match has any. */
+let magic: MagicState = createMagic();
 let duelShown: [number, number] = duel ? [...duel.health] : [0, 0];
 let duelStruckBomb = false, duelBlasted = false;
 /** The city whose champion this duel is against; its championship table is the ring. */
@@ -1665,7 +1682,8 @@ function abandonDaily() {
   if (started && !dailyState(day).played) recordDaily(day, 0);
 }
 const dailyLine = () => [challengeRating ? starLine(challengeRating) : '',
-  t(dailyOfficial ? 'Official result' : 'Practice — your official result stands')].filter(Boolean).join(' ');
+  // The first attempt is the official one: that only needs saying when there are no stars to show for it.
+  dailyOfficial ? challengeRating ? '' : t('Official result') : t('Practice — your official result stands')].filter(Boolean).join(' ');
 
 function failTimedChallenge() {
   const challenge = activeChallenge();
@@ -1753,6 +1771,7 @@ function neededBefore(seat: number) {
 }
 function recordSettledShot(seat: number, shot: Omit<Parameters<typeof recordShot>[2], 'needed' | 'breakShot'>) {
   const result = recordShot(matchStats, seat === 1 ? 1 : 0, { ...shot, needed: neededBefore(seat), breakShot: shotWasBreak });
+  if (magicMode() && settleMagic(magic, seat === 1 ? 1 : 0, humanSeat(seat) && !shot.foul && shot.potted.length > 0)) haptic('tap');
   // Praise is for the people at this device, as in cheerShot: the computer's break gets no fanfare.
   if (result.milestone && !onlineMode && humanSeat(seat)) showCallout(t(result.milestone === 100 ? 'Century break!' : 'Half-century!'), 'great');
   return result;
@@ -2232,6 +2251,30 @@ function sizeBalls() {
 const pocketGuide = MeshBuilder.CreateTorus('lined up pocket', {diameter: 0.16, thickness: 0.004, tessellation: 48}, scene);
 pocketGuide.material = ghostBall.material;
 pocketGuide.isPickable = false;
+// The crystal ball in the 3D view: each ball's way as a line of its colour, with a ring where the ball stops.
+let forecastLines: ReturnType<typeof MeshBuilder.CreateLineSystem> | undefined;
+let forecastDrawn: ForecastPath[] | undefined;
+function drawForecast(paths: ForecastPath[] | undefined) {
+  if (paths === forecastDrawn) return;
+  forecastDrawn = paths;
+  forecastLines?.dispose();
+  forecastLines = undefined;
+  if (!paths?.length) return;
+  const height = 0.006;
+  const lines: Vector3[][] = [], colors: Color4[][] = [];
+  for (const { ball, points, potted, bad } of paths) {
+    const end = points[points.length - 1], reach = potted ? radius * 1.3 : radius;
+    const ring = Array.from({ length: 25 }, (_, i) => new Vector3(end.x + Math.cos(i * Math.PI / 12) * reach, height, end.z + Math.sin(i * Math.PI / 12) * reach));
+    const way = points.map(point => new Vector3(point.x, height, point.z));
+    for (const [line, color] of [[way, ball ? ballColor(ball, snooker) : '#ffffff'], [ring, bad ? '#ff7a66' : potted ? '#ffd84a' : '#ffffff']] as const) {
+      const paint = Color4.FromColor3(Color3.FromHexString(color), 1);
+      lines.push(line);
+      colors.push(line.map(() => paint));
+    }
+  }
+  forecastLines = MeshBuilder.CreateLineSystem('crystal ball', { lines, colors }, scene);
+  forecastLines.isPickable = false;
+}
 const ballHand = document.querySelector<HTMLElement>('#ballHand')!;
 const cue = MeshBuilder.CreateCylinder('cue', { height: cueLength, diameterTop: 0.011, diameterBottom: 0.027, tessellation: 32 }, scene);
 cue.material = material('cue maple', '#cb9358', 0.26);
@@ -2282,6 +2325,10 @@ autoResetSpin.onclick = () => {
 };
 const stroke = document.querySelector<HTMLButtonElement>("#stroke")!;
 const powerValue = document.querySelector<HTMLOutputElement>("#powerValue")!;
+const shotBar = document.querySelector<HTMLElement>('.shot-bar')!;
+const powerStar = document.querySelector<HTMLElement>('.power-star')!;
+/** Where Magic aim marked the best power on the bar, while its aim still stands. */
+let starPower: number | undefined;
 // Upright phones pull the cue sideways along the bottom console; a side rail pulls it down.
 const strokeVertical = () => document.body.classList.contains('vertical-controls') && hudLayout() !== 'phone-portrait';
 let strokeAxisVertical = false;
@@ -2295,12 +2342,26 @@ function updateStrokeDirection() {
 }
 /** `drawing` is true while a finger draws the cue back: too short a pull then reads as a safe let-go. */
 function showPull(drawing = false) {
-  const percent = Math.round(pull * 100);
   const cancel = drawing && pull < minimumShotPower;
-  powerValue.value = cancel ? t('Release to cancel') : percent + "%";
-  powerValue.classList.toggle('is-cancel', cancel);
-  stroke.style.setProperty("--power", percent + "%");
-  stroke.style.setProperty("--cue-pull", -percent * 0.58 + "%");
+  const zone = pull > 0 && !cancel ? pullZone(pull) : 0;
+  const sweet = zone > 0 && starPower !== undefined && inSweetSpot(pull, starPower);
+  // The hand feels each quarter of the bar go by, and the star when the pull reaches it.
+  if (drawing && (shotBar.dataset.zone !== String(zone) || sweet && !shotBar.classList.contains('is-sweet'))) haptic('tap');
+  powerValue.value = cancel ? t('Release to cancel') : Math.round(pull * 100) + "%";
+  shotBar.style.setProperty('--pull', pull.toFixed(3));
+  shotBar.dataset.zone = String(zone);
+  shotBar.classList.toggle('is-live', drawing || pull > 0);
+  shotBar.classList.toggle('is-cancel', cancel);
+  shotBar.classList.toggle('is-sweet', sweet);
+}
+let firedTimer = 0;
+/** The colour runs back through the bar as the cue goes forward. */
+function showStrike() {
+  window.clearTimeout(firedTimer);
+  shotBar.classList.remove('is-fired');
+  void shotBar.offsetWidth;
+  shotBar.classList.add('is-fired');
+  firedTimer = window.setTimeout(() => shotBar.classList.remove('is-fired'), 340);
 }
 updateStrokeDirection();
 function setTip(x: number, y: number) {
@@ -2368,7 +2429,10 @@ function fire(strength: number) {
   aimLocked = false;
   tableStroke = undefined;
   // The cue kicks in the hand for the player's own shots, harder for harder strokes.
-  if (onlineMode ? turn === online.seat : !versusComputer || turn === 0) haptic('shot', strength);
+  if (onlineMode ? turn === online.seat : !versusComputer || turn === 0) {
+    haptic('shot', strength);
+    showStrike();
+  }
   if (onlineMode && online.seat === 1) {
     online.send({ type: 'input', input: { action: 'shoot', strength, aim: [aim.x, aim.z], tip: [tipX, tipY], position: [balls[0].x, balls[0].z], calledPocket } });
     return;
@@ -2428,6 +2492,109 @@ stroke.onpointerup = event => {
 stroke.onlostpointercapture = event => {
   if (strokePointer === event.pointerId) clearStroke();
 };
+// ---- Magic ----
+// Three spells for the player's own shots, paid for with sparks (magic.ts). Only where nobody is short-changed by it:
+// games against the computer and at one shared table. Online, challenges, Pocket Rush and Showdown play without.
+const magicMode = () => !onlineMode && !tvEnabled && (mode.kind === 'training' || mode.kind === 'computer');
+const magicReady = () => magicMode() && canControl() && !finished && !rolling && !strike;
+const magicSeat = () => turn === 1 && humanSeat(1) ? 1 : 0;
+const magicWand = createMagicWand(castMagic);
+document.querySelector('.power')!.append(magicWand.wand, magicWand.tray);
+/** The cue the player on turn holds, where cues play differently. */
+function playerCue() {
+  return (mode.kind === 'computer' || duel) && turn === 0 ? equippedCareerCue
+    : mode.kind === 'training' && (turn === 0 || !versusComputer)
+      ? careerCues.find(entry => entry.id === select('cueStyle').value) : undefined;
+}
+/** What a power or a spell does to the table while the balls run. */
+const tablePower = () => powerEffect(duel?.armed).table ?? (magicMode() && magic.cast.includes('magnet') ? powerEffect('magnet').table : undefined);
+/** The stroke the cue ball gets for a pull. The shot and the crystal ball both ask here, so they always agree. */
+function strokeAt(power: number): Stroke {
+  const held = playerCue(), effect = powerEffect(duel?.armed);
+  return { x: aim.x, z: aim.z, speed: shotSpeed(power ** (held?.power ?? 1)) * effect.speed,
+    tipX: tipX * (held?.spin ?? 1), tipY: tipY * (held?.spin ?? 1), limit: effect.limit, table: tablePower() };
+}
+function castMagic(spell: Spell) {
+  const seat = magicSeat();
+  if (!magicReady() || strokePointer !== undefined || tableStroke || !canCast(magic, seat, spell)) return;
+  if (spell === 'aim') {
+    const pot = findPot(balls, legalTargets(), nineBall);
+    // Nothing on: the spark is kept.
+    if (!pot) { showCallout(t('No clear pot from here'), 'near'); return; }
+    if (spaceCharge !== undefined) clearStroke();
+    aimLocked = false;
+    aim.set(pot.x, 0, pot.z);
+    setTip(0, 0);
+    if (needsCalledPocket()) { calledPocket = pot.pocket; setPocketPickerOpen(false); }
+    magic.shot = { x: pot.x, z: pot.z, power: Math.min(1, pot.power ** (1 / (playerCue()?.power ?? 1))) };
+    stage?.burst('pot', pockets[pot.pocket].x, pockets[pot.pocket].z, '#ffd84a');
+    coach.aimed();
+  }
+  castSpell(magic, seat, spell);
+  sound.fx(spell === 'magnet' ? 'magnet' : 'charge', 0.6);
+  haptic('tap');
+  saveGame();
+}
+// The crystal ball: a look ahead at a time, worked out in slices between frames and started again when the shot changes.
+let forecastJob: ReturnType<typeof createForecast> | undefined;
+let forecastKey = '';
+let forecast: ForecastPath[] | undefined;
+function lookAhead(on: boolean, budget: number) {
+  if (!on) {
+    forecastJob = forecast = undefined;
+    forecastKey = '';
+    return;
+  }
+  if (!forecastJob) {
+    const shot = strokeAt(pull >= minimumShotPower ? pull : starPower ?? 0.5);
+    const key = JSON.stringify([balls[0].x, balls[0].z, shot]);
+    if (key === forecastKey) return;
+    forecastKey = key;
+    forecastJob = createForecast(balls, shot);
+  }
+  if (forecastJob.advance(budget)) {
+    const legal = legalTargets();
+    // The cue ball, the black before its time, and in snooker any ball that is not on.
+    const bad = (ball: number) => !ball || !nineBall && (snooker || ball === 8) && !legal.includes(ball);
+    forecast = forecastJob.paths().map(path => path.potted && bad(path.ball) ? { ...path, bad: true } : path);
+    forecastJob = undefined;
+  }
+}
+/** Once a frame: the wand, the star on the bar and what the crystal ball sees. */
+function updateMagic(dt: number) {
+  const on = magicMode(), ready = magicReady();
+  if (document.body.classList.contains('has-magic') !== on) document.body.classList.toggle('has-magic', on);
+  magicWand.update(on ? magic : undefined, magicSeat(), ready);
+  const { shot } = magic;
+  // The star stands only for the shot it was worked out for: turn the cue or add spin, and it goes.
+  const star = ready && shot && !tipX && !tipY && aim.x * shot.x + aim.z * shot.z > 1 - 1e-9 ? shot.power : undefined;
+  if (star !== starPower) {
+    starPower = star;
+    powerStar.hidden = star === undefined;
+    if (star !== undefined) shotBar.style.setProperty('--star', star.toFixed(3));
+  }
+  // A slow phone gives it a quarter of its longer frames, so the answer still comes in good time.
+  lookAhead(ready && magic.cast.includes('crystal') && !movingCueBall && !balls[0].pocketed, Math.min(40, Math.max(6, dt * 250)));
+}
+document.addEventListener('pointerdown', event => {
+  if (!magicWand.isOpen() || !(event.target instanceof Element) || event.target.closest('#magicTray, #magicWand')) return;
+  magicWand.open(false);
+  // A tap on the table only puts the tray away; the aim stays where it was.
+  if (event.target instanceof HTMLCanvasElement) { event.preventDefault(); event.stopPropagation(); }
+}, true);
+document.addEventListener('keydown', event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape' && magicWand.isOpen()) {
+    event.preventDefault();
+    event.stopPropagation();
+    magicWand.open(false);
+    magicWand.wand.focus();
+  } else if (event.key.toLowerCase() === 'm' && magicReady()
+    && !(event.target instanceof HTMLElement && event.target.closest('input:not([type="range"]), select, textarea'))) {
+    magicWand.open(!magicWand.isOpen());
+    if (magicWand.isOpen()) magicWand.tray.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+  }
+}, true);
 let aimPointer: number | undefined;
 let aimTargetPointer: number | undefined;
 let movingCueBall = false;
@@ -2608,15 +2775,8 @@ function showReadyStatus() {
     setStatus(t('Opponent left. Waiting for their timer to expire…'));
     return;
   }
-  if (finished) {
-    setStatus(mode.kind === 'daily' ? t(winner === 0 ? 'Table cleared' : 'Not this time')
-      : rush ? t('Game over · {score} points', { score: formatScore(rush.score) })
-      : challenge ? t(winner === 0 ? 'Challenge completed' : 'Challenge failed')
-      : winner !== undefined
-      ? t(wonByForfeit ? '{player} wins by forfeit!' : '{player} wins!', { player: playerName(winner) })
-      : scores[0] === scores[1] ? t('Match drawn.') : t('{player} wins!', { player: playerName(scores[0] > scores[1] ? 0 : 1) }));
-    return;
-  }
+  // The result card says who won, and announces it to screen readers: no toast repeats it over the card.
+  if (finished) { setStatus(); return; }
   if (awaitingOnline) { setStatus(t('Waiting for an opponent. Open Players to see matchmaking.')); return; }
   if (!canControl() && onlineMode && !online.active) {
     setStatus(t('Online game paused. Reconnect through Players or choose End game.'));
@@ -2720,6 +2880,7 @@ syncPanControls();
 viewToggle.onclick = () => {
 
   viewMode = !viewMode;
+  reclampZoom();
   syncPanControls();
   syncTableSurface();
   viewToggle.querySelector<HTMLElement>('.hud-label')!.textContent = t(viewMode ? 'Orbit on' : 'Orbit');
@@ -2825,7 +2986,7 @@ function startPinch(controlCanvas: HTMLCanvasElement) {
 function movePinch() {
   if (!pinch) return;
   const span = pinchSpan();
-  const zoom = Math.max(0.65, Math.min(2.5, Math.round(pinch.zoom * span.distance / pinch.distance * 20) / 20));
+  const zoom = clampZoom(pinch.zoom * span.distance / pinch.distance);
   if (zoom !== cameraZoom) setCameraZoom(zoom);
   if (pinch.anchor && stage && usesStageZoom()) {
     const bounds = pinch.canvas.getBoundingClientRect();
@@ -2983,6 +3144,7 @@ for (const controlCanvas of [canvas, tvCanvas]) {
 document.querySelector<HTMLButtonElement>('#camera')!.onclick = event => {
   endPanDrag();
   overhead = !overhead;
+  reclampZoom();
   syncPanControls();
   syncTableSurface();
   cameraTarget = overhead ? 0.025 : 0.83;
@@ -3006,6 +3168,12 @@ function resetMatch(continueCareer = false) {
     matchStats = createMatchStats(currentGame());
     if (rushMode()) rush = createRush();
     if (mode.kind === 'showdown') { duel = createShowdown(mode.boss); duelShown = [...duel.health]; }
+  }
+  if (!continueCareer) magic = createMagic();
+  else {
+    // The next rack keeps the sparks that are left.
+    magic.cast = [];
+    delete magic.shot;
   }
   shotPotCount = 0;
   rushPots = [];
@@ -3568,6 +3736,7 @@ function gameState(): SavedGame {
     ...(mode.kind === 'computer' ? { careerClean, careerRacks }
       : challengeMode() ? { careerAttempts, careerBanked, challengeTime,
         ...(finished ? { newStars: starsGained } : {}), ...(finished && mode.kind === 'daily' ? { dailyOfficial } : {}) } : {}),
+    ...(magicMode() ? { magic } : {}),
     ...(rush ? { rush } : {}), ...(duel ? { showdown: duel, ...((rolling || strike) && duelBomb === undefined && standingBomb() !== undefined ? { bombSpent: true } : {}) } : {}) };
 }
 function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = false) {
@@ -3593,6 +3762,7 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
       : createShowdown(mode.boss);
     duelShown = [...duel.health];
   }
+  magic = s.magic ? cloneMagic(s.magic) : createMagic();
   if (!preserveLocalAim && spaceCharge !== undefined) clearStroke();
   if (animatePockets && (rolling || s.rolling || strike || s.strike)) {
     s.balls.forEach((ball, index) => {
@@ -3855,10 +4025,12 @@ function safeInsets() {
 function fitOverheadCamera() {
   syncTableSurface();
   const header = hudHeader.getBoundingClientRect();
-  // Showdown's row of powers stands under the header, except on a phone held sideways, where the header holds it.
-  const powers = powerBar.element;
+  // Showdown's row of powers stands under the header. Phones have no height for it: sideways the header holds the
+  // keys, and upright they lie down the lower side rail, over the wood, so the table neither shrinks nor jumps.
+  const powers = powerBar.element, powerRow = !powers.hidden && hudLayout() === 'wide';
+  document.documentElement.style.setProperty('--duel-rail', sideRailMiddle(window.innerWidth, window.innerHeight, header.bottom + 6, footerEl.getBoundingClientRect().top - 6) + 'px');
   document.documentElement.style.setProperty('--duel-top', header.bottom + 5 + 'px');
-  const hudBottom = powers.parentElement === document.body && !powers.hidden ? header.bottom + 5 + powers.offsetHeight : header.bottom;
+  const hudBottom = powerRow ? header.bottom + 5 + powers.offsetHeight : header.bottom;
   document.documentElement.style.setProperty('--notice-top', hudBottom + 8 + 'px');
   if (!overhead || viewMode) {
     if (!viewMode) panPerspectiveBy(0, 0);
@@ -3991,6 +4163,7 @@ onLayoutChange(layout => {
   showScore();
   updateStrokeDirection();
   describeFineAim();
+  reclampZoom();
   fitOverheadCamera();
   requestAnimationFrame(fitOverheadCamera);
 });
@@ -4187,7 +4360,7 @@ function ballsLeftFor(seat: number) {
   if (snooker || nineBall || !groups[seat]) return;
   return balls.filter((ball, index) => !ball.pocketed && groupOf(index) === groups[seat]).length + 1;
 }
-/** Pots, pot %, fouls and the best run or break of the person at this device, in one compact row. */
+/** Three numbers of the person at this device, in one compact row: pots, pot % (the rack, in Pocket Rush) and the best run or break. */
 function showResultStats(visible: boolean) {
   const row = document.querySelector<HTMLElement>('#noticeStats')!;
   row.hidden = !visible;
@@ -4195,8 +4368,7 @@ function showResultStats(visible: boolean) {
   const own = matchStats.seats[localSeat()];
   const items: [string, string][] = [
     [t('Pots'), String(own.pots)],
-    [t('Pot %'), own.shots ? t('{percent}%', { percent: potPercent(own) }) : '–'],
-    rush ? [t('Rack'), String(rush.rack)] : [t('Fouls'), String(own.fouls)],
+    rush ? [t('Rack'), String(rush.rack)] : [t('Pot %'), own.shots ? t('{percent}%', { percent: potPercent(own) }) : '–'],
     snooker ? [t('Best break'), String(own.highestBreak)] : [t('Best run'), String(own.longestRun)],
   ];
   row.replaceChildren(...items.map(([label, value]) => {
@@ -4211,7 +4383,7 @@ function showResultStats(visible: boolean) {
 }
 /** The best five Pocket Rush scores on the result card, created the first time a game ends. */
 let rushScoresList: HTMLElement | undefined;
-/** Pocket Rush's result card: the score big, the rack reached, a new high score and the world's top five. */
+/** Pocket Rush's result card: the score big, a new high score, three numbers and the world's top five. */
 function showRushResult(visible: boolean) {
   if (!rush || !visible) {
     if (rushScoresList) rushScoresList.hidden = true;
@@ -4220,18 +4392,19 @@ function showRushResult(visible: boolean) {
   }
   notice.dataset.mode = 'rush';
   notice.dataset.outcome = 'win';
-  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = t('Pocket Rush');
-  document.querySelector<HTMLElement>('#noticeTitle')!.textContent = formatScore(rush.score);
+  document.querySelector<HTMLElement>('#noticeTitle')!.textContent = t('Game over · {score} points', { score: formatScore(rush.score) });
   const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
   cheer.hidden = !rush.newBest;
   cheer.textContent = t('New high score!');
-  document.querySelector<HTMLElement>('#noticeDetail')!.textContent = t('Reached rack {number}', { number: rush.rack });
+  document.querySelector<HTMLElement>('#noticeDetail')!.hidden = true;
   showResultStats(true);
   const circuitButton = document.querySelector<HTMLButtonElement>('#noticeCircuit')!;
   circuitButton.hidden = false;
+  circuitButton.classList.remove('ui-button--primary');
   circuitButton.textContent = t('Return to games');
   const retry = document.querySelector<HTMLButtonElement>('#noticeRetry')!;
   retry.hidden = false;
+  retry.classList.add('ui-button--primary');
   retry.textContent = t('Play again');
   if (!rushScoresList) {
     rushScoresList = document.createElement('div');
@@ -4292,8 +4465,8 @@ function updateGameNotice() {
     showProgression(progressKey ? progression : undefined);
   }
   if (kind === 'win') {
-    // Pocket Rush is played alone: one portrait, no winner.
-    resultPlayers.replaceChildren(...(rush ? names.slice(0, 1) : names).map((name, seat) => {
+    // Pocket Rush, a challenge and the Daily Table are played alone: one portrait, nobody beaten.
+    resultPlayers.replaceChildren(...(rush || challengeMode() ? names.slice(0, 1) : names).map((name, seat) => {
       const player = document.createElement('div');
       player.className = 'result-player';
       player.innerHTML = '<span class="result-portrait"><span class="result-rays"></span>' + seatMarkup(seat, 'result') + '</span>';
@@ -4304,10 +4477,6 @@ function updateGameNotice() {
         player.classList.add('is-winner');
         player.querySelector('.result-portrait')!.insertAdjacentHTML('afterbegin',
           '<span class="result-crown">' + art('crown', '0 0 48 34') + '</span>');
-        const badge = document.createElement('span');
-        badge.className = 'result-winner';
-        badge.textContent = t('Winner');
-        player.append(badge);
       } else if (winningPlayer !== undefined) player.classList.add('is-runner-up');
       return player;
     }));
@@ -4382,8 +4551,6 @@ function updateGameNotice() {
   const wonFinal = kind === 'win' && mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   document.querySelector<HTMLElement>('#noticeTrophy')!.hidden = !wonFinal;
   notice.dataset.outcome = !kind ? '' : isTournament() || humanLost ? winner === 0 ? 'win' : 'loss' : 'win';
-  document.querySelector<HTMLElement>('#noticeLabel')!.textContent = mode.kind === 'daily' ? t('Daily Table') : duel ? t('Showdown') : mode.kind === 'challenge' ? t('Challenges') : mode.kind === 'computer' ? t('Computer Career') + (mode.relaxed ? ' · ' + t('Relaxed') : '')
-    : winningPlayer === undefined ? t('HONOURS EVEN') : humanLost ? t('GOOD GAME') : t('VICTORY');
   const cheer = document.querySelector<HTMLElement>('#noticeCheer')!;
   cheer.hidden = !humanLost;
   if (humanLost) {
@@ -4398,7 +4565,17 @@ function updateGameNotice() {
       ? winner === 0 ? t('Champion of {city}!', { city: t(mode.city.name) }) : t('{champion} keeps the title', { champion: playerName(1) })
       : t(winner === undefined ? 'Match drawn' : winner === 0 ? 'Game cleared' : 'Game failed')
     : winningPlayer === undefined ? t('Match drawn') : t('{player} wins!', { player: playerName(winningPlayer) });
-  document.querySelector<HTMLElement>('#noticeDetail')!.textContent = duel ? duelLine(duel) : isTournament() ? circuitMessage || t('Saving tournament result…') : wonByForfeit ? t('Your opponent left and their timer expired.') : onlineMode && online.seat !== 0 ? t('What a game! Waiting for the host to start the next round.') : winningPlayer === undefined ? t('A close match. Time for a rematch?') : t('What a finish. Ready for another round?');
+  // One line at most, and only when it says something the title does not. After a loss the cheer is that line,
+  // unless the result itself has news (a duel's health, a ranked match's rating).
+  const detail = document.querySelector<HTMLElement>('#noticeDetail')!;
+  detail.textContent = duel ? duelLine(duel)
+    : isTournament() ? humanLost && mode.kind !== 'daily' ? '' : circuitMessage || (mode.kind === 'online' ? t('Saving tournament result…') : '')
+    : wonByForfeit ? t('Your opponent left and their timer expired.')
+    : onlineMode && online.seat !== 0 ? t('What a game! Waiting for the host to start the next round.') : '';
+  detail.hidden = !detail.textContent;
+  // The way forward is the one brass key: the next game once this one is won, otherwise the first key shown.
+  const keys = [next, rematch, retry, circuitButton].filter(button => !button.hidden);
+  for (const button of [next, rematch, retry, circuitButton]) button.classList.toggle('ui-button--primary', button === keys[0]);
   showRushResult(Boolean(kind));
 }
 // Pocket Rush's multipliers: a small chip on the rail beside each pocket, placed every frame like the
@@ -4509,6 +4686,7 @@ engine.runRenderLoop(() => {
   }
   stroke.disabled = rolling || strike > 0 || !canControl() || finished;
   tip.disabled = stroke.disabled;
+  updateMagic(dt);
   if (tip.disabled && spinDialog.open) spinDialog.close();
   lockButton.disabled = stroke.disabled || viewMode;
   fineAim.disabled = !canFineAim();
@@ -4575,17 +4753,14 @@ engine.runRenderLoop(() => {
   if (strike && authoritative && !returningHome) {
     strike = Math.max(0, strike - dt);
     if (!strike) {
-      const cue = (mode.kind === 'computer' || duel) && turn === 0 ? equippedCareerCue
-        : mode.kind === 'training' && (turn === 0 || !versusComputer)
-          ? careerCues.find(entry => entry.id === select('cueStyle').value) : undefined;
-      const effect = powerEffect(duel?.armed);
-      const speed = shotSpeed(shotPower ** (cue?.power ?? 1)) * effect.speed;
-      strikeBall(cueBall, aim.x, aim.z, speed, tipX * (cue?.spin ?? 1), tipY * (cue?.spin ?? 1), effect.limit);
-      if (duel?.armed && duel.armed !== 'shockwave') {
-        stage?.burst(duel.armed, cueBall.x, cueBall.z, powerColors[duel.armed]);
-        sound.fx(duel.armed);
+      const shot = strokeAt(shotPower);
+      strikeBall(cueBall, shot.x, shot.z, shot.speed, shot.tipX, shot.tipY, shot.limit);
+      const power = duel?.armed ?? (shot.table?.magnet ? 'magnet' : undefined);
+      if (power && power !== 'shockwave') {
+        stage?.burst(power, cueBall.x, cueBall.z, powerColors[power]);
+        sound.fx(power);
       }
-      sound.queue('cue', speed);
+      sound.queue('cue', shot.speed);
       shotRecording?.capture(0, balls, new Map());
       if (resetSpinAfterShot) setTip(0, 0);
       rolling = true;
@@ -4596,7 +4771,7 @@ engine.runRenderLoop(() => {
   updatePocketDrops(dt * timeScale);
   if (rolling && authoritative && !returningHome) {
     accumulator += dt * timeScale;
-    const power = duel?.armed ? powerEffect(duel.armed).table : undefined;
+    const power = tablePower();
     while (accumulator >= fixedStep) {
       const contact = step(balls, fixedStep, shotSound, trackShotRail, trackShotContact, trackShotJaw, power);
       firstContact ??= contact;
@@ -4631,6 +4806,7 @@ engine.runRenderLoop(() => {
     aimLine.isVisible = guidesEnabled && !displayRolling && !strike && !movingCueBall && !finished;
     cue.setEnabled(!displayRolling && !movingCueBall && !finished);
     objectGuide.isVisible = ghostBall.isVisible = pocketGuide.isVisible = false;
+    drawForecast(displayRolling ? undefined : forecast);
     if (!displayRolling) {
       const origin = new Vector3(cueBall.x, radius, cueBall.z);
       const pose = cuePose(balls, aim.x, aim.z, tipX, tipY, strike * shotPower * 0.9 + pull * 0.16);
@@ -4667,7 +4843,7 @@ engine.runRenderLoop(() => {
     callEligible: callEligible && canControl(), calledPocket, pocketNumbers: tvEnabled, legal: guidesEnabled ? aimLegal : undefined, snooker,
     tableStyle: select('tableStyle').value, venue, cueStyle: select('cueStyle').value,
     pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull, side: tipX,
-    specials: duel?.specials, armed: duel?.armed,
+    specials: duel?.specials, armed: duel?.armed ?? (tablePower()?.magnet ? 'magnet' : undefined), forecast,
   });
   else scene.render();
   ballHand.hidden = !placement || finished || displayRolling || strike > 0;
@@ -4684,7 +4860,7 @@ engine.runRenderLoop(() => {
   placeSpecialMarks(uses2dTable() || finished || displayFrame ? undefined : duel, ball => tableScreenPoint(balls[ball].x, balls[ball].z, radius * 2), ball => !balls[ball].pocketed);
   coach.frame({
     enabled: !tvEnabled && !onlineMode, canAct: canControl() && !finished, moving: rolling || strike > 0,
-    blocked: Boolean(shotReplay) || viewMode || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')) || isWorldGateOpen(),
+    blocked: Boolean(shotReplay) || viewMode || magicWand.isOpen() || !matchIntro.hidden || !notice.hidden || Boolean(document.querySelector('dialog[open]')) || isWorldGateOpen(),
     game: currentGame(), challenge: challengeMode() || mode.kind === 'rush' || duelMode(), versusComputer, finished,
     ballInHand: placement === 'foul', callEight: callEligible && calledPocket === undefined, cueBallPocketed: balls[0].pocketed,
     firstContact, targets: shotTargets, groups, control: spaceCharge !== undefined ? 'space' : strokeVertical() ? 'rail' : 'bar',
@@ -4715,3 +4891,6 @@ function updateSession(dt: number) {
   }
   if (saveElapsed >= 0.5) { saveElapsed = 0; saveGame(); }
 }
+
+/** Settles when the table can be drawn: at once from above, in 3D when its shaders and textures are in. The loading screen waits for it. */
+export const tableReady: Promise<void> = uses2dTable() ? Promise.resolve() : scene.whenReadyAsync();

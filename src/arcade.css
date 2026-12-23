@@ -364,8 +364,6 @@ button.selection-card:active { transform: scale(.985); }
   animation: result-arrive .42s var(--press) both;
 }
 .game-notice strong { font-family: var(--display); font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
-.game-notice .eyebrow { color: var(--gold); }
-.game-notice[data-outcome="loss"] .eyebrow { color: var(--danger); }
 .result-stars:not([hidden]) { display: flex; justify-content: center; gap: 8px; font-size: clamp(2.2rem, 9vw, 3rem); line-height: 1; }
 .result-stars .star.earned { animation: star-pop .5s var(--press) both; }
 .result-stars .star:nth-child(2) { animation-delay: .18s; transform-origin: center; }
@@ -883,17 +881,10 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: #ff8a75; ba
     min-height: 30px;
     aspect-ratio: 1;
   }
-  footer.game-hud .power {
-    gap: 5px;
-  }
   footer.game-hud #stroke,
   .compact-hud footer.game-hud #stroke {
     min-height: 36px;
     height: 36px;
     padding-block: 3px;
-  }
-  footer.game-hud #powerValue {
-    padding: 3px 0;
-    font-size: .72rem;
   }
 }

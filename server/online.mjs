@@ -10,6 +10,9 @@ const games = ['pool', 'nineball', 'snooker'];
 const gameOf = value => games.includes(value) ? value : 'pool';
 const cleanAvatar = value => typeof value === 'string' && avatarPattern.test(value) ? value : undefined;
 
+/** Closes a connection whose player has connected again elsewhere; the client does not reconnect after it. */
+export const replacedCode = 4001;
+
 /**
  * league (optional, see league.mjs): ranks every city match, and when a player has waited
  * botWaitMs in a city queue with nobody to play, seats one of the league's bots opposite them.
@@ -135,6 +138,23 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
     rooms.set(ws.playerId, room);
     pair(room);
   };
+  /** Takes a connection away from its player, once: it closed, or the same player connected again. */
+  const drop = ws => {
+    dequeue(ws);
+    if (!ws.playerId || ws.dropped) return;
+    ws.dropped = true;
+    // Keep the last authoritative state for ten minutes so refresh can resume.
+    const peer = ws.peer;
+    const room = rooms.get(ws.playerId);
+    if (room && !room.departure) pauseShotClock(room);
+    ws.peer = undefined;
+    ws.hosting = false;
+    if (peer) {
+      peer.peer = undefined;
+      send(peer, { type: 'ended', message: 'Opponent disconnected. Waiting for them to reconnect…' });
+    }
+    if (players.get(ws.playerId) === ws) players.delete(ws.playerId);
+  };
   server.on('upgrade', (request, socket, head) => {
     if (request.url?.split('?')[0] !== '/play') return;
     if (!allowsOrigin(request)) { socket.destroy(); return; }
@@ -154,7 +174,14 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
       if (data.type === 'register' && !ws.playerId) {
         const id = playerIdFor(data.secret);
         if (!id) return;
-        if (players.has(id)) { send(ws, { type: 'error', message: 'This player ID is already open in another tab.' }); ws.close(); return; }
+        // The newest connection wins. A phone that lost its network leaves a dead socket here for up to half a
+        // minute, and refusing the player until it is noticed would lock them out of their own match.
+        const previous = players.get(id);
+        if (previous) {
+          send(previous, { type: 'error', message: 'This player profile was opened on another device or tab.' });
+          drop(previous);
+          previous.close(replacedCode, 'Opened elsewhere');
+        }
         ws.playerId = id;
         ws.playerName = typeof data.name === 'string' ? data.name.trim().slice(0, 24) || 'Player' : 'Player';
         ws.avatar = cleanAvatar(data.avatar);
@@ -166,7 +193,7 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
         else if (room) pair(room);
         return;
       }
-      if (!ws.playerId) return;
+      if (!ws.playerId || ws.dropped) return;
       if (['host', 'join', 'city-queue'].includes(data.type) && rooms.has(ws.playerId)) {
         send(ws, { type: 'error', message: 'End your current online game before starting another.' });
         return;
@@ -242,17 +269,8 @@ export function attachOnline(server, circuit = createCircuit(), { league, botWai
       } else if (data.type === 'leave') leave(ws);
     });
     ws.on('close', () => {
-      dequeue(ws);
       clearTimeout(registrationTimeout);
-      // Keep the last authoritative state for ten minutes so refresh can resume.
-      const peer = ws.peer;
-      const room = rooms.get(ws.playerId);
-      if (room && !room.departure) pauseShotClock(room);
-      if (peer) {
-        peer.peer = undefined;
-        send(peer, { type: 'ended', message: 'Opponent disconnected. Waiting for them to reconnect…' });
-      }
-      if (players.get(ws.playerId) === ws) players.delete(ws.playerId);
+      drop(ws);
     });
     ws.on('error', () => {});
   });

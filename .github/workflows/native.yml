@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  VITE_CUE_SERVER_URL: ${{ vars.VITE_CUE_SERVER_URL }}
+  VITE_CUE_SERVER_URL: ${{ vars.VITE_CUE_SERVER_URL || 'https://cuemasters-server.onrender.com' }}
   VITE_CUE_INVITE_URL: ${{ vars.VITE_CUE_INVITE_URL }}
 
 jobs:

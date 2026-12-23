@@ -1,5 +1,5 @@
 // The lobby background and the club's panels, chosen per world from the world gate or in Settings.
-// The club paints photographs and glows behind its lobby (.home-backdrop); the other three worlds paint
+// The club paints its lounges, a satin and a glow behind its lobby (.home-backdrop); the other three worlds paint
 // a pattern on the lobby itself (.city-picker[data-bd], patterns in gate.css), always in their own colours.
 import { experience, worldKey, type Experience } from './experience';
 
@@ -9,7 +9,8 @@ export const backdrops: Record<Experience, readonly Backdrop[]> = {
   premium: [
     { id: 'sapphire', name: 'Sapphire Lounge' },
     { id: 'golden', name: 'Golden Lounge' },
-    { id: 'emerald', name: 'Emerald Glow' },
+    { id: 'emerald', name: 'Emerald Lounge' },
+    { id: 'smooth', name: 'Smooth' },
     { id: 'twilight', name: 'Twilight Glow' },
     { id: 'classic', name: 'Classic' },
   ],
@@ -69,7 +70,7 @@ export function applyLobbyBackdrop() {
  * the player picked for itself stays, whatever the background.
  */
 export const backdropThemes: Record<string, string> = {
-  sapphire: 'midnight', golden: 'club', emerald: 'emerald', twilight: 'plum', classic: 'ivory',
+  sapphire: 'midnight', golden: 'club', emerald: 'emerald', smooth: 'club', twilight: 'plum', classic: 'ivory',
 };
 
 export function chooseBackdrop(world: Experience, id: string) {

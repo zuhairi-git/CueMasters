@@ -256,6 +256,10 @@
 @media (hover: none) { [data-experience=arena] .game-hud .hud-action:hover:enabled { background-image: none; } }
 [data-experience=arena] .game-hud .hud-action[aria-pressed="true"], [data-experience=arena] .game-hud .hud-action[aria-pressed="true"]:hover:enabled { border-color: var(--plate-fill); background-image: none; }
 [data-experience=arena] footer.game-hud #stroke { border-radius: var(--radius); background-image: none; }
+/* The meter reads like a scoreboard: a row of lit cells. */
+[data-experience=arena] .shot-bar { --shot-gloss: repeating-linear-gradient(90deg, transparent 0 7px, rgba(0, 0, 0, .55) 7px 9px); }
+[data-experience=arena]:not([data-layout="phone-portrait"]) .vertical-controls .shot-bar { --shot-gloss: repeating-linear-gradient(180deg, transparent 0 7px, rgba(0, 0, 0, .55) 7px 9px); }
+[data-experience=arena] :is(.game-hud .magic-wand, .magic-tray, .game-hud .magic-spell) { border-radius: var(--radius); }
 [data-experience=arena] #fineAim { border-radius: var(--radius); }
 [data-experience=arena]:where([data-layout^="phone"]) header.game-hud > #score { border-color: var(--edge-soft); background-image: none; box-shadow: 0 2px 0 var(--drop), 0 10px 22px rgba(0, 0, 0, .4); }
 [data-experience=arena]:where([data-layout^="phone"]) .compact-hud header.game-hud > #score { border: 0; background: none; box-shadow: none; }
@@ -284,10 +288,9 @@
 [data-experience=arena] .game-notice:not([hidden]) { border-color: var(--edge-soft); border-radius: 6px; background-color: var(--pane-strong); box-shadow: var(--rim), 0 3px 0 var(--drop), 0 30px 70px rgba(0, 0, 0, .6); }
 [data-experience=arena] .game-notice[data-outcome="win"]:not([hidden]) { border-color: var(--ink-gold); box-shadow: inset 4px 0 0 var(--ink-gold), 0 3px 0 var(--drop), 0 30px 70px rgba(0, 0, 0, .6); }
 [data-experience=arena] .game-notice strong { text-shadow: none; }
-[data-experience=arena] .result-reward, [data-experience=arena] .result-winner { border-radius: var(--radius); }
-[data-experience=arena] .result-winner { font-style: italic; }
+[data-experience=arena] .result-reward { border-radius: var(--radius); }
 /* Cue Level progress: squared broadcast plates, the level-up set like a score caption. */
-[data-experience=arena] :is(.result-xp-lines, .result-level-up, .result-badge) { border-radius: var(--radius); }
+[data-experience=arena] :is(.result-level-up, .result-badge) { border-radius: var(--radius); }
 [data-experience=arena] .result-level-bar { border-radius: 2px; }
 [data-experience=arena] .result-level-up:not([hidden]) { font-style: italic; }
 [data-experience=arena] .avatar-illustration { background: var(--control); }

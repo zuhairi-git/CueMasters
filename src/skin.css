@@ -382,9 +382,8 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   color: var(--ink);
 }
 /* Photo backgrounds sit under a veil dark enough for the light text above them. */
-.background-art:is([data-background="sapphire"], [data-background="golden"]) { --background-overlay: linear-gradient(180deg, var(--veil), var(--veil)); }
+.background-art:is([data-background="sapphire"], [data-background="golden"], [data-background="emerald"]) { --background-overlay: linear-gradient(180deg, var(--veil), var(--veil)); }
 .city-picker:is([data-background-screen="cities"], [data-background-screen="levels"]) .home-backdrop::before { background: transparent; }
-.background-art[data-background="emerald"] { --background-base: #071513; }
 .background-art[data-background="twilight"] { --background-base: #0e1024; }
 /* The room around the lamp falls into shadow, and dust drifts up through the light. */
 .home-lamp { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -994,6 +993,22 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .online-medals li span { color: var(--ink-gold); }
 .online-medals li .art { width: 14px; height: 19px; }
 .online-ladder li { border-color: var(--edge-soft); background: var(--pane-inset); }
+/* Where getting online stands, first thing in the dialog so a phone shows it without scrolling. */
+.online-status:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--edge-soft); border-radius: 8px; background: var(--pane-inset); box-shadow: var(--well); }
+.online-status p { margin: 0; color: var(--ink); line-height: 1.4; }
+.online-status__mark { width: 12px; height: 12px; border-radius: 50%; background: var(--ink-gold); }
+.online-status[data-tone="busy"] .online-status__mark, .online-wait__mark { border: 3px solid color-mix(in srgb, var(--ink-gold) 28%, transparent); border-top-color: var(--ink-gold); border-radius: 50%; background: none; animation: online-turn .9s linear infinite; }
+.online-status[data-tone="busy"] .online-status__mark { width: 20px; height: 20px; }
+.online-status[data-tone="error"] { border-color: var(--ink-danger); }
+.online-status[data-tone="error"] .online-status__mark { background: var(--ink-danger); }
+@keyframes online-turn { to { transform: rotate(360deg); } }
+/* The online cities while the game server answers, or the reason it did not. */
+.online-wait { grid-column: 1 / -1; display: grid; justify-items: center; gap: 12px; width: min(100%, 420px); margin: 0 auto; padding: 28px 22px; border: 1px solid var(--edge-soft); border-radius: 12px; background-color: var(--pane-strong); box-shadow: var(--rim), 0 12px 30px rgba(0, 0, 0, .4); text-align: center; }
+.online-wait p { margin: 0; color: var(--ink); line-height: 1.45; text-wrap: balance; }
+.online-wait__mark { width: 44px; height: 44px; }
+.online-wait[data-tone="error"] { border-color: var(--ink-danger); }
+.online-wait[data-tone="error"] .online-wait__mark { display: none; }
+@media (prefers-reduced-motion: reduce) { .online-status[data-tone="busy"] .online-status__mark, .online-wait__mark { animation-duration: 3s; } }
 .online-ladder .ladder-place { color: var(--ink-gold); }
 .online-ladder .ladder-detail { color: var(--ink-soft); }
 .spin-direction { color: var(--ink-soft); }
@@ -1137,10 +1152,11 @@ header.game-hud #shotClock.urgent, #shotClock.urgent { border-color: var(--ink-d
 .hud-toggle .ico { width: 15px; height: 15px; }
 /* Shot console */
 .game-hud :is(.zoom-label, .aim-label) { width: 16px; height: 16px; color: var(--ink-soft); }
-footer.game-hud #powerValue { border-block-color: var(--edge-soft); color: var(--ink-link); font: 800 .8rem var(--display); }
-/* "Release to cancel": a plain name-plate chip over the cue tray. */
-footer.game-hud #powerValue.is-cancel { border-color: var(--edge-soft); background: var(--pane-strong); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); color: var(--ink); font: 700 .62rem/1.15 var(--display); }
-/* The power control is the cue lying in a cloth-lined tray. */
+/* The figure in the gap the cue leaves, and "Release to cancel": plain name-plate chips over the bar. */
+footer.game-hud #powerValue { border-color: var(--edge-soft); background: var(--pane-strong); box-shadow: 0 2px 6px rgba(0, 0, 0, .5); color: var(--ink); font: 800 1rem/1.15 var(--display); }
+footer.game-hud .shot-bar.is-cancel #powerValue { font: 700 .62rem/1.15 var(--display); }
+footer.game-hud .shot-bar.is-sweet #powerValue { border-color: var(--ink-gold); color: var(--ink-gold); }
+/* The power control: the cue lies in a cloth-lined tray that fills with colour as it is pulled. */
 footer.game-hud #stroke {
   border-color: rgba(0, 0, 0, .7);
   border-radius: 8px;
@@ -1149,10 +1165,32 @@ footer.game-hud #stroke {
   background-size: auto, 128px 128px;
   box-shadow: inset 0 3px 8px rgba(0, 0, 0, .65), 0 1px 0 var(--edge-soft);
 }
-footer.game-hud .power-track { height: 6px; border-radius: 3px; background: rgba(0, 0, 0, .6); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .8); }
-footer.game-hud .power-track span { background: linear-gradient(90deg, #7fd39a, #f2c75c 62%, #f08a5d); }
-footer.game-hud .power-track::after { background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgba(0, 0, 0, .6) calc(5% - 1px) 5%); }
-.vertical-controls footer.game-hud .power-track::after { background: repeating-linear-gradient(to top, transparent 0 calc(5% - 1px), rgba(0, 0, 0, .6) calc(5% - 1px) 5%); }
+/* What fills it: soft, firm, then flat out. The same three colours the aim line takes (stage-guides.ts powerColor). */
+.shot-bar { --shot-soft: #8df0b4; --shot-firm: #ffc247; --shot-hard: #ff6a4a; --shot-mark: rgba(255, 255, 255, .34); --shot-gloss: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 42%, rgba(0, 0, 0, .28)); }
+.vertical-controls .shot-bar { --shot-gloss: linear-gradient(90deg, rgba(0, 0, 0, .2), rgba(255, 255, 255, .26) 38%, rgba(0, 0, 0, .24)); }
+:root[data-layout="phone-portrait"] .shot-bar { --shot-gloss: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 42%, rgba(0, 0, 0, .28)); }
+.pull-arrows { color: var(--ink-gold); }
+.shot-bar[data-zone="1"], .shot-bar[data-zone="2"] { --shot-glow: var(--shot-soft); }
+.shot-bar[data-zone="3"] { --shot-glow: var(--shot-firm); }
+.shot-bar[data-zone="4"] { --shot-glow: var(--shot-hard); }
+html:not([data-fx="low"]) .shot-bar.is-live:not(.is-cancel) #stroke { box-shadow: inset 0 3px 8px rgba(0, 0, 0, .5), 0 0 calc(4px + var(--pull, 0) * 18px) var(--shot-glow, transparent); }
+.shot-bar.is-cancel .power-fill { filter: grayscale(1); opacity: .5; }
+.power-star { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+.power-star path { fill: #ffd84a; stroke: #1a1430; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; }
+.shot-bar.is-sweet .power-star path { fill: #fff6c0; }
+/* The magic wand and its tray. */
+.game-hud .magic-wand { border-color: var(--edge-soft); border-radius: 8px; background-color: var(--control); background-image: none; color: var(--ink); }
+.magic-sparks i { background: rgba(0, 0, 0, .5); box-shadow: 0 0 0 1px var(--ink-soft); }
+.magic-sparks i[data-lit] { background: var(--ink-gold); box-shadow: 0 0 0 1px var(--ink-gold), 0 0 6px color-mix(in srgb, var(--ink-gold) 60%, transparent); }
+.game-hud .magic-wand[data-cast], .game-hud .magic-wand[aria-expanded="true"] { border-color: var(--ink-gold); box-shadow: 0 0 0 1px var(--ink-gold), 0 0 14px color-mix(in srgb, var(--ink-gold) 45%, transparent); }
+.game-hud .magic-wand:disabled { opacity: .6; }
+.magic-tray { border: 1px solid var(--brass-lo); border-radius: 12px; background-color: var(--pane-strong); box-shadow: 0 2px 0 var(--drop), 0 12px 28px rgba(0, 0, 0, .5); }
+.game-hud .magic-spell { border: 1px solid var(--edge-soft); border-radius: 9px; background-color: var(--control); background-image: none; color: var(--ink); }
+.game-hud .magic-spell small { color: var(--ink-soft); }
+.game-hud .magic-spell:disabled { opacity: 1; color: var(--ink-soft); }
+.magic-spell:disabled:not([aria-pressed="true"]) .magic-icon { opacity: .55; filter: saturate(.4); }
+.game-hud .magic-spell[aria-pressed="true"], .game-hud .magic-spell[aria-pressed="true"] small { border-color: var(--ink-gold); background-color: var(--ink-gold); background-image: none; color: var(--ink-on-gold); }
+.magic-note { color: var(--ink-soft); }
 footer.game-hud #tip { border: 2px solid var(--brass); outline: 1px solid var(--brass-lo); box-shadow: 0 2px 0 var(--drop), inset -3px -4px 8px rgba(70, 58, 34, .4); }
 /* Camera rail and fine aim */
 .game-hud .zoom-button { color: var(--ink); }
@@ -1192,7 +1230,7 @@ body.tv-mode #tvPower { color: var(--ink-link); }
   .hud-toggle span { font-size: .5rem; letter-spacing: .04em; }
   footer.game-hud .contact { flex: 0 0 44px; }
   footer.game-hud #tip { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
-  footer.game-hud #stroke, .compact-hud footer.game-hud #stroke { height: 46px; min-height: 46px; padding-block: 4px; }
+  footer.game-hud #stroke, .compact-hud footer.game-hud #stroke { height: 46px; min-height: 46px; }
   footer.game-hud #lockAim { min-width: 46px; min-height: 46px; }
   .camera-zoom.game-hud { height: 48px; padding: 2px 3px; border-color: var(--edge-soft); border-radius: 8px; background-color: var(--pane-strong); background-image: none; box-shadow: var(--well); }
   .camera-zoom.game-hud .zoom-button { width: 40px; height: 44px; min-height: 44px; }
@@ -1375,8 +1413,13 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 .duel-plate[data-seat="1"] .duel-bars { grid-template-columns: auto minmax(0, 1fr); }
 .duel-plate[data-seat="1"] .duel-bars i { grid-column: 2; transform: scaleX(-1); }
 .duel-plate[data-seat="1"] .duel-bars b { grid-column: 1; }
-:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-score .player-group::after { min-width: 24px; height: 22px; padding: 0 3px; border: 0; background: none; font-size: .92rem; }
-:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-avatar { flex-basis: 25px; width: 25px; height: 25px; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-score .player-group::after { min-width: 0; height: 22px; padding: 0; border: 0; background: none; font-size: .92rem; }
+/* The portrait stands clear of the bars and is never sliced: its cell keeps the ring's 25px and lets it show whole. */
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-avatar { flex: 0 0 21px; width: 21px; height: 21px; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .duel-plate { gap: 4px; }
+:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .duel-plate .player-name { min-width: 25px; overflow: visible; }
+/* Upright, portrait and health are all a plate has room for; the name is in the button's label and its dialog. */
+:where(:root[data-layout="phone-portrait"]) .duel-game.compact-hud .game-hud .duel-plate .player-name-text { display: none; }
 
 /* The three powers. Each key fills with the player's energy and opens when it is full. */
 .duel-powers {
@@ -1425,32 +1468,33 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 .duel-power:disabled .duel-power-icon { opacity: .6; filter: saturate(.5); }
 .duel-power-icon svg, .duel-special svg { display: block; width: 100%; height: 100%; }
 .duel-power-name { min-width: 0; overflow: hidden; }
-/* Upright, a long name takes a second line instead of losing its end. */
-:where(:root[data-layout="phone-portrait"]) .duel-power-name { overflow-wrap: break-word; hyphens: auto; text-align: start; }
 .duel-gauge::after { content: ""; display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--ink-gold) var(--energy, 0%), rgba(0, 0, 0, .5) 0); }
-/* A phone held upright: the row is as wide as the scoreboard and the charge is a line across its top. */
-:where(:root[data-layout="phone-portrait"]) .duel-powers { width: calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right)); flex-wrap: wrap; gap: 3px 5px; padding: 4px; }
-:where(:root[data-layout="phone-portrait"]) .duel-gauge { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; padding: 0 4px; font-size: .68rem; line-height: 1; }
-:where(:root[data-layout="phone-portrait"]) .duel-gauge::after { flex: 1; margin: 0; }
-:where(:root[data-layout="phone-portrait"]) .duel-powers .duel-power { flex: 1 1 auto; gap: 4px; padding: 2px 5px 2px 4px; font-size: .7rem; }
-:where(:root[data-layout="phone-portrait"]) .duel-power-icon { width: 24px; height: 24px; }
+/* A phone held upright gives the table every row. The powers are three round keys down the lower side rail
+   (--duel-rail, from fitOverheadCamera), there only while one can be picked; until then the plate shows the charge.
+   Stated with the layout so they outrank every world's buttons. */
+:root[data-layout="phone-portrait"] .duel-powers:not([data-ready]) { display: none; }
+:root[data-layout="phone-portrait"] .duel-powers { top: var(--duel-rail, 66%); right: env(safe-area-inset-right, 0px); left: auto; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; transform: translateY(-50%); pointer-events: none; }
+:root[data-layout="phone-portrait"] .duel-powers .duel-power { width: 44px; height: 44px; padding: 0; overflow: visible; border: 0; background: none; box-shadow: none; pointer-events: auto; }
+:root[data-layout="phone-portrait"] .duel-powers .duel-power-icon { box-sizing: border-box; width: 40px; height: 40px; padding: 6px; border: 2px solid var(--ink-gold); border-radius: 50%; background: var(--control); box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
+:root[data-layout="phone-portrait"] .duel-powers .duel-power[aria-pressed="true"] .duel-power-icon { border-color: var(--ink); background: var(--ink-gold); }
 /* Held sideways there is no height to spare: the keys stand between the plates, by their pictures. */
 :where(:root[data-layout="phone-landscape"]) .duel-powers { position: static; flex: none; gap: 4px; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; transform: none; }
-:where(:root[data-layout="phone-landscape"]) .duel-gauge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+:where(:root[data-layout^="phone"]) .duel-gauge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 :where(:root[data-layout="phone-landscape"]) .duel-powers .duel-power { width: 44px; padding: 0; }
-:where(:root[data-layout="phone-landscape"]) .duel-powers .duel-power-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+:where(:root[data-layout^="phone"]) .duel-powers .duel-power-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
 /* Marked balls: what the ball does rides on its corner, in the chip, on the phone strip and over the 3D table. */
 .duel-special { display: inline-block; flex: none; width: 18px; height: 18px; }
 .duel-marked { position: relative; display: inline-flex; align-items: center; }
 .duel-marked .duel-special { margin-left: -4px; }
 .duel-game .ball-on:not([hidden]) { gap: 6px; }
-:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on { gap: 4px; padding-inline: 5px; }
-:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on { display: grid; grid-auto-flow: column; justify-content: center; gap: 2px 3px; }
+/* The words stand over the marked balls, so the chip is no wider than the balls and the plates keep the rest. */
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on { display: grid; grid-auto-flow: column; justify-content: center; align-content: center; gap: 2px 3px; padding-inline: 5px; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on .duel-marked { grid-row: 2; }
 :where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on[hidden] { display: none; }
-:where(:root[data-layout^="phone"]) .duel-game .duel-any { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; grid-column: 1 / -1; grid-row: 1; justify-self: center; background: none; padding: 0; }
-:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on .score-ball { width: 18px; height: 18px; }
-:where(:root[data-layout^="phone"]) .duel-game .duel-special { width: 14px; height: 14px; }
+:where(:root[data-layout^="phone"]) .duel-game .duel-any { max-width: 90px; grid-column: 1 / span 3; grid-row: 1; justify-self: center; padding: 0; background: none; text-align: center; }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on .score-ball { width: clamp(15px, 5vw, 18px); height: clamp(15px, 5vw, 18px); }
+:where(:root[data-layout^="phone"]) .duel-game .mobile-ball-on .duel-special { width: clamp(12px, 3.9vw, 14px); height: clamp(12px, 3.9vw, 14px); }
 .duel-marks[hidden] { display: none; }
 .duel-marks { position: fixed; z-index: 1; inset: 0; pointer-events: none; }
 .duel-marks .duel-special { position: absolute; left: -11px; top: -26px; width: 22px; height: 22px; }
@@ -1458,9 +1502,8 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 
 /* Sideways the strip holds plates, balls and keys: each plate keeps room for its portrait and its health. */
 :where(:root[data-layout="phone-landscape"]) .duel-game.compact-hud .game-hud .duel-plate { min-width: 80px; }
-:where(:root[data-layout="phone-landscape"]) .duel-game .mobile-ball-on .duel-any { max-width: 68px; font-size: .58rem; line-height: 1; text-align: center; white-space: normal; }
-:where(:root[data-layout^="phone"]) .duel-game.compact-hud .game-hud .player-avatar { flex-shrink: 0; }
-/* The tab under a narrow plate shows the multiplier alone. */
+/* The tab under a narrow plate shows the multiplier alone, and hangs clear of the health and energy above it. */
+:root[data-layout^="phone"] .duel-game header.game-hud #score .player-run { transform: translate(-50%, 1px); }
 :root[data-layout^="phone"] .duel-game .player-run [data-short] { font-size: 0; }
 :root[data-layout^="phone"] .duel-game .player-run [data-short]::after { content: attr(data-short); font-size: .7rem; }
 /* Long callouts (a boss's name and the damage) wrap on a phone instead of leaving the screen. */
@@ -1553,8 +1596,6 @@ header.game-hud #score .rush-plate { cursor: default; }
   text-shadow: none;
 }
 .game-notice[data-outcome="win"]:not([hidden]) { border-color: var(--ink-gold); box-shadow: var(--rim), 0 0 0 1px var(--brass-lo), 0 3px 0 1px var(--drop), 0 30px 80px rgba(0, 0, 0, .66); }
-.game-notice .eyebrow { color: var(--ink-gold); }
-.game-notice[data-outcome="loss"] .eyebrow { color: var(--ink-danger); }
 .game-notice strong { color: var(--ink); text-shadow: var(--engrave); }
 .game-notice small { color: var(--ink); }
 .game-notice .ui-button { box-shadow: var(--key); }
@@ -1571,24 +1612,23 @@ header.game-hud #score .rush-plate { cursor: default; }
 .game-notice .result-ease-up small { color: var(--ink-soft); font-size: .72rem; line-height: 1.3; white-space: normal; text-wrap: balance; }
 /* After a loss, the best thing the match said about the player. */
 .result-cheer:not([hidden]) { color: var(--ink-gold); font: 700 .95rem/1.3 var(--display); letter-spacing: .02em; text-wrap: balance; }
+/* The keys: the way forward across the card, the rest side by side under it. */
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.result-actions .ui-button { flex: 1 1 calc(50% - 4px); min-width: 0; }
+.result-actions .ui-button--primary, .result-actions .result-ease-up { flex-basis: 100%; }
 /* Match stats: one compact recessed row, so the card still fits a phone held sideways. */
-.result-stats:not([hidden]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 6px 4px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); }
+.result-stats:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0; padding: 6px 4px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); }
 .result-stats div { display: grid; gap: 1px; min-width: 0; }
 .result-stats dt { overflow: hidden; color: var(--ink-soft); font-size: .62rem; letter-spacing: .08em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .result-stats dd { margin: 0; color: var(--ink); font: 800 1.05rem/1.1 var(--display); font-variant-numeric: tabular-nums; }
-/* Cue Level progress (result-card.ts): the XP lines in the same recessed well as the stats, rolling
-   into a brass level bar; then a brass level-up plate, small chips for what the match unlocked, and
-   the streak. Built from the card's own tokens, so every world's skin dresses it. */
+/* Cue Level progress (result-card.ts): the XP rolling into a brass level bar, then a brass level-up
+   plate and small chips for what the match unlocked. Built from the card's own tokens, so every world's skin dresses it. */
 .result-progress:not([hidden]) { display: grid; gap: 6px; min-width: 0; }
 .result-level { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 10px; text-align: start; }
 .result-level-name { overflow: hidden; color: var(--ink); font: 800 .85rem/1.2 var(--display); letter-spacing: .03em; text-overflow: ellipsis; white-space: nowrap; }
 .result-xp-total { color: var(--ink-gold); font: 800 1rem/1.1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .result-level-bar { grid-column: 1 / -1; display: block; height: 8px; overflow: hidden; border: 1px solid var(--edge-soft); border-radius: 999px; background: var(--pane-inset); box-shadow: var(--well); }
 .result-level-fill { display: block; height: 100%; border-radius: inherit; background-color: var(--plate-fill); background-image: var(--plate); transform: scaleX(0); transform-origin: left center; }
-.result-xp-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 14px; margin: 0; padding: 5px 9px; border: 1px solid var(--edge-soft); border-radius: 6px; background: var(--pane-inset); box-shadow: var(--well); list-style: none; text-align: start; }
-.result-xp-lines li { display: flex; justify-content: space-between; gap: 6px; min-width: 0; font-size: .74rem; line-height: 1.4; }
-.result-xp-lines span { overflow: hidden; color: var(--ink-soft); text-overflow: ellipsis; white-space: nowrap; }
-.result-xp-lines .result-xp-amount { flex: none; overflow: visible; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .result-level-up:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; margin: 0; padding: 5px 12px; border: 1px solid var(--brass-lo); border-radius: 6px; background-color: var(--plate-fill); background-image: var(--plate); box-shadow: 0 2px 0 var(--drop); color: var(--ink-on-gold); font: 800 .82rem/1.25 var(--display); }
 .game-notice .result-level-up strong { color: inherit; font: inherit; letter-spacing: .02em; text-shadow: none; text-transform: none; }
 .result-level-coins { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1596,12 +1636,9 @@ header.game-hud #score .rush-plate { cursor: default; }
 .result-badge { max-width: 100%; overflow: hidden; padding: 2px 9px; border: 1px solid var(--edge-soft); border-radius: 999px; background: var(--pane-inset); color: var(--ink); font-size: .72rem; font-weight: 700; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .result-badge:is([data-kind="best"], [data-kind="gold"]) { border-color: var(--brass-lo); color: var(--ink-gold); }
 .result-badge-more { color: var(--ink-soft); }
-.result-streak:not([hidden]) { margin: 0; color: var(--ink-gold); font: 700 .78rem/1.3 var(--display); letter-spacing: .02em; }
 @media (prefers-reduced-motion: no-preference) {
-  .result-progress.is-playing .result-xp-lines li { animation: xp-line-in .3s ease-out calc(.38s + var(--i, 0) * .11s) both; }
   .result-progress.is-fresh :is(.result-level-up, .result-badges):not([hidden]) { animation: winner-pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
 }
-@keyframes xp-line-in { from { opacity: 0; transform: translateY(4px); } }
 /* Low graphics: flat brass, no sheen. */
 html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image: none; }
 @media (max-height: 500px) {
@@ -1609,8 +1646,6 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
   .result-stats dd { font-size: .9rem; }
   .result-cheer:not([hidden]) { font-size: .85rem; }
   .result-progress:not([hidden]) { gap: 4px; }
-  .result-xp-lines { padding: 3px 8px; }
-  .result-xp-lines li { font-size: .68rem; line-height: 1.3; }
 }
 /* Phones held sideways: the players stand beside the result, so the card fits the short screen. */
 :root[data-layout="phone-landscape"] .game-notice:not([hidden]) {
@@ -1621,19 +1656,17 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
   width: min(640px, calc(100% - 24px));
   padding: 12px 18px;
 }
-:root[data-layout="phone-landscape"] .game-notice > .result-players { grid-row: span 6; }
+:root[data-layout="phone-landscape"] .game-notice > .result-players { grid-row: span 3; }
+:root[data-layout="phone-landscape"] .game-notice > .result-actions { margin-top: 8px; gap: 6px; }
 :root[data-layout="phone-landscape"] .game-notice > :not(.result-players) { grid-column: 2; }
-:root[data-layout="phone-landscape"] .game-notice > .ui-button { margin-top: 6px; }
 :root[data-layout="phone-landscape"] .game-notice .result-summary { gap: 4px; }
 :root[data-layout="phone-landscape"] #noticeTitle { font-size: 1.35rem; }
 /* With progress to show, it stands under the players, so the short card grows sideways, not down. */
 :root[data-layout="phone-landscape"] .game-notice.has-progress > .result-players { grid-row: 1; }
 :root[data-layout="phone-landscape"] .game-notice.has-progress > .result-progress { grid-column: 1; grid-row: 2 / span 7; align-self: start; }
-:root:is([data-layout="phone-landscape"], [data-layout="phone-portrait"]) .result-xp-lines { grid-template-columns: minmax(0, 1fr); }
 :root[data-layout="phone-landscape"] .result-level-up:not([hidden]) { padding: 3px 8px; font-size: .74rem; }
 .result-reward .art { width: 28px; height: 28px; }
 .result-player { color: var(--ink); }
-.result-winner { border-radius: 4px; background: var(--plate-fill); color: var(--ink-on-gold); font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .result-portrait { position: relative; display: grid; place-items: center; width: 84px; height: 84px; }
 .result-player .avatar-illustration { position: relative; width: 68px; height: 68px; box-shadow: 0 0 0 2px var(--brass-lo), 0 8px 20px rgba(0, 0, 0, .45); }
 .result-player.is-winner .avatar-illustration { width: 78px; height: 78px; box-shadow: 0 0 0 3px var(--ink-gold), 0 0 0 4px var(--brass-lo), 0 0 26px color-mix(in srgb, var(--ink-gold) 50%, transparent); }
@@ -1660,7 +1693,6 @@ html[data-fx="low"] :is(.result-level-fill, .result-level-up) { background-image
   .is-winner .result-rays { animation: rays-turn 14s linear infinite, rays-arrive .7s ease-out both; }
   .result-crown { animation: crown-drop .8s cubic-bezier(.2, 1.5, .4, 1) .25s both; }
   .result-player.is-winner .result-portrait { animation: winner-pop .7s cubic-bezier(.2, 1.4, .4, 1) both; }
-  .result-winner { animation: winner-pop .5s cubic-bezier(.2, 1.4, .4, 1) .45s both; }
   .result-reward:not([hidden]) { animation: winner-pop .45s cubic-bezier(.2, 1.4, .4, 1) .5s both; }
   .result-reward.is-counting .art { animation: coin-turn .5s linear infinite; }
   /* A band of light crosses the winning card once it has landed. */

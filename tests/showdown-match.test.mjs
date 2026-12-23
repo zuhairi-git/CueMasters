@@ -19,7 +19,8 @@ globalThis.document = { createElement: () => new Element(), documentElement: { l
 
 const { createShowdown, fullEnergy } = await loadSource('showdown');
 const { createPowerBar, createSpecialMarks, healthBar, specialsLeft } = await loadSource('showdown-hud');
-const { nineBallRack, rack } = await loadSource('physics');
+const { length, nineBallRack, noseInset, pockets, rack, width } = await loadSource('physics');
+const { sideRailMiddle, stageViewport } = await loadSource('stage-view');
 const { validGame } = await loadSource('saved-game');
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8').then(text => text.replaceAll('\r\n', '\n'));
 const [main, skin] = await Promise.all([read('src/main.ts'), read('src/skin.css')]);
@@ -142,6 +143,65 @@ test('the power row keeps finger-sized keys and never covers the table', () => {
   // Every key has a way in from the keyboard and from a TV remote.
   assert.match(main, /\['1', '2', '3'\]\.indexOf\(event\.key\)/);
   assert.match(main, /stage === 'power' && duel && duelReady\(\) && canArm\(duel, 0\)/);
+});
+
+/** Declarations of the rule with exactly this selector. */
+const rule = selector => skin.split('\n').find(line => line.startsWith(selector + ' {'))?.slice(selector.length + 2) ?? assert.fail('missing ' + selector);
+const upright = ':root[data-layout="phone-portrait"]', phone = ':where(:root[data-layout^="phone"])';
+
+test('a phone held upright keeps the table its size: powers take no row and show only when one can be picked', () => {
+  const fit = part('fitOverheadCamera');
+  assert.match(fit, /powerRow = !powers\.hidden && hudLayout\(\) === 'wide'/);
+  assert.match(fit, /const hudBottom = powerRow \? header\.bottom \+ 5 \+ powers\.offsetHeight : header\.bottom;/);
+  assert.match(rule(upright + ' .duel-powers:not([data-ready])'), /display: none/);
+  // The charge is never lost with the keys: the plate carries it as a bar and a figure.
+  assert.match(part('showScore'), /item\.append\(healthBar\(duel/);
+  const keys = rule(upright + ' .duel-powers .duel-power');
+  assert.match(keys, /width: 44px; height: 44px;/);
+  assert.match(rule(upright + ' .duel-powers'), /top: var\(--duel-rail, 66%\)/);
+});
+
+test('upright, the power keys lie on the side rail, off the cloth and clear of both pockets', () => {
+  const key = 44, stack = 3 * key + 2 * 6, footer = 113 + 8, header = 52;
+  // Screen, the strip the status bar takes and the one the home indicator takes.
+  for (const [w, h, safeTop, safeBottom] of [[320, 568, 0, 0], [360, 640, 0, 0], [360, 792, 40, 0], [360, 800, 28, 0], [375, 667, 0, 0], [384, 854, 30, 0], [393, 852, 59, 34], [412, 915, 30, 0], [430, 932, 59, 34]]) {
+    const top = Math.max(8, safeTop) + header + 6, bottom = h - Math.max(0, safeBottom - 8) - footer - 6;
+    const { cx, cy, scale } = stageViewport(w, h, top, bottom), name = w + 'x' + h;
+    const middle = sideRailMiddle(w, h, top, bottom);
+    assert.ok(w - key >= cx + (width / 2 - noseInset) * scale, name + ': the cloth stays open');
+    const side = pockets.filter(({ x }) => x > 0);
+    assert.equal(side.length, 3);
+    for (const pocket of side) {
+      const y = cy - pocket.z * scale;
+      assert.ok(y < middle - stack / 2 - 6 || y > middle + stack / 2 + 6, name + ': pocket at ' + Math.round(y));
+    }
+    assert.ok(middle + stack / 2 < bottom, name + ': above the shot controls');
+  }
+});
+
+test('phone plates have room for the whole portrait and a three-figure health on every phone width', () => {
+  const ring = 21 + 2 * 2, digits = 27, gap = 4, padding = 2 * 8, border = 2;
+  assert.match(rule(phone + ' .duel-game.compact-hud .game-hud .player-avatar'), /width: 21px/);
+  assert.match(rule(phone + ' .duel-game.compact-hud .game-hud .duel-plate .player-name'), /min-width: 25px; overflow: visible/);
+  // The words stand over the marked balls: side by side they squeezed the plates until the portraits were cut.
+  assert.match(rule(phone + ' .duel-game .mobile-ball-on .duel-marked'), /grid-row: 2/);
+  assert.match(rule(phone + ' .duel-game .duel-any'), /max-width: 90px; grid-column: 1 \/ span 3; grid-row: 1/);
+  for (const w of [320, 360, 393, 430]) {
+    const clamp = (min, share, max) => Math.max(min, Math.min(max, w * share));
+    const chip = Math.max(90, 3 * (clamp(15, .05, 18) - 4 + clamp(12, .039, 14)) + 6) + 2 * 5 + 2;
+    const score = w - 2 * 8 - 2 * 6 - 44 - 6;
+    const plate = (score - chip - 2 * 4) / 2;
+    // The smallest phones may spend the plate's side padding, never the portrait or a digit.
+    assert.ok(plate >= ring + gap + digits + border + (w < 360 ? 0 : padding), w + ': ' + plate);
+  }
+});
+
+test('from above, a phone never shows the table smaller than the fit', () => {
+  assert.match(main, /function smallestZoom\(\) \{ return overhead && !viewMode && hudLayout\(\) !== 'wide' \? 1 : 0\.65; \}/);
+  assert.match(part('setCameraZoom'), /cameraZoom = clampZoom\(value\)/);
+  assert.match(part('movePinch'), /const zoom = clampZoom\(pinch\.zoom/);
+  // Three changes move that limit: the 3D view, the orbit view and turning the phone.
+  assert.equal(main.match(/^ +reclampZoom\(\);/gm)?.length, 3);
 });
 
 test('ball visibility: the chip opens a dialog that is filled in for a duel too', () => {

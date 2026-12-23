@@ -66,7 +66,7 @@ A world is:
 | Drawing style of the table, balls and cue | `paint` in the world: `realistic` (lit, optionally grained) or `flat` (one outline, its weight and palette), read by the table painter (`stage-table.ts`, `stage-ball.ts`, `stage-cue.ts`) and by the ball badges (`svg-ball.ts`) |
 | Skin, laid over the club's base skin and downloaded on entry | `src/skin-<id>.css`, see `skins` in `src/bootstrap.ts` |
 | Town postcards and emblems, downloaded on entry | `src/art-<id>.ts`, see `worldArt` in `src/home.ts`; flat emblems come from `src/art-emblems.ts` |
-| Loading screen and door | the inline styles and `#worldGate` in `index.html`, `src/gate.css` |
+| Loading screen and door | the inline styles and `#worldGate` in `index.html`, `src/loading-screen.ts`, `src/gate.css` |
 | Mark | a glyph in `src/world-mark.ts` and `--mark-edge` in its `gate<id>` block in `src/gate.css` |
 
 To add a world, add its id to `experiences`, write its `world-<id>.ts`, give it a skin, artwork, a
@@ -190,6 +190,18 @@ The scoreboard and player details share the SVG ball badges. Choose **3D view** 
   Pocketed balls are bright; balls still on the table appear faint. Ball in hand and
   the winning player also have explicit banners.
 
+## Shot bar and magic
+
+The shot bar fills with colour the way the cue is pulled, from the tip towards the hand, and shows the power in the gap the cue leaves. The quarter marks can be felt as a tick on phones that vibrate. Letting go under 8% cancels the shot.
+
+The wand beside it opens three spells for the player's own shot. Each costs one spark. A match starts with three, and a pot made without magic earns one back.
+
+- **Magic aim** lines up the best pot and marks its power on the bar with a star. With no clear pot it costs nothing.
+- **Crystal ball** shows where every ball will roll, live while aiming and pulling. A red cross marks a pot to avoid.
+- **Magnet** makes every pocket pull the balls near it.
+
+Magic is there in Training, Quick Play and Computer Career. Online games, challenges, the Daily Table, Pocket Rush, Showdown and TV mode play without it. The rules are in `src/magic.ts`, the look ahead in `src/forecast.ts` and the wand in `src/magic-hud.ts`.
+
 ## Showdown
 
 A ladder of five boss duels in every world, on the pool table (`src/showdown.ts`). The bosses are the
@@ -202,6 +214,8 @@ champions of the five cities, each with a portrait (`src/showdown-art.ts`), a fa
 - Good shots fill the energy bar. When it is full, arm one power for the next shot: **Thunder** (a heavy,
   very fast cue ball), **Magnet** (the pockets pull) or **Shockwave** (the first ball hit scatters the rest).
   Tap a key, press 1, 2 or 3, or use left and right on a TV remote while setting the power.
+  On a phone held upright the keys appear on the table's side rail only while a power can be picked, so the table
+  keeps the whole screen between the scoreboard and the shot controls.
 - A scratch or hitting no ball costs health. One star for a win, more for health left and a long visit.
   The first win over a boss pays the most coins and opens the next one.
 - `src/showdown-hud.ts` draws the bars, the power row and the marks. A duel is saved with the match.
@@ -274,6 +288,11 @@ Disconnects pause play. Reconnecting restores the last server snapshot for up to
 minutes while the same server process stays running. A server restart clears online
 rooms; local game snapshots remain in the browser. This is casual multiplayer, not an
 anti-cheat or account system.
+
+On Android, signing in to Google Play Games opens online play. A free host may take a minute
+to wake, so the game keeps trying for 90 seconds (`src/online-service.ts`), says what it is
+waiting for, and offers **Try again** when the server stays away. A player who connects again
+takes over their old connection.
 
 Online turns have a server-managed 30-second shot clock. Time pauses during the stroke,
 ball motion and disconnects, and starts again when the table is ready. Timing out passes

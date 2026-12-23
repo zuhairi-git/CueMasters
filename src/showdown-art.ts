@@ -3,6 +3,7 @@
 // The club, the arcade and the arena share one face, lit three ways; Toon Town has its own, in ink.
 // A portrait is 240 x 280. Heads are drawn around their own origin, between the eyes, and placed afterwards.
 import type { Experience } from './experience';
+import type { Spell } from './magic';
 import type { ShotPower, Special } from './showdown';
 
 type Stop = [at: number, colour: string, opacity?: number];
@@ -772,6 +773,16 @@ export function powerIcon(power: ShotPower, uid: string): string {
     return icon(k, fill(`M${points.join('L')}Z`, k.glow([[.35, '#fff0a0'], [.7, '#ff9a2e'], [1, '#e8501e']])) + `<circle cx="24" cy="24" r="12.4" fill="none" stroke="#fffbe6" stroke-width="2.4"/>` + dot(24, 24, 7.6, k.glow([[0, '#ffffff'], [.6, '#e6ecf6'], [1, '#93a0b8']], .36, .32, .8)));
   }
   return icon(k, fill('M29 2 8 27H20L15 46 40 18H27L34 2Z', k.line([[0, '#fff6b0'], [.45, '#ffd02e'], [1, '#f08a12']], 0, 0, .5, 1)) + ink('M28 7 16 22', '#fffce8', 2.6));
+}
+
+/** The magic wand and what it can do. */
+export function spellIcon(kind: Spell | 'wand', uid: string): string {
+  const k = paints(`${uid}-${kind}`);
+  const gold = k.line([[0, '#fff6b0'], [.5, '#ffd02e'], [1, '#f08a12']], 0, 0, .4, 1);
+  if (kind === 'magnet') return powerIcon('magnet', uid);
+  if (kind === 'crystal') return icon(k, fill('M9 45.5 13 36H35L39 45.5Z', k.line([[0, '#ffe08a'], [1, '#b8741a']], 0, 0, 0, 1)) + dot(24, 20.5, 18, k.glow([[0, '#f6f0ff'], [.4, '#a88cff'], [1, '#4b2bb0']], .36, .3, .85)) + fine(1.8, star(27, 24, 7.6, '#fffbe2')) + ink('M10.6 19C11.6 12.6 15 9 20 7.8', '#ffffff', 3));
+  if (kind === 'aim') return icon(k, dot(22, 26, 19, '#f0446c') + dot(22, 26, 12.4, '#fff8ea') + dot(22, 26, 5.8, '#f0446c') + ink('M22 26 32 16', '#1a1430', 6) + star(36, 12, 11.4, gold));
+  return icon(k, ink('M6.5 42.5 27 21', '#1a1430', 11.5) + ink('M6.5 42.5 27 21', '#7a4ad8', 6.2) + ink('M6.5 42.5 11 37.8', '#fff1c4', 6.2) + star(31, 17, 15.4, gold) + ink('M41 31V38M37.5 34.5H44.5M10 9V15M7 12H13', '#1a1430', 5.4) + ink('M41 31V38M37.5 34.5H44.5M10 9V15M7 12H13', '#ffe98a', 2.5));
 }
 
 export function specialIcon(kind: Special, uid: string): string {

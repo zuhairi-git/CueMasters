@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import { fetchOnlineProgress, getPlayerSecret, onlineMedalName, onlineMedals } from './circuit';
 import { inviteUrl, isNative, isNativeMobile, onlineUrl } from './platform';
+import { keepTrying, onlineProblem } from './online-service';
 import { avatarMarkup, playerAvatar } from './player-avatars';
 import { avatarId, members, parseAvatar, skinTones } from './avatar-art';
 
@@ -28,6 +29,11 @@ const readAutopilot = (value: any): Autopilot | undefined =>
     ? { difficulty: value.difficulty, style: value.style, power: Math.min(1.3, Math.max(0.7, value.power)), aim: Math.min(2, Math.max(0.5, value.aim)), tempo: Math.min(4, Math.max(0.3, value.tempo)) }
     : undefined;
 const readAvatar = (value: unknown) => typeof value === 'string' && parseAvatar(value) ? value : undefined;
+
+/** What the status line in the online dialog is saying: something to know, something under way, or something wrong. */
+type StatusTone = 'info' | 'busy' | 'error';
+/** The server closes a connection with this when the same player connected again elsewhere (server/online.mjs). */
+const replacedCode = 4001;
 
 export class OnlineGame {
   seat: number | undefined;
@@ -60,9 +66,14 @@ export class OnlineGame {
   private acknowledgeLeave?: () => void;
   private socket?: WebSocket;
   private connection?: Promise<void>;
+  /** Stops an attempt to connect that the player no longer wants. */
+  private connecting?: AbortController;
   private reconnectUntil = 0;
+  private reconnectTimer = 0;
   private dialog = document.querySelector<HTMLDialogElement>('#online')!;
   private message = document.querySelector<HTMLElement>('#onlineStatus')!;
+  private statusBox = document.querySelector<HTMLElement>('#onlineStatusBox')!;
+  private retryButton = document.querySelector<HTMLButtonElement>('#retryOnline')!;
   private opponentId = document.querySelector<HTMLInputElement>('#opponentId')!;
   private qr = document.querySelector<HTMLCanvasElement>('#inviteQr')!;
   private link = document.querySelector<HTMLAnchorElement>('#inviteLink')!;
@@ -109,8 +120,8 @@ export class OnlineGame {
         const data = context.getImageData(0, 0, canvas.width, canvas.height);
         const result = jsQR(data.data, data.width, data.height);
         if (result) this.scanned(result.data);
-        else this.message.textContent = t('No readable QR code found. Try a clearer photo.');
-      } catch { this.message.textContent = t('Unable to read that photo.'); }
+        else this.say(t('No readable QR code found. Try a clearer photo.'));
+      } catch { this.say(t('Unable to read that photo.')); }
       input.value = '';
     };
     this.dialog.addEventListener('close', () => {
@@ -130,13 +141,17 @@ export class OnlineGame {
       this.stopSearch();
       this.findButton.disabled = false;
       this.send({ type: 'leave' });
-      this.message.textContent = t('Search stopped.');
+      this.say(t('Search stopped.'));
     });
+    this.retryButton.onclick = () => {
+      if (this.city) void this.findMatch();
+      else void this.connect().catch(() => {});
+    };
     document.querySelector<HTMLButtonElement>('#hostOnline')!.onclick = () => { void this.host(); };
     document.querySelector<HTMLButtonElement>('#joinOnline')!.onclick = () => { void this.join(); };
     document.querySelector<HTMLButtonElement>('#copyInvite')!.onclick = async () => {
-      try { await navigator.clipboard.writeText(this.link.href); this.message.textContent = t('Invite copied.'); }
-      catch { this.message.textContent = t('Select the invite link to copy or share it.'); }
+      try { await navigator.clipboard.writeText(this.link.href); this.say(t('Invite copied.')); }
+      catch { this.say(t('Select the invite link to copy or share it.')); }
     };
     const id = new URL(location.href).searchParams.get('join');
     if (!profileOnly && id && /^[A-Fa-f0-9]{12}$/.test(id)) {
@@ -152,8 +167,19 @@ export class OnlineGame {
   }
 
   private reconnectOnResume() {
+    window.clearTimeout(this.reconnectTimer);
     if (document.hidden || Date.now() >= this.reconnectUntil) return;
-    void this.connect().catch(() => {});
+    // A match is waiting on the server: keep knocking for as long as it is kept there.
+    void this.connect().catch(() => { this.reconnectTimer = window.setTimeout(() => this.reconnectOnResume(), 5000); });
+  }
+
+  /** The status line at the top of the dialog. Every step of getting online is reported here; an error offers another try. */
+  private say(message: string, tone: StatusTone = 'info') {
+    this.message.textContent = message;
+    this.statusBox.dataset.tone = tone;
+    this.statusBox.hidden = !message;
+    // With the server answering, only a search for an opponent has anything to try again.
+    this.retryButton.hidden = tone !== 'error' || this.active || this.connected && !this.city;
   }
 
   open() {
@@ -286,7 +312,10 @@ export class OnlineGame {
     this.findButton.disabled = true;
     try {
       await this.connect();
-      if (!this.active && this.city) this.send({ type: 'city-queue', city: this.city, game: this.currentGame() });
+      if (!this.active && this.city) {
+        this.say(t('Looking for an opponent'), 'busy');
+        this.send({ type: 'city-queue', city: this.city, game: this.currentGame() });
+      }
     } catch {
       this.findButton.disabled = false;
     }
@@ -315,39 +344,57 @@ export class OnlineGame {
     }
   }
 
-  private async connect() {
+  private connect(): Promise<void> {
     if (this.connected) return Promise.resolve();
     if (this.connection) return this.connection;
-    this.message.textContent = t('Connecting…');
-    try {
-      const url = onlineUrl('/play');
-      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-      this.socket = new WebSocket(url);
-    } catch (error) {
-      this.message.textContent = t('Could not reach the game server');
+    const connecting = this.connecting = new AbortController();
+    this.say(t('Connecting…'), 'busy');
+    const connection = this.connection = keepTrying(signal => this.openSocket(signal), {
+      signal: connecting.signal,
+      onSlow: () => this.say(t('Waking up the game server. This can take up to a minute.'), 'busy'),
+    }).catch(error => {
+      if (this.connection === connection) this.connection = undefined;
+      if (!connecting.signal.aborted) {
+        console.warn('CueMasters could not reach the game server.', error);
+        this.say(onlineProblem(error), 'error');
+      }
       throw error;
-    }
-    const socket = this.socket;
-    this.connection = new Promise<void>((resolve, reject) => {
+    });
+    return connection;
+  }
+
+  /** One attempt: resolves once the server has registered this player, rejects if it closes or `signal` fires first. */
+  private openSocket(signal: AbortSignal) {
+    const url = onlineUrl('/play');
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = this.socket = new WebSocket(url);
+    return new Promise<void>((resolve, reject) => {
       const secret = this.secret;
-      const timeout = window.setTimeout(() => socket.close(), 10000);
+      let registered = false;
+      // What the server said was wrong stays on screen when it closes the connection right after.
+      let refusal = '';
+      // Rejects at once: a socket that never opened can take its time to report that it closed.
+      const give = () => { socket.close(); reject(new Error('Online connection timed out')); };
+      signal.addEventListener('abort', give, { once: true });
       socket.onopen = () => this.send({ type: 'register', secret, name: this.name, avatar: playerAvatar(0) });
       socket.onmessage = event => {
         let data;
         try { data = JSON.parse(event.data); } catch { return; }
+        if (data.type !== 'error') refusal = '';
         if (data.type === 'registered') {
-          clearTimeout(timeout);
+          signal.removeEventListener('abort', give);
+          registered = true;
           this.connected = true;
           this.playerId = data.playerId;
           try { localStorage.setItem('billiard-player-id', this.playerId); } catch {}
           document.querySelector<HTMLElement>('#playerId')!.textContent = this.playerId;
-          this.message.textContent = this.city ? t('Ready to find an opponent.') : t('Create an invite, or enter the other player’s ID.');
+          this.say(this.city ? t('Ready to find an opponent.') : t('Create an invite, or enter the other player’s ID.'));
           resolve();
           void this.drawInvite();
         } else if (data.type === 'waiting') {
-          this.message.textContent = t('Waiting for your opponent to join…');
+          this.say(t('Waiting for your opponent to join…'), 'busy');
         } else if (data.type === 'city-waiting') {
-          this.message.textContent = t('Waiting for another player to join this city…');
+          this.say(t('Waiting for another player to join this city…'), 'busy');
           this.startSearch();
         } else if (data.type === 'paired') {
           this.stopSearch();
@@ -362,7 +409,7 @@ export class OnlineGame {
           this.rank = readRank(data.rank);
           this.peerRank = readRank(data.peerRank);
           this.autopilot = data.seat === 0 ? readAutopilot(data.autopilot) : undefined;
-          this.message.textContent = t('Connected to player {id}', { id: this.peerId });
+          this.say(t('Connected to player {id}', { id: this.peerId }));
           this.findButton.disabled = true;
           if (this.dialog.open) this.dialog.close();
           this.onPaired(data.resume ? data.state : undefined, data.city, data.game);
@@ -387,7 +434,7 @@ export class OnlineGame {
           this.seat = data.seat;
           this.peerName = data.peerName || 'Player';
           this.departureDeadline = performance.now() + data.remaining;
-          this.message.textContent = t('Opponent left. Waiting for their timer to expire…');
+          this.say(t('Opponent left. Waiting for their timer to expire…'));
           if (this.dialog.open) this.dialog.close();
           this.onDeparture();
         } else if (data.type === 'ended') {
@@ -397,46 +444,45 @@ export class OnlineGame {
             this.seat = data.winner;
             this.peerName = data.peerName || 'Player';
           }
-          this.message.textContent = t(data.message);
+          this.say(t(data.message));
           if (data.result) this.onCircuitResult(data.result);
           this.onEnded(data.winner);
         } else if (data.type === 'left') {
           this.acknowledgeLeave?.();
         } else if (data.type === 'error') {
+          refusal = t(data.message);
           this.stopSearch();
           this.findButton.disabled = this.active;
-          this.message.textContent = t(data.message);
+          this.say(refusal, 'error');
         }
       };
-      socket.onclose = () => {
-        clearTimeout(timeout);
+      socket.onclose = event => {
+        signal.removeEventListener('abort', give);
+        reject(new Error('Online connection closed'));
+        // An attempt that never got through is reported by connect(), once it has stopped trying.
+        if (!registered || this.socket !== socket) return;
         this.stopSearch();
         this.connected = false;
         this.connection = undefined;
         const wasActive = this.active;
         this.active = false;
         this.findButton.disabled = false;
-        this.message.textContent = t('Connection closed. Reopen Online to reconnect.');
+        this.say(refusal || t('The connection was lost. Try again to reconnect.'), 'error');
         if (wasActive) {
           this.onEnded();
-          if (isNative) {
+          if (isNative && event.code !== replacedCode) {
             this.reconnectUntil = Date.now() + 10 * 60 * 1000;
-            window.setTimeout(() => this.reconnectOnResume(), 1000);
+            this.reconnectTimer = window.setTimeout(() => this.reconnectOnResume(), 1000);
           }
         }
-        reject(new Error('Online connection closed'));
-      };
-      socket.onerror = () => {
-        this.message.textContent = t('Online service unavailable. Start the game server, then reopen Online.');
       };
     });
-    return this.connection;
   }
 
   private async host() {
     try {
       await this.connect();
-      if (this.active) { this.message.textContent = t('Leave the current online game before creating another invite.'); return; }
+      if (this.active) { this.say(t('Leave the current online game before creating another invite.')); return; }
       this.send({ type: 'host', game: this.currentGame() });
       await this.drawInvite();
     } catch {
@@ -465,7 +511,10 @@ export class OnlineGame {
       document.querySelector<HTMLElement>('#inviteNote')!.textContent = loopback
         ? t('For another device, open this game using your computer’s network address first, then create the invite again.')
         : t('Your opponent can scan this barcode / QR code with their phone camera, or open the invite link.');
-    } catch { this.message.textContent = t('Unable to generate the barcode / QR code.'); }
+    } catch {
+      // Why the server cannot be reached matters more than the code that cannot be drawn without it.
+      if (this.statusBox.dataset.tone !== 'error') this.say(t('Unable to generate the barcode / QR code.'));
+    }
   }
 
   private scanned(text: string) {
@@ -473,11 +522,11 @@ export class OnlineGame {
     if (!/^[A-Fa-f0-9]{12}$/.test(id)) {
       try {
         const url = new URL(text);
-        if (url.origin !== inviteUrl().origin) { this.message.textContent = t('This invite uses another game server. Open its invite link first.'); return; }
+        if (url.origin !== inviteUrl().origin) { this.say(t('This invite uses another game server. Open its invite link first.')); return; }
         id = url.searchParams.get('join') ?? '';
       } catch { id = ''; }
     }
-    if (!/^[A-Fa-f0-9]{12}$/.test(id)) { this.message.textContent = t('That QR code is not a player invite.'); return; }
+    if (!/^[A-Fa-f0-9]{12}$/.test(id)) { this.say(t('That QR code is not a player invite.')); return; }
     this.stopScanner();
     this.opponentId.value = id.toUpperCase();
     void this.join();
@@ -489,7 +538,7 @@ export class OnlineGame {
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.message.textContent = t('Camera scanning needs HTTPS or localhost. Use a QR photo or enter the player ID.');
+      this.say(t('Camera scanning needs HTTPS or localhost. Use a QR photo or enter the player ID.'));
       return;
     }
     this.stopScanner();
@@ -502,7 +551,7 @@ export class OnlineGame {
       video.srcObject = stream;
       document.querySelector<HTMLElement>('#scanner')!.hidden = false;
       await video.play();
-      this.message.textContent = t('Point the camera at the other player’s QR code.');
+      this.say(t('Point the camera at the other player’s QR code.'));
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d', { willReadFrequently: true })!;
       let lastScan = 0;
@@ -520,7 +569,7 @@ export class OnlineGame {
         this.scanFrame = requestAnimationFrame(scan);
       };
       this.scanFrame = requestAnimationFrame(scan);
-    } catch { this.stopScanner(); this.message.textContent = t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.'); }
+    } catch { this.stopScanner(); this.say(t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.')); }
   }
 
   private async startNativeScanner() {
@@ -535,7 +584,7 @@ export class OnlineGame {
       if (this.dialog.open && generation === this.scanGeneration) this.scanned(result.content);
     } catch {
       if (this.dialog.open && generation === this.scanGeneration) {
-        this.message.textContent = t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.');
+        this.say(t('Camera unavailable or permission denied. Use a QR photo or enter the player ID.'));
       }
     } finally {
       this.nativeScanning = false;
@@ -553,19 +602,28 @@ export class OnlineGame {
 
   private async join() {
     const id = this.opponentId.value.trim().toUpperCase();
-    if (!/^[A-F0-9]{12}$/.test(id)) { this.message.textContent = t('Enter a 12-character player ID.'); return; }
+    if (!/^[A-F0-9]{12}$/.test(id)) { this.say(t('Enter a 12-character player ID.')); return; }
     try {
       await this.connect();
-      if (this.active) { this.message.textContent = t('Leave your current game before joining another.'); return; }
-      this.message.textContent = t('Joining player {id}…', { id });
+      if (this.active) { this.say(t('Leave your current game before joining another.')); return; }
+      this.say(t('Joining player {id}…', { id }), 'busy');
       this.send({ type: 'join', playerId: id });
     } catch { /* Connection status is shown in the dialog. */ }
   }
 
   async leave(reconnect: boolean) {
     this.reconnectUntil = 0;
-    if (this.connection || reconnect) {
-      await this.connect();
+    window.clearTimeout(this.reconnectTimer);
+    if (!this.connected && !reconnect) {
+      // Nothing on the server to leave: stop trying and go, instead of holding the player until it answers.
+      this.connecting?.abort();
+      this.connection = undefined;
+    }
+    if (this.connected || reconnect) {
+      let limit = 0;
+      const tooLong = new Promise<never>((_, reject) => { limit = window.setTimeout(() => reject(new Error('Could not reach the game server')), 12000); });
+      try { await Promise.race([this.connect(), tooLong]); }
+      finally { window.clearTimeout(limit); }
       const socket = this.socket;
       if (socket?.readyState !== WebSocket.OPEN) throw new Error('Could not reach the game server');
       await new Promise<void>((resolve, reject) => {
@@ -585,7 +643,7 @@ export class OnlineGame {
     this.seat = undefined;
     this.autopilot = undefined;
     this.departureDeadline = undefined;
-    this.message.textContent = t('Left the online game.');
+    this.say(t('Left the online game.'));
   }
 
   remainingMs() {

@@ -23,6 +23,15 @@ export function stageViewport(w: number, h: number, top: number, bottom: number,
   return { landscape, scale, cx: (left + right) / 2, cy: (top + bottom) / 2, maxPanX, maxPanY };
 }
 
+/**
+ * Halfway down the lower side rail of an upright table shown whole: between the side pocket and the corner pocket,
+ * where a key at the screen's edge covers neither the cloth nor a pocket.
+ */
+export function sideRailMiddle(w: number, h: number, top: number, bottom: number) {
+  const { cy, scale } = stageViewport(w, h, top, bottom);
+  return cy + length / 4 * scale;
+}
+
 /** Where the table sits on screen: table metres to screen pixels and back, with zoom and pan. */
 export class StageView {
   private view = stageViewport(1280, 720, 100, 620);

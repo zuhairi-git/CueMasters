@@ -1,4 +1,5 @@
-import { showCueLoader, hideCueLoader } from './bootstrap';
+import { keepTrying, onlineProblem } from './online-service';
+import { onOpenOnline, wantsOnline } from './open-online';
 import { experience, worldKey, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { cities, cityDifficulty, cityStatus, fetchOnlineProgress, getPlayerSecret, isGame, onlineMedalName, type Circuit, type Game, type Mode, type Progress } from './circuit';
@@ -368,7 +369,15 @@ export function labelGame(mode: Mode) {
   document.title = name + ' · Cue Master';
 }
 
-export async function chooseGame() {
+/** What the loading screen says about the chosen match: its name, as on the HUD, and the game it is played in. */
+export function matchCard() {
+  const { mode } = launch;
+  const game: Game = 'game' in mode && mode.game ? mode.game : 'pool';
+  return { game, title: document.querySelector<HTMLElement>('#gameCity')!.textContent ?? '', detail: t(gameLabel(game)) };
+}
+
+/** The lobby, up to the match the player picks. `drawn` is called once it can be shown and answers a tap. */
+export async function chooseGame(drawn: () => void) {
   const picker = document.querySelector<HTMLElement>('#cityPicker')!;
   const modes = document.querySelector<HTMLElement>('#homeModes')!;
   const settingsAvatar = document.querySelector<HTMLButtonElement>('#openAppSettings')!;
@@ -394,7 +403,7 @@ export async function chooseGame() {
     wearEmblems(art.sprite);
   } catch (error) { console.warn('CueMasters could not load the artwork of this world.', error); }
   const invite = /^[a-f0-9]{12}$/i.test(url.searchParams.get('join') ?? '');
-  const page = linkedPage(url, preferredGame()) ?? savedPage() ?? { game: preferredGame(), view: 'home' };
+  const page = wantsOnline() ? { game: 'pool' as const, view: 'online' as const } : linkedPage(url, preferredGame()) ?? savedPage() ?? { game: preferredGame(), view: 'home' };
   // The boss ladder is a pool page whichever game is picked, so it leaves the picked one alone.
   let game = invite ? 'pool' : page.view === 'showdown' ? preferredGame() : page.game;
   const saved = savedSession(game);
@@ -879,25 +888,36 @@ export async function chooseGame() {
       let progress: Progress = {};
       if (mode === 'online') {
         const pending = request = new AbortController();
-        status.textContent = t('Loading online progress…');
+        // The wait stands in the list, not over the page: a sleeping server takes a minute, and Back works meanwhile.
+        const wait = document.createElement('div');
+        wait.className = 'online-wait';
+        wait.setAttribute('role', 'status');
+        const mark = document.createElement('span');
+        mark.className = 'online-wait__mark';
+        mark.setAttribute('aria-hidden', 'true');
+        const message = document.createElement('p');
+        message.textContent = t('Connecting to online play…');
+        wait.append(mark, message);
+        list.append(wait);
         try {
-          showCueLoader('Loading online progress…');
-          try {
-            progress = await fetchOnlineProgress(getPlayerSecret(), pending.signal);
-          } finally {
-            hideCueLoader();
-          }
+          progress = await keepTrying(signal => fetchOnlineProgress(getPlayerSecret(), signal), {
+            signal: pending.signal,
+            onSlow: () => { message.textContent = t('Waking up the game server. This can take up to a minute.'); },
+          });
           if (pending.signal.aborted) return;
-        } catch {
+        } catch (error) {
           if (pending.signal.aborted) return;
-          status.textContent = t('Could not load online progress.');
+          console.warn('CueMasters could not load online progress.', error);
+          wait.dataset.tone = 'error';
+          message.textContent = onlineProblem(error);
           const retry = document.createElement('button');
-          retry.className = 'home-action';
+          retry.className = 'ui-button ui-button--primary';
           retry.textContent = t('Try again');
           retry.onclick = () => { void showSetup(mode); };
-          list.append(retry);
+          wait.append(retry);
           return;
         }
+        wait.remove();
       }
       status.textContent = t('{completed} of {total} cities completed. Win a match to complete a city.', {
         completed: cities.filter(city => cityStatus(city, progress) === 'Completed').length, total: cities.length,
@@ -926,6 +946,11 @@ export async function chooseGame() {
       previousButton = button;
       void showSetup(button.dataset.mode as Setup);
     };
+    // Signing in to Play Games leads here (cloud-save.ts), whichever page the lobby was on.
+    onOpenOnline(() => {
+      previousButton = buttons.find(button => button.dataset.mode === 'online');
+      void showSetup('online');
+    });
     const setupView = page.view === 'stages' || page.view === 'shop' ? 'computer'
       : page.view === 'difficulty' ? 'training' : page.view;
     if (setupView === 'profile') {
@@ -942,6 +967,7 @@ export async function chooseGame() {
       if (page.view === 'shop') showShop();
       if (page.view === 'difficulty') showDifficulty();
     } else showdownCard.focus({ preventScroll: true });
+    drawn();
 
     if (page.panel === 'app-settings' || page.panel === 'background-settings') {
       settingsAvatar.click();
@@ -975,6 +1001,7 @@ export async function chooseGame() {
     };
   });
   picker.onkeydown = null;
+  onOpenOnline(undefined);
   relabel.disconnect();
   document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {

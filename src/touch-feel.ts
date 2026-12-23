@@ -51,3 +51,5 @@ export function setPullSensitivity(value: unknown) {
   write(pullKey, pull);
 }
 export const pullDistance = () => pullDistances[pull];
+/** Which quarter of the shot bar a pull has reached, from 1 to 4: the hand feels a tick at each. */
+export const pullZone = (pull: number) => Math.min(4, 1 + Math.floor(Math.max(0, pull) * 4));

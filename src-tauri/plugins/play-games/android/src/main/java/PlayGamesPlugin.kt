@@ -64,6 +64,8 @@ class PlayGamesPlugin(private val activity: Activity) : Plugin(activity) {
         PlayGames.getGamesSignInClient(activity).signIn().addOnCompleteListener { task ->
             val result = JSObject()
             result.put("signedIn", task.isSuccessful && task.result.isAuthenticated)
+            // Why it failed, for the log: a wrong certificate or project ID looks just like a closed dialog otherwise.
+            if (!task.isSuccessful) result.put("error", task.exception?.toString() ?: "sign-in failed")
             invoke.resolve(result)
         }
     }

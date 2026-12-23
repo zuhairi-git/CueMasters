@@ -1,6 +1,6 @@
-// The result card's progression section (brief 3.6): the match's XP lines rolling up into the Cue
-// Level bar, a flourish for each level-up, then new bests, accolade tiers, weekly goals and the
-// streak. It plays once per match, after the balls have stopped; drawing the same match again (a
+// The result card's progression section (brief 3.6), kept to a glance: the match's XP rolling into the
+// Cue Level bar, a flourish for a level-up, and the two best things it unlocked. Where the XP came from,
+// the streak and every accolade are in the Trophy Room. It plays once per match, after the balls have stopped; drawing the same match again (a
 // language change re-keys the card) shows the final values without replaying it.
 import { t } from './i18n';
 import { gameAudio } from './audio';
@@ -13,7 +13,7 @@ export type Progression = { matchId: string; record: MatchRecord; xpAfter: numbe
 
 const section = document.querySelector<HTMLElement>('#noticeProgress')!;
 // The card waits for its own entrance before the numbers start to move.
-const settle = 380, lineTime = 520, stagger = 110;
+const settle = 380;
 let played: string | undefined;
 let frame = 0;
 let timers: number[] = [];
@@ -21,8 +21,6 @@ let timers: number[] = [];
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const number = (value: number) => Math.round(value).toLocaleString(document.documentElement.lang || 'en');
 const xpText = (amount: number) => t('+{xp} XP', { xp: number(amount) });
-// Each line is a bare amount: the total beside the level bar says what the unit is.
-const lineText = (amount: number) => '+' + number(amount);
 const ease = (value: number) => 1 - (1 - Math.max(0, Math.min(1, value))) ** 3;
 const tierName = (tier: string) => t(tier === 'gold' ? 'Gold' : tier === 'silver' ? 'Silver' : 'Bronze');
 
@@ -47,14 +45,6 @@ function badgeList(record: MatchRecord) {
     ...record.weekly.filter(goal => goal.justCompleted)
       .map(goal => ({ kind: 'weekly', text: t('Weekly goal: {goal}', { goal: t(goal.label, { target: goal.target }) }) })),
   ];
-}
-
-function streakLine(record: MatchRecord) {
-  const { streak } = record;
-  const line = streak.chalkUsed ? t('Chalk saved your streak')
-    : streak.extended && streak.current > 1 ? t('{count}-day streak', { count: streak.current }) : '';
-  const chalk = streak.chalkEarned ? t(streak.chalkEarned === 1 ? '+1 chalk' : '+{count} chalk', { count: streak.chalkEarned }) : '';
-  return [line, chalk].filter(Boolean).join(' · ');
 }
 
 /**
@@ -82,25 +72,15 @@ export function showProgression(progression: Progression | undefined) {
   const total = element('span', 'result-xp-total');
   head.append(level, total, bar);
 
-  const lines = element('ul', 'result-xp-lines');
-  const amounts = record.xp.lines.map((line, index) => {
-    const item = element('li', '');
-    item.style.setProperty('--i', String(index));
-    const amount = element('span', 'result-xp-amount');
-    item.append(element('span', '', t(line.label)), amount);
-    lines.append(item);
-    return { amount, value: line.amount };
-  });
-
   const gained = record.level.after - record.level.before;
   const flourish = element('p', 'result-level-up');
   flourish.hidden = true;
   if (gained > 0) {
-    flourish.append(element('strong', '', t('Level up! Level {level} · {title}', { level: record.level.after, title: t(record.level.title) })));
+    flourish.append(element('strong', '', t('Level up!')));
     if (record.coins > 0) flourish.append(element('span', 'result-level-coins', t('+{coins} coins', { coins: number(record.coins) })));
   }
 
-  const { shown, more } = visibleBadges(badgeList(record));
+  const { shown, more } = visibleBadges(badgeList(record), 2);
   const badges = element('ul', 'result-badges');
   badges.hidden = true;
   badges.append(...shown.map(badge => {
@@ -110,11 +90,7 @@ export function showProgression(progression: Progression | undefined) {
   }));
   if (more) badges.append(element('li', 'result-badge result-badge-more', t('+{count} more', { count: more })));
 
-  const streakText = streakLine(record);
-  const streak = element('p', 'result-streak', streakText);
-  streak.hidden = true;
-
-  section.replaceChildren(head, lines, flourish, badges, streak);
+  section.replaceChildren(head, flourish, badges);
   section.classList.toggle('is-playing', animate);
   // Pops belong to the first showing; a redraw (language change) rebuilds the nodes and must not pop again.
   section.classList.toggle('is-fresh', animate);
@@ -135,12 +111,10 @@ export function showProgression(progression: Progression | undefined) {
     if (record.coins > 0) timers.push(window.setTimeout(() => gameAudio.ui('coin'), 220));
   };
   const finish = (withSound: boolean) => {
-    amounts.forEach(({ amount, value }) => { amount.textContent = lineText(value); });
     total.textContent = xpText(record.xp.total);
     paintLevel(levelFillAt(segments, 1));
     levelUp(withSound);
     badges.hidden = !shown.length;
-    streak.hidden = !streakText;
     section.classList.remove('is-playing');
   };
   if (!animate) {
@@ -150,21 +124,18 @@ export function showProgression(progression: Progression | undefined) {
   }
 
   const barTime = Math.min(2600, 760 + 480 * (segments.length - 1));
-  const linesTime = lineTime + stagger * Math.max(0, amounts.length - 1);
   const started = performance.now() + settle;
   const step = (now: number) => {
     const elapsed = now - started;
-    amounts.forEach(({ amount, value }, index) => { amount.textContent = lineText(value * ease((elapsed - index * stagger) / lineTime)); });
     const progress = ease(elapsed / barTime);
     total.textContent = xpText(record.xp.total * progress);
     const at = levelFillAt(segments, progress);
     paintLevel(at);
     if (at.level > record.level.before) levelUp(true);
-    if (elapsed < Math.max(barTime, linesTime) && section.isConnected && !section.hidden) frame = requestAnimationFrame(step);
+    if (elapsed < barTime && section.isConnected && !section.hidden) frame = requestAnimationFrame(step);
     else finish(true);
   };
   paintLevel(levelFillAt(segments, 0));
-  amounts.forEach(({ amount }) => { amount.textContent = lineText(0); });
   total.textContent = xpText(0);
   frame = requestAnimationFrame(step);
 }

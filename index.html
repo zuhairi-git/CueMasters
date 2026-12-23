@@ -42,9 +42,24 @@
 .cue-loader__label { font:700 12px/1.4 "Bahnschrift","DIN Alternate","Avenir Next Condensed","Roboto Condensed",system-ui,sans-serif; letter-spacing:.3em; text-transform:uppercase; color:#f6ecd6; text-shadow:0 1px 0 #000a; }
 .cue-loader__bar { width:min(52vw,220px); height:6px; padding:1px; border-radius:6px; background:#04100c; box-shadow:inset 0 1px 2px #000,0 1px 0 #ffffff1f; overflow:hidden; }
 .cue-loader__bar span { display:block; width:40%; height:100%; border-radius:4px; background:linear-gradient(180deg,#fff0b6,#d9a436); animation:cue-loader-bar 1.4s ease-in-out infinite; }
+/* On the way to a match (src/loading-screen.ts): its balls drop into the rack one by one, its name under them. Only
+   transforms and opacity move, so the picture keeps turning while the game's code is being read. */
+.cue-loader__balls { display:none; }
+.cue-loader--match .cue-loader__rack { display:none; }
+.cue-loader--match .cue-loader__logo { width:min(44vw,190px); }
+.cue-loader--match .cue-loader__balls { --ball:clamp(26px,9vmin,40px); position:relative; display:block; width:calc(var(--ball)*5); height:calc(var(--ball)*4.5); margin:4px 0 6px; }
+.cue-loader__balls span { position:absolute; left:50%; top:50%; width:var(--ball); height:var(--ball); margin:calc(var(--ball)/-2); transform:translate(calc(var(--x)*var(--ball)),calc(var(--y)*var(--ball))); }
+.cue-loader__balls svg { display:block; width:100%; height:100%; overflow:visible; animation:cue-loader-drop 3.4s cubic-bezier(.3,.8,.35,1) calc(var(--i)*.055s) infinite both; }
+.cue-loader__title { max-width:min(86vw,520px); font:800 clamp(20px,5.4vmin,30px)/1.15 "Bahnschrift","DIN Alternate","Avenir Next Condensed","Roboto Condensed",system-ui,sans-serif; text-align:center; text-wrap:balance; color:inherit; }
+.cue-loader__detail { margin-top:-10px; font:600 14px/1.3 system-ui,sans-serif; color:inherit; }
+.cue-loader__title[hidden],.cue-loader__detail[hidden],.cue-loader__retry[hidden] { display:none; }
+.cue-loader__retry { min-width:160px; min-height:48px; padding:10px 22px; border:2px solid currentColor; border-radius:10px; background:#0000; color:inherit; font:700 16px/1.2 system-ui,sans-serif; cursor:pointer; }
+.cue-loader--failed :is(.cue-loader__rack,.cue-loader__balls,.cue-loader__label,.cue-loader__bar,.cue-loader__detail) { display:none; }
+@media (max-height:480px) { .cue-loader__stage { gap:9px; padding:10px; } .cue-loader--match .cue-loader__balls { --ball:24px; } .cue-loader__detail { margin-top:-5px; } }
+@keyframes cue-loader-drop { 0% { opacity:0; transform:translateY(-140%) rotate(-160deg) scale(1.15); } 16%,80% { opacity:1; transform:none; } 92%,100% { opacity:0; transform:translateY(60%) scale(.8); } }
 @keyframes cue-loader-roll { 0% { opacity:0; transform:translateX(-46px) rotate(-200deg); } 28%,72% { opacity:1; transform:none; } 100% { opacity:0; transform:translateX(46px) rotate(200deg); } }
 @keyframes cue-loader-bar { 0% { transform:translateX(-110%); } 100% { transform:translateX(260%); } }
-@media (prefers-reduced-motion:reduce) { .cue-loader__rack svg,.cue-loader__bar span { animation:none; } .cue-loader__bar span { width:100%; } #cueLoader { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .cue-loader__rack svg,.cue-loader__balls svg,.cue-loader__bar span { animation:none; } .cue-loader__bar span { width:100%; } #cueLoader { transition:none; } }
 /* Toon Town's loading screen: a sunburst with three balls bouncing on it. The loader is marked with the world it is opening, so it can wear the destination while travelling to it. */
 #cueLoader[data-world="cartoon"] { background:#4326b8; color:#fff; }
 #cueLoader[data-world="cartoon"]::before { background:repeating-conic-gradient(from 0deg at 50% 44%,#4b2ec6 0 10deg,#4326b8 10deg 20deg); }
@@ -77,7 +92,7 @@
 </style>
 </head>
 <body>
-<div id="cueLoader" role="status" aria-live="polite" aria-label="Loading Cue Master"><div class="cue-loader__stage"><img class="cue-loader__logo" src="/billiard-logo.svg" width="300" height="72" alt=""><div class="cue-loader__rack" aria-hidden="true"><svg viewBox="-38 -38 76 76"><defs><radialGradient id="lg" cx=".3" cy=".23" r=".85"><stop stop-color="#fff" stop-opacity=".6"/><stop offset=".4" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient></defs><circle r="35" fill="#ffc526"/><circle r="15" fill="#fff9ea"/><text text-anchor="middle" dominant-baseline="central" fill="#141a22" font-family="Arial,sans-serif" font-size="19" font-weight="700">1</text><circle r="35" fill="url(#lg)"/></svg><svg viewBox="-38 -38 76 76"><circle r="35" fill="#111724"/><circle r="15" fill="#fff9ea"/><text text-anchor="middle" dominant-baseline="central" fill="#141a22" font-family="Arial,sans-serif" font-size="19" font-weight="700">8</text><circle r="35" fill="url(#lg)"/></svg><svg viewBox="-38 -38 76 76"><circle r="35" fill="#df253d"/><circle r="35" fill="url(#lg)"/></svg></div><span class="cue-loader__label">Setting the table</span><span class="cue-loader__bar" aria-hidden="true"><span></span></span></div></div>
+<div id="cueLoader" role="status" aria-live="polite" aria-label="Loading Cue Master"><div class="cue-loader__stage"><img class="cue-loader__logo" src="/billiard-logo.svg" width="300" height="72" alt=""><div class="cue-loader__rack" aria-hidden="true"><svg viewBox="-38 -38 76 76"><defs><radialGradient id="lg" cx=".3" cy=".23" r=".85"><stop stop-color="#fff" stop-opacity=".6"/><stop offset=".4" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient></defs><circle r="35" fill="#ffc526"/><circle r="15" fill="#fff9ea"/><text text-anchor="middle" dominant-baseline="central" fill="#141a22" font-family="Arial,sans-serif" font-size="19" font-weight="700">1</text><circle r="35" fill="url(#lg)"/></svg><svg viewBox="-38 -38 76 76"><circle r="35" fill="#111724"/><circle r="15" fill="#fff9ea"/><text text-anchor="middle" dominant-baseline="central" fill="#141a22" font-family="Arial,sans-serif" font-size="19" font-weight="700">8</text><circle r="35" fill="url(#lg)"/></svg><svg viewBox="-38 -38 76 76"><circle r="35" fill="#df253d"/><circle r="35" fill="url(#lg)"/></svg></div><div class="cue-loader__balls" aria-hidden="true"></div><strong class="cue-loader__title" hidden></strong><span class="cue-loader__detail" hidden></span><span class="cue-loader__label">Setting the table</span><span class="cue-loader__bar" aria-hidden="true"><span></span></span><button class="cue-loader__retry" type="button" hidden></button></div></div>
 <script>
   // The loader wears the world it is opening: its mark for the styles above, its wordmark and its greeting.
   (function (loader) {
@@ -240,7 +255,11 @@
           </button>
           <button class="ui-button background-option" type="button" data-background-choice="emerald" aria-pressed="false">
             <span class="background-art" data-background="emerald" aria-hidden="true"></span>
-            <span class="background-name">Emerald Glow</span><small>Animated</small>
+            <span class="background-name">Emerald Lounge</span>
+          </button>
+          <button class="ui-button background-option" type="button" data-background-choice="smooth" aria-pressed="false">
+            <span class="background-art" data-background="smooth" aria-hidden="true"></span>
+            <span class="background-name">Smooth</span>
           </button>
           <button class="ui-button background-option" type="button" data-background-choice="twilight" aria-pressed="false">
             <span class="background-art" data-background="twilight" aria-hidden="true"></span>
@@ -615,18 +634,22 @@
     <div class="result-summary" role="status">
       <span id="noticeTrophy" class="result-trophy" aria-hidden="true" hidden><svg class="art" viewBox="0 0 96 96"><use href="#a-trophy"/></svg></span>
       <span id="noticeStars" class="result-stars" role="img" hidden></span>
-      <span class="eyebrow" id="noticeLabel"></span><strong id="noticeTitle"></strong>
+      <strong id="noticeTitle"></strong>
       <span id="noticeCheer" class="result-cheer" hidden></span>
       <span id="noticeReward" class="result-reward" hidden><svg class="art" viewBox="0 0 24 24" aria-hidden="true"><use href="#a-coin"/></svg><output id="noticeCoins">0</output></span>
       <small id="noticeDetail"></small>
       <dl id="noticeStats" class="result-stats" hidden></dl>
     </div>
     <section id="noticeProgress" class="result-progress" aria-label="Cue Level progress" hidden></section>
-    <button class="ui-button ui-button--primary" id="noticeRematch" type="button" hidden>Play again</button><button class="ui-button ui-button--primary" id="noticeCircuit" type="button" hidden>Return to cities</button><button class="ui-button" id="noticeRetry" type="button" hidden>Try again</button>
-    <button class="ui-button result-ease-up" id="noticeEaseUp" type="button" hidden><span>Ease up</span><small>The computer plays one step weaker for this game</small></button>
-    <button class="ui-button" id="noticeNext" type="button" hidden>Next game</button>
-    <button class="ui-button" id="noticeShop" type="button" hidden>Equipment shop</button>
-    <button class="ui-button" id="noticeShare" type="button" hidden>Share result</button>
+    <div class="result-actions">
+      <button class="ui-button" id="noticeNext" type="button" hidden>Next game</button>
+      <button class="ui-button" id="noticeRematch" type="button" hidden>Play again</button>
+      <button class="ui-button" id="noticeRetry" type="button" hidden>Try again</button>
+      <button class="ui-button result-ease-up" id="noticeEaseUp" type="button" hidden><span>Ease up</span><small>The computer plays one step weaker for this game</small></button>
+      <button class="ui-button" id="noticeCircuit" type="button" hidden>Return to cities</button>
+      <button class="ui-button" id="noticeShop" type="button" hidden>Equipment shop</button>
+      <button class="ui-button" id="noticeShare" type="button" hidden>Share result</button>
+    </div>
   </section>
   <div class="call-pocket" id="callPocket" hidden>
     <button class="ui-button" id="openPocketPicker" type="button" aria-controls="pocketPicker" aria-expanded="false">Call pocket</button>
@@ -658,11 +681,16 @@
       <button class="ui-button" id="tip" aria-label="Adjust cue ball spin" aria-haspopup="dialog" aria-controls="spinDialog" aria-expanded="false" type="button"><span id="tipMark"></span></button>
     </div>
     <div class="power">
-      <div class="power-label"><output id="powerValue" aria-label="Shot power">0%</output></div>
-      <button class="ui-button" id="stroke" type="button" aria-label="Pull the cue left and release to shoot" aria-describedby="strokeHint">
-        <span class="cue-track" aria-hidden="true"><span class="cue-stick"></span></span>
-        <span class="power-track" aria-hidden="true"><span></span></span>
-      </button>
+      <div class="shot-bar">
+        <button class="ui-button" id="stroke" type="button" aria-label="Pull the cue left and release to shoot" aria-describedby="strokeHint">
+          <span class="power-fill" aria-hidden="true"></span>
+          <span class="power-marks" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="pull-arrows" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="cue-track" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="power-star" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M12 1.8 15 8.6l7.4.7-5.6 4.9 1.7 7.2L12 17.6l-6.5 3.8 1.7-7.2-5.6-4.9 7.4-.7z"/></svg></span>
+        </button>
+        <output id="powerValue" aria-label="Shot power">0%</output>
+      </div>
       <small id="strokeHint">Pull left and release to shoot</small>
     </div>
   </footer>
@@ -819,6 +847,11 @@
     </div>
     <form method="dialog"><button class="ui-button modal-close" value="close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></form>
   </div>
+  <div class="online-status" id="onlineStatusBox" data-tone="info" hidden>
+    <span class="online-status__mark" aria-hidden="true"></span>
+    <p id="onlineStatus" role="status"></p>
+    <button class="ui-button ui-button--primary" id="retryOnline" type="button" hidden>Try again</button>
+  </div>
   <p class="settings-note" id="careerProfile"></p>
   <section id="matchSearch" class="match-search" aria-labelledby="matchSearchTitle" hidden>
     <div class="search-radar" aria-hidden="true">
@@ -846,7 +879,6 @@
     <div id="onlineAvatarChoices" class="avatar-choice-buttons"></div>
   </fieldset>
   <p>Your player ID: <strong id="playerId">Connecting…</strong></p>
-  <p id="onlineStatus" role="status"></p>
   <div id="casualInviteControls">
   <div id="invite">
     <span class="barcode-heading">Player Barcode · Scan to Join</span>

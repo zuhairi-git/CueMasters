@@ -9,15 +9,22 @@ export function isNativeMobile() {
 function configuredUrl(value: string | undefined) {
   if (!value) return undefined;
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password) {
+  // Plain HTTP only reaches a server on this same device: a development build testing against a local one.
+  const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !local || url.username || url.password) {
     throw new Error('Configured CueMasters URLs must use HTTPS without credentials');
   }
   return url;
 }
 
+/** An installed app that was built without VITE_CUE_SERVER_URL: no amount of retrying will bring it online. */
+export class OnlineNotConfigured extends Error {
+  constructor() { super('The CueMasters online service is not configured'); }
+}
+
 export function onlineUrl(path: string) {
   const base = configuredUrl(env?.VITE_CUE_SERVER_URL);
-  if (!base && isNative) throw new Error('The CueMasters online service is not configured');
+  if (!base && isNative) throw new OnlineNotConfigured();
   return new URL(path, base ?? location.href);
 }
 

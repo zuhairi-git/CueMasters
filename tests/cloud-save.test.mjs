@@ -81,7 +81,8 @@ test('uploads wait for a launch check that worked, and closing the question chan
   // Every ordinary upload checks the account first; only the player's own choice replaces another device's copy.
   assert.match(source, /if \(!replace\) \{[\s\S]*?mayReplace\(remote, ownSaves\(\)\)/);
   assert.match(source, /localStorage\.setItem\(pendingKey, String\(savedAt\)\);[\s\S]*?await call\('save'/);
-  assert.match(source, /await saveNow\(true\);/);
+  assert.match(source, /void saveNow\(true\);/);
+  assert.doesNotMatch(source, /await saveNow\(/, 'the launch never waits for an upload: it has no time limit'); 
   assert.doesNotMatch(source, /savedAt <= /, 'saves from different devices are never ordered by their clocks');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const dialog = html.match(/<dialog class="ui-dialog" id="cloudRestore"[\s\S]*?<\/dialog>/)?.[0] ?? '';
@@ -91,7 +92,10 @@ test('uploads wait for a launch check that worked, and closing the question chan
   const section = html.match(/<fieldset id="cloudSaveSettings" hidden>[\s\S]*?<\/fieldset>/)?.[0] ?? '';
   assert.match(section, /id="playGamesSignIn"/);
   assert.match(section, /id="cloudSaveStatus" role="status"/);
-  assert.match(source, /call<\{ signedIn: boolean \}>\('authenticate'\)/);
+  assert.match(source, /call<\{ signedIn: boolean; error\?: string \}>\('authenticate'\)/);
+  // Every way a sign-in can end says something, and a finished one goes on to the online cities.
+  assert.match(source, /if \(!signedIn\) \{[\s\S]*?status\.textContent = t\('Sign-in did not finish\.[\s\S]*?return;/);
+  assert.match(source, /wishOnline\(\);[\s\S]*?await syncOnLaunch\(\);[\s\S]*?openOnline\(\)/);
 });
 
 test('the Android app ships the Play Games v2 SDK, the project ID and the save and load commands', async () => {

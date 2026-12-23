@@ -1,3 +1,4 @@
+import type { ForecastPath } from './forecast';
 import type { Ball } from './physics';
 import type { PocketDropPose } from './pocket-drop';
 import type { CareerTable } from './table-finishes';
@@ -31,4 +32,6 @@ export interface TableState {
   specials?: readonly { ball: number; kind: 'gold' | 'heart' | 'bomb' }[];
   /** The power waiting on the cue ball for this shot. */
   armed?: 'thunder' | 'magnet' | 'shockwave';
+  /** What the crystal ball sees: where this shot would send every ball. */
+  forecast?: readonly ForecastPath[];
 }

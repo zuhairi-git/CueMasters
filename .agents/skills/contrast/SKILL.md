@@ -93,7 +93,7 @@ Each item applies in **Clubhouse, Midnight and Ivory** unless marked *(table pal
 
 **Loader** — "Setting the table" label on the lamp-lit cloth.
 
-**Home** (photo backgrounds Sapphire/Golden, glow backgrounds Emerald/Twilight, Classic plain page)
+**Home** (photo backgrounds Sapphire/Golden/Emerald, Smooth satin, Twilight glow, Classic plain page)
 - kicker plate, headline, tagline
 - wallet chips: value, label, gold coin/star values
 - game rail: 8-Ball / 9-Ball / Snooker, chosen (brass plate), not chosen and hovered

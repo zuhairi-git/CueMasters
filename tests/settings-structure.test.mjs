@@ -144,3 +144,11 @@ test('the privacy policy is linked inside the game, and the app may open only th
   const capability = JSON.parse(await readFile(new URL('../src-tauri/capabilities/web-links.json', import.meta.url), 'utf8'));
   assert.deepEqual(capability.permissions[0].allow.map(entry => entry.url), links);
 });
+
+test('a full-screen settings sheet keeps its header below the status bar, either way up', async () => {
+  const css = await readFile(new URL('../src/game.css', import.meta.url), 'utf8');
+  for (const layout of ['phone-landscape', 'phone-portrait']) {
+    const header = css.match(new RegExp(`html\\[data-layout="${layout}"\\] \\.settings-sheet \\.settings-header \\{([^}]*)\\}`))?.[1] ?? '';
+    assert.match(header, /padding: max\(\d+px, var\(--safe-t, 0px\)\)/, layout);
+  }
+});

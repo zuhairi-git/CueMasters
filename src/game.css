@@ -76,11 +76,7 @@ dialog.dialog-fallback[open] { position: fixed; z-index: 20; top: 6vh; left: 0; 
 }
 .result-player .avatar-illustration { display: block; width: 64px; height: 64px; }
 .result-player.is-winner .avatar-illustration { box-shadow: 0 0 0 3px #eac16a, 0 0 24px #eac16a66; }
-.result-winner {
-  padding: 3px 9px; border-radius: 12px; background: #eac16a; color: #251b0c; font-size: .7rem; text-shadow: none;
-}
 .result-summary { display: grid; gap: 7px; }
-.game-notice .eyebrow { color: #eac16a; font-size: .7rem; letter-spacing: .25em; }
 .game-notice strong { font: clamp(1.65rem, 6vw, 2.4rem)/1.08 Georgia, serif; text-wrap: balance; overflow-wrap: anywhere; }
 .game-notice small { color: inherit; font-size: .85rem; line-height: 1.5; text-wrap: balance; }
 .game-notice .ui-button { min-height: 44px; box-shadow: 0 4px 14px #00000015; text-shadow: none; }
@@ -158,17 +154,10 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 #tip, #stroke { touch-action: none; user-select: none; }
 #tip { position: relative; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fffdf5, #bfb29b); border: 2px solid #f8edda; }
 #tipMark { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #ad3329; transform: translate(-50%, -50%); pointer-events: none; }
-.power { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; gap: 10px; }
 #lockAim { flex-shrink: 0; font-size: .7rem; padding-inline: 8px; }
-.power-label { display: contents; }
-#powerValue { grid-column: 2; grid-row: 1; color: var(--accent); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
-#stroke { grid-column: 1; grid-row: 1; display: grid; align-content: center; gap: 3px; min-width: 0; width: 100%; min-height: 44px; padding: 5px 10px; overflow: hidden; background: var(--surface); cursor: url('./ball-hand.svg') 15 17, grab; }
+#stroke { cursor: url('./ball-hand.svg') 15 17, grab; }
 /* The same hand as the ball-in-hand marker (#ballHand in index.html): keep the two drawings alike. */
 #stroke:active { cursor: url('./ball-hand.svg') 15 17, grabbing; }
-.cue-track { position: relative; display: block; height: 21px; }
-.cue-stick { position: absolute; right: 2px; top: 6px; width: 74%; height: 10px; transform: translateX(var(--cue-pull, 0%)); clip-path: polygon(0 0, 100% 29%, 100% 71%, 0 100%); background: linear-gradient(90deg, var(--cue-butt, #673925) 0 22%, #302620 22% 37%, var(--cue-shaft, #ce944f) 38%, #f3ce91 94%, #fff5dc 94% 98%, #63aabd 98%); }
-.power-track { display: block; height: 3px; background: var(--border); border-radius: 4px; overflow: hidden; }
-.power-track span { display: block; height: 100%; width: var(--power, 0%); background: linear-gradient(90deg, #c58b47, #ffe0a2); }
 #strokeHint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .eyebrow { display: block; color: var(--accent); font-size: .64rem; letter-spacing: .18em; font-weight: 700; }
 .ui-dialog { width: min(530px, calc(100% - 24px)); max-width: calc(100vw - 24px); max-height: 90vh; max-height: 90dvh; padding: 0; overflow: hidden; overscroll-behavior: contain; box-shadow: 0 24px 80px #00000060; }
@@ -264,7 +253,6 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
   nav .ui-button { flex: 1; min-height: 36px; padding-inline: 4px; font-size: .7rem; }
   footer { gap: 8px; padding-inline: 8px; }
   .contact { gap: 5px; padding-right: 8px; }
-  .power { gap: 6px; grid-template-columns: minmax(0, 1fr) 30px; }
   /* Dialog padding and actions handled cleanly below */
   .ui-field { grid-template-columns: 4.2rem minmax(0, 1fr); }
 }
@@ -409,8 +397,6 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
   }
 }
 
-#stroke .cue-stick { top: 3px; height: 16px; background: none; clip-path: none; }
-#stroke .cue-stick svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 .game-status-toast {
   position: fixed;
@@ -532,7 +518,7 @@ html[data-layout="wide"] .ui-dialog.settings-sheet { width: min(760px, calc(100v
 /* A phone held sideways: the whole screen, a narrow rail, no eyebrow or portrait. */
 html[data-layout="phone-landscape"] .ui-dialog.settings-sheet { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-width: 0; border-radius: 0; }
 html[data-layout="phone-landscape"] .settings-frame { grid-template-columns: 168px minmax(0, 1fr); padding-left: var(--safe-l, 0px); }
-html[data-layout="phone-landscape"] .settings-sheet .settings-header { padding: 6px max(16px, var(--safe-r, 0px)) 6px max(16px, var(--safe-l, 0px)); }
+html[data-layout="phone-landscape"] .settings-sheet .settings-header { padding: max(6px, var(--safe-t, 0px)) max(16px, var(--safe-r, 0px)) 6px max(16px, var(--safe-l, 0px)); }
 html[data-layout="phone-landscape"] .settings-sheet :is(.eyebrow, .modal-header-avatar, .settings-world small) { display: none; }
 html[data-layout="phone-landscape"] .settings-world { padding: 4px max(16px, var(--safe-r, 0px)) 4px max(16px, var(--safe-l, 0px)); }
 html[data-layout="phone-landscape"] .settings-sheet .dialog-body { padding: 12px max(16px, var(--safe-r, 0px)) 12px 16px; }

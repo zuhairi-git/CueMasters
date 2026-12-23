@@ -220,11 +220,6 @@ footer.game-hud #stroke {
   box-shadow: inset 0 2px 8px #0007, 0 1px #d5b27235;
   padding-inline: 12px;
 }
-footer.game-hud .cue-stick { filter: drop-shadow(0 2px 1px #0007); }
-footer.game-hud .power-track { position: relative; height: 5px; background: #070f20; border-radius: 1px; }
-footer.game-hud .power-track span { background: linear-gradient(90deg, #78b578, #e1c26d 65%, #e7995b); }
-footer.game-hud .power-track::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), #0b192c calc(5% - 1px) 5%); }
-footer.game-hud #powerValue { padding: 7px 0; border-block: 1px solid #c5a76c38; color: #9aeaf6; font: 700 .75rem ui-monospace, monospace; }
 .camera-zoom.game-hud { border-radius: 9px; }
 .game-hud :is(.zoom-label, .aim-label) { color: #a4c1e4; }
 .game-hud .zoom-button { color: #b8d6f4; }
@@ -288,7 +283,6 @@ footer.game-hud,
 .game-hud .hud-action, header.game-hud #openSettings { border-color: #91baf025; border-radius: 9px; }
 footer.game-hud #tip { border: 2px solid #e6efff; outline: 3px solid #63ddf12b; background: radial-gradient(circle at 30% 24%, #fff 5%, #fffbee 35%, #b6bac2); }
 footer.game-hud #tipMark { width: 10px; height: 10px; background: transparent; border: 2px solid #ee4264; box-shadow: 0 0 0 1px #fff9; }
-footer.game-hud .power-track span { background: linear-gradient(90deg, #3cb7e9, #69e6df 65%, #f4ce83); }
 footer.game-hud .contact { flex-direction: column-reverse; gap: 5px; border: 0; padding-right: 0; }
 .game-hud .zoom-button { color: #c6e3ff; }
 :where(:root[data-layout^="phone"]) header.game-hud { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); gap: 6px; }
@@ -491,6 +485,8 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     /* The pull track gets whatever height the rail's other keys leave, so the rail never has to scroll. */
     --rail-stroke: clamp(84px, calc(100dvh - 200px), 200px);
   }
+  /* The magic wand takes a row of its own above the track. */
+  .has-magic.vertical-controls footer.game-hud { --rail-stroke: clamp(84px, calc(100dvh - 220px), 200px); }
   .vertical-controls .camera-zoom.game-hud {
     left: max(8px, env(safe-area-inset-left));
     right: auto;
@@ -531,68 +527,7 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
     border: 0;
     border-bottom: 1px solid var(--border);
   }
-  .vertical-controls footer.game-hud .power {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto var(--rail-stroke);
-    width: 100%;
-    gap: 4px;
-  }
-  .vertical-controls footer.game-hud .power-label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
   .vertical-controls footer.game-hud #tip { width: 44px; height: 44px; }
-  .vertical-controls footer.game-hud #powerValue { grid-column: 1; text-align: center; }
-  /* "Release to cancel" may spill a little past the slim rail rather than break mid-word. */
-  .vertical-controls footer.game-hud #powerValue.is-cancel { grid-column: auto; max-width: 72px; }
-  .vertical-controls footer.game-hud #stroke {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    gap: 5px;
-    width: 100%;
-    height: var(--rail-stroke);
-    min-height: 0;
-    padding: 8px 3px;
-    cursor: ns-resize;
-  }
-  .vertical-controls footer.game-hud .cue-track {
-    flex: 1;
-    min-width: 0;
-    width: 36px;
-    height: calc(var(--rail-stroke) - 20px);
-  }
-  .vertical-controls footer.game-hud #stroke .cue-stick {
-    top: 50%;
-    right: auto;
-    bottom: auto;
-    left: calc(50% + 1px);
-    width: calc(var(--rail-stroke) - 20px);
-    height: 16px;
-    transform: translate(-50%, -50%) rotate(-90deg) translateX(var(--cue-pull, 0%));
-  }
-  .vertical-controls footer.game-hud .power-track {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    width: 4px;
-    height: calc(var(--rail-stroke) - 20px);
-    flex: 0 0 4px;
-  }
-  .vertical-controls footer.game-hud .power-track span {
-    width: 100%;
-    height: var(--power, 0%);
-    margin-top: auto;
-  }
-  .vertical-controls footer.game-hud .power-track::after {
-    background: repeating-linear-gradient(to top, transparent 0 calc(5% - 1px), #0b192c calc(5% - 1px) 5%);
-  }
-  .vertical-controls footer.game-hud #strokeHint { display: none; }
 }
 
 /* The active seat uses a restrained warm outline and a plain status label. */
@@ -621,33 +556,115 @@ body.tv-mode header.game-hud #mobileMenu { display: flex; grid-column: 3; grid-r
 /* The notch and the home indicator, readable from script: fitOverheadCamera frames the table inside them. */
 :root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
 
-/* Too short a pull reads "Release to cancel" over the cue tray. It leaves the flow so nothing moves under
-   the finger: the horizontal console keeps a fixed column for it and the side rail a fixed row. */
-footer.game-hud .power { position: relative; }
-footer.game-hud #powerValue.is-cancel {
-  position: absolute;
-  z-index: 1;
-  grid-area: auto;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: max-content;
-  max-width: 100%;
-  margin: 0;
-  padding: 4px 7px;
-  border: 1px solid;
-  border-radius: 6px;
-  font-size: .62rem;
-  line-height: 1.15;
-  text-align: center;
-  white-space: normal;
+/* ---------- The shot bar ----------
+   The bar is the whole control: it fills with colour the way the cue is pulled, from the tip towards the hand, and
+   the power shows in the gap the tip leaves. At rest only the cue lies in it, with arrows pointing the way to pull.
+   main.ts showPull sets --pull (0 to 1) and the .is-live, .is-cancel, .is-sweet and .is-fired states, and
+   --star where Magic aim marks the best power. Everything in the bar is laid out from its tip end. */
+footer.game-hud .power { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
+.shot-bar { position: relative; flex: 1; min-width: 0; --cue-share: .72; --bar-way: to left; }
+footer.game-hud #stroke { position: relative; display: block; width: 100%; min-width: 0; padding: 0; overflow: hidden; }
+.shot-bar :is(.power-fill, .power-marks, .cue-track) { position: absolute; inset: 0; pointer-events: none; }
+.power-fill {
+  background-image: var(--shot-gloss, none), linear-gradient(var(--bar-way), var(--shot-soft), var(--shot-firm) 52%, var(--shot-hard) 92%);
+  clip-path: inset(0 0 0 calc(100% - var(--pull, 0) * 100%));
+  transition: clip-path .22s ease-out;
+}
+/* Quarter marks, and the bright edge that rides on the front of the fill. */
+.power-marks i { position: absolute; bottom: 0; right: 25%; width: 2px; height: 26%; border-radius: 1px 1px 0 0; background: var(--shot-mark); }
+.power-marks i:nth-child(2) { right: 50%; height: 40%; }
+.power-marks i:nth-child(3) { right: 75%; }
+.power-marks::after { content: ''; position: absolute; top: 0; bottom: 0; right: calc(var(--pull, 0) * 100%); width: 3px; background: #fff; opacity: 0; }
+.shot-bar.is-live:not(.is-cancel) .power-marks::after { opacity: .9; }
+.pull-arrows { position: absolute; top: 50%; left: 0; display: flex; justify-content: center; gap: 3px; width: calc(100% - var(--cue-share) * 100% - 8px); transform: translateY(-50%); pointer-events: none; }
+.pull-arrows i { width: 9px; height: 9px; border: solid currentColor; border-width: 0 0 3px 3px; border-radius: 1px; transform: rotate(45deg); }
+.shot-bar.is-live .pull-arrows, #stroke:disabled .pull-arrows { visibility: hidden; }
+.cue-stick {
+  position: absolute; right: 8px; top: calc(50% - 9px); width: calc(var(--cue-share) * 100%); height: 18px;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .5));
+  transform: translateX(calc(var(--pull, 0) * -58%));
+  transition: transform .13s cubic-bezier(.3, 1.7, .5, 1);
+}
+.cue-stick svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* Under the hand the bar answers at once. */
+.shot-bar.is-live :is(.power-fill, .cue-stick) { transition: none; }
+.power-star { position: absolute; z-index: 1; right: calc(var(--star, .5) * 100%); top: 50%; width: 24px; height: 24px; transform: translate(50%, -50%); pointer-events: none; }
+.power-star[hidden] { display: none; }
+.power-star svg { display: block; width: 100%; height: 100%; overflow: visible; }
+footer.game-hud #powerValue {
+  position: absolute; z-index: 1; right: 8px; top: 50%;
+  width: max-content; max-width: 100%; margin: 0; padding: 3px 8px;
+  border: 1px solid; border-radius: 7px; line-height: 1.15; text-align: center;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transform: translateY(-50%) scale(calc(.92 + var(--pull, 0) * .22));
+  transform-origin: 100% 50%;
   pointer-events: none;
 }
-:where(:root:not([data-layout="phone-portrait"])) .vertical-controls footer.game-hud .power-label {
-  display: grid;
-  justify-items: center;
-  grid-template-rows: minmax(var(--readout-h, 32px), auto);
+footer.game-hud .shot-bar:is(.is-live, .is-cancel) #powerValue { opacity: 1; }
+/* Too short a pull reads "Release to cancel" across the middle; nothing moves under the finger. */
+footer.game-hud .shot-bar.is-cancel #powerValue { right: auto; left: 50%; padding: 4px 7px; white-space: normal; transform: translate(-50%, -50%); }
+/* A side rail is pulled down: the same bar, stood on its end with the tip on top. */
+:root:not([data-layout="phone-portrait"]) .vertical-controls footer.game-hud .power { flex: none; flex-direction: column; align-items: stretch; width: 100%; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .shot-bar { flex: none; height: var(--rail-stroke, 160px); --bar-way: to bottom; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls footer.game-hud #stroke { height: 100%; min-height: 0; cursor: ns-resize; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-fill { clip-path: inset(0 0 calc(100% - var(--pull, 0) * 100%) 0); }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-marks i { right: 0; bottom: auto; top: 25%; width: 26%; height: 2px; border-radius: 1px 0 0 1px; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-marks i:nth-child(2) { top: 50%; width: 40%; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-marks i:nth-child(3) { top: 75%; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-marks::after { left: 0; right: 0; bottom: auto; top: calc(var(--pull, 0) * 100%); width: auto; height: 3px; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .pull-arrows { inset: auto 0 5px; flex-direction: column; align-items: center; gap: 0; width: auto; transform: none; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .pull-arrows i { width: 8px; height: 8px; margin-top: -2px; transform: rotate(-45deg); }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .cue-stick {
+  right: auto; left: 50%; top: calc(6px + var(--rail-stroke, 160px) * var(--cue-share) / 2); width: calc(var(--rail-stroke, 160px) * var(--cue-share));
+  transform: translate(-50%, -50%) rotate(-90deg) translateX(calc(var(--pull, 0) * -58%));
 }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .power-star { right: 50%; top: calc(var(--star, .5) * 100%); }
+:root:not([data-layout="phone-portrait"]) .vertical-controls footer.game-hud #powerValue { right: auto; left: 50%; top: 5px; padding: 3px 5px; transform: translateX(-50%); }
+/* "Release to cancel" may spill a little past the slim rail rather than break mid-word. */
+:root:not([data-layout="phone-portrait"]) .vertical-controls footer.game-hud .shot-bar.is-cancel #powerValue { top: 50%; max-width: 72px; transform: translate(-50%, -50%); }
+/* The arrows beckon, a flat-out pull trembles, and the shot runs back through the bar. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-fx="low"]):not([data-experience="neon"]) #stroke:enabled .pull-arrows i { animation: pull-hint 1.5s ease-in-out infinite; }
+  :root:not([data-fx="low"]):not([data-experience="neon"]) #stroke:enabled .pull-arrows i:nth-child(1) { animation-delay: .3s; }
+  :root:not([data-fx="low"]):not([data-experience="neon"]) #stroke:enabled .pull-arrows i:nth-child(2) { animation-delay: .15s; }
+  /* Down a rail the arrow furthest from the cue is the last one. */
+  :root:not([data-fx="low"]):not([data-experience="neon"]):not([data-layout="phone-portrait"]) .vertical-controls #stroke:enabled .pull-arrows i:nth-child(1) { animation-delay: 0s; }
+  :root:not([data-fx="low"]):not([data-experience="neon"]):not([data-layout="phone-portrait"]) .vertical-controls #stroke:enabled .pull-arrows i:nth-child(3) { animation-delay: .3s; }
+  :root:not([data-fx="low"]):not([data-experience="neon"]) .shot-bar[data-zone="4"] .cue-stick { animation: cue-tremble .1s linear infinite alternate; }
+  :root:not([data-fx="low"]):not([data-experience="neon"]) .shot-bar.is-sweet .power-star { animation: star-beat .5s ease-in-out infinite alternate; }
+  :root:not([data-experience="neon"]) .shot-bar.is-fired .power-fill { animation: shot-run .32s ease-in both; }
+}
+.shot-bar.is-fired #stroke:disabled { opacity: 1; }
+@keyframes pull-hint { 0%, 70%, 100% { opacity: .35; } 25% { opacity: 1; } }
+@keyframes cue-tremble { from { translate: 0 -.8px; } to { translate: 0 .8px; } }
+@keyframes star-beat { to { scale: 1.3; } }
+@keyframes shot-run { from { clip-path: inset(0); opacity: 1; filter: brightness(1.5); } to { clip-path: inset(0); opacity: 0; } }
+
+/* The magic wand beside the bar (magic-hud.ts): sparks for charges, and a tray of spells that opens over the table. */
+.magic-wand { position: relative; flex: 0 0 44px; display: grid; place-items: center; align-content: center; gap: 2px; width: 44px; height: 46px; margin: 0; margin-inline-start: 6px; padding: 0; }
+.magic-wand[hidden], .magic-tray[hidden] { display: none; }
+.magic-icon { display: block; width: 28px; height: 28px; }
+.magic-icon svg { display: block; width: 100%; height: 100%; }
+.magic-sparks { display: flex; gap: 3px; }
+.magic-sparks i { width: 6px; height: 6px; border-radius: 50%; }
+.magic-tray { position: absolute; z-index: 3; right: 0; bottom: calc(100% + 14px); display: grid; gap: 6px; width: min(296px, calc(100vw - 24px)); padding: 8px; }
+[dir="rtl"] .magic-tray { right: auto; left: 0; }
+.game-hud .magic-spell { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 1px 10px; width: 100%; min-height: 50px; margin: 0; padding: 5px 10px; text-align: start; }
+.magic-spell .magic-icon { grid-row: 1 / 3; width: 34px; height: 34px; }
+.magic-spell strong { align-self: end; font-size: .86rem; line-height: 1.15; }
+.magic-spell small { align-self: start; font-size: .72rem; line-height: 1.25; }
+.magic-note { margin: 0; padding: 0 4px 2px; font-size: .72rem; line-height: 1.3; text-align: center; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls .magic-wand { order: -1; flex: none; width: 100%; height: 44px; margin: 0 0 6px; }
+/* Beside a rail the tray opens over the table, level with the foot of the rail. */
+:root:not([data-layout="phone-portrait"]) .vertical-controls .magic-tray { right: calc(100% + 16px); left: auto; bottom: 0; }
+:root:not([data-layout="phone-portrait"]) .vertical-controls.vertical-controls-left .magic-tray { left: calc(100% + 16px); right: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-fx="low"]):not([data-experience="neon"]) .magic-wand.is-earned .magic-icon { animation: spark-in .7s cubic-bezier(.3, 1.7, .5, 1); }
+  :root:not([data-fx="low"]):not([data-experience="neon"]) .magic-tray:not([hidden]) { animation: tray-in .16s ease-out; }
+}
+@keyframes spark-in { from { scale: 1.7; rotate: -25deg; } }
+@keyframes tray-in { from { opacity: 0; translate: 0 8px; } }
 
 /* "Turn your phone": shown over the middle of the table when a fixed screen choice cannot be locked. Only its
    dismiss key takes taps, so an aim drag or a tap on the table under it still lands, and the result card puts it away. */
@@ -668,7 +685,6 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
   --edge-r: max(16px, env(safe-area-inset-right, 0px));
   --edge-t: max(8px, env(safe-area-inset-top, 0px));
   --edge-b: max(8px, env(safe-area-inset-bottom, 0px));
-  --readout-h: 24px;
 }
 :root[data-layout="phone-landscape"] header.game-hud {
   top: var(--edge-t);
@@ -685,13 +701,10 @@ body.results-visible .orientation-hint:not([hidden]) { display: none; }
   gap: 6px;
   --rail-stroke: clamp(84px, calc(100dvh - var(--edge-t) - var(--edge-b) - 160px), 200px);
 }
+:root[data-layout="phone-landscape"] .has-magic.vertical-controls footer.game-hud { --rail-stroke: clamp(84px, calc(100dvh - var(--edge-t) - var(--edge-b) - 184px), 200px); }
 :root[data-layout="phone-landscape"] .vertical-controls.vertical-controls-left footer.game-hud { left: var(--edge-l); right: auto; }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #lockAim { min-height: 44px; }
 :root[data-layout="phone-landscape"] .vertical-controls footer.game-hud .contact { padding-bottom: 5px; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #powerValue { padding: 3px 0; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke { padding: 6px 3px; }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud :is(.cue-track, .power-track) { height: calc(var(--rail-stroke) - 16px); }
-:root[data-layout="phone-landscape"] .vertical-controls footer.game-hud #stroke .cue-stick { width: calc(var(--rail-stroke) - 16px); }
 /* Zoom and fine aim: keys stacked down a narrow dock, the fine-aim strip taking the height that is left.
    Pinching the table zooms too, so the ruler slider stays out of the way. */
 :root[data-layout="phone-landscape"] .camera-zoom.game-hud {

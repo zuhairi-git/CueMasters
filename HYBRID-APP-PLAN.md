@@ -33,11 +33,16 @@ Install Node.js 22, run `npm ci`, and install the relevant Tauri platform tools.
 - Set `VITE_CUE_SERVER_URL` to the public HTTPS address of the Node service at
   build time. The client uses `/play` over WSS and `/circuit-progress` over HTTPS.
   Web hosted by Node can use same-origin defaults. GitHub Pages needs a hosted
-  service URL for online play.
+  service URL for online play. Native builds take the address from `.env.native`
+  and the packaging workflows fall back to the same one; an environment or
+  repository variable wins. The address only works once the service in
+  `render.yaml` has been created: `curl -i <address>` answers 404 with
+  `x-render-routing: no-server` until then.
 - Set `VITE_CUE_INVITE_URL` to the public game page if it differs from the service
   URL. Export the variables before running the mobile preparation script so the
-  app-link configuration uses that same page. Native builds without a server URL
-  support local play.
+  app-link configuration uses that same page. The script also gives the generated
+  Android project the game's dark start-up window, so run it after every
+  `tauri android init`.
 - Set `CUE_ALLOWED_ORIGINS` on the Node host to an exact comma-separated list.
   Include `https://tauri.localhost` for Android and Windows,
   `tauri://localhost` for iOS, and the web origin if using a separate static

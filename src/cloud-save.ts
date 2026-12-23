@@ -5,6 +5,7 @@
 // The native side is src-tauri/plugins/play-games; on the web and on other platforms this does nothing.
 
 import { t } from './i18n';
+import { openOnline, wantsOnline, wishOnline } from './open-online';
 import { isNative } from './platform';
 
 const syncedKey = 'cue-master-cloud-synced';
@@ -218,7 +219,8 @@ function askToRestore(remote: CloudSave) {
  * On every page load of the Android app, until it has worked once this launch: bring back newer
  * progress from the player's Google account, or upload this device's. Gives up quietly after a few
  * seconds or when the player is not signed in to Play Games, so the game always starts; the next page
- * load tries again.
+ * load tries again. Uploading is never waited for: the launch waits on this, and an upload has no time
+ * limit of its own, so a stalled one would leave the player in front of a lobby that does not answer.
  */
 let listening = false;
 export async function syncOnLaunch() {
@@ -243,7 +245,7 @@ export async function syncOnLaunch() {
     if (action === 'none' || action === 'in-sync' || action === 'upload') {
       if (action === 'in-sync') markSynced(remote!.savedAt, local);
       setLaunchState('ready');
-      if (action === 'upload') await saveNow();
+      if (action === 'upload') void saveNow();
       return;
     }
     const choice = action === 'ask' ? await askToRestore(remote!) : 'restore';
@@ -256,7 +258,7 @@ export async function syncOnLaunch() {
     if (choice === 'keep') {
       // The player keeps this device: its progress becomes the cloud save.
       try { localStorage.removeItem(hashKey); } catch {}
-      await saveNow(true);
+      void saveNow(true);
       return;
     }
     applyEntries(localStorage, remote!.entries);
@@ -290,15 +292,27 @@ export function installCloudSaveSettings() {
   void call<{ signedIn: boolean }>('status').then(result => show(result.signedIn), () => show(false));
   button.onclick = async () => {
     button.disabled = true;
+    status.textContent = t('Signing in…');
     try {
-      const { signedIn } = await call<{ signedIn: boolean }>('authenticate');
-      show(signedIn);
-      if (signedIn) {
-        // Signed in at last: run the launch check now instead of waiting for the next launch.
-        clearLaunchState();
-        await syncOnLaunch();
+      const { signedIn, error } = await withTimeout(call<{ signedIn: boolean; error?: string }>('authenticate'), 120_000);
+      if (!signedIn) {
+        // Closed, refused, or no Play Games profile on this device: say so instead of falling silent.
+        console.warn('CueMasters: Play Games did not sign the player in.', error ?? 'closed');
+        status.textContent = t('Sign-in did not finish. Check that Google Play Games is set up on this device, then try again.');
+        return;
       }
-    } catch {
+      status.textContent = t('Signed in. Opening online play…');
+      button.hidden = true;
+      // Run the launch check now instead of waiting for the next launch. Bringing back a cloud save reloads
+      // the page, so the way on to the online cities is remembered first.
+      wishOnline();
+      clearLaunchState();
+      await syncOnLaunch();
+      // During a match nothing opens over it: Settings simply says the player is signed in.
+      if (!openOnline()) show(true);
+    } catch (error) {
+      wantsOnline();
+      console.warn('CueMasters could not sign in to Play Games.', error);
       status.textContent = t('Could not reach Google Play Games. Try again.');
     } finally {
       button.disabled = false;

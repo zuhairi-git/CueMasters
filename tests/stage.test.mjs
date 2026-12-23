@@ -104,6 +104,21 @@ test('a table nobody touches is not painted again', () => {
   assert.equal(canvas.log.length, drawn);
   table.draw({ ...picture, aim: { x: .1, z: .995 } });
   assert.ok(canvas.log.length > drawn);
+  // The crystal ball sees something a moment after the aim comes to rest: that is a new picture too.
+  const before = canvas.log.length, way = { ball: 0, points: [{ x: 0, z: 0 }, { x: .2, z: .3 }], potted: false };
+  table.draw({ ...picture, forecast: [way] });
+  const seen = canvas.log.length;
+  assert.ok(seen > before);
+  table.draw({ ...picture, forecast: [{ ...way }] });
+  assert.equal(canvas.log.length, seen);
+});
+
+test('the crystal ball draws every way and takes the place of the short guides', () => {
+  const lined = extra => state({ balls: [{ x: -.2, z: 0, pocketed: false }, { x: .3, z: .02, pocketed: false }], aim: { x: 1, z: 0 }, ...extra });
+  const forecast = [{ ball: 1, points: [{ x: 0, z: 0 }, { x: .5, z: 0 }], potted: true }];
+  assert.ok(guidePlan(lined()).object && guidePlan(lined()).after);
+  const plan = guidePlan(lined({ forecast }));
+  assert.ok(plan.ghost && !plan.object && !plan.after);
 });
 
 test('the aim guide crosses out a wrong first ball and rings the pocket of a legal pot', () => {

@@ -98,6 +98,7 @@
 }
 .background-art[data-background="sapphire"] { --background-image: url('/home-backgrounds/sapphire-lounge.jpg'); }
 .background-art[data-background="golden"] { --background-image: url('/home-backgrounds/golden-lounge.jpg'); }
+.background-art[data-background="emerald"] { --background-image: url('/home-backgrounds/emerald-lounge.jpg'); }
 /* The same photos as WebP weigh an eighth of the JPEGs; a browser that cannot pick by type keeps the JPEG. */
 @supports (background-image: image-set("a.webp" type("image/webp"))) {
   .background-art[data-background="sapphire"] {
@@ -106,8 +107,11 @@
   .background-art[data-background="golden"] {
     --background-image: image-set('/home-backgrounds/golden-lounge.webp' type('image/webp'), '/home-backgrounds/golden-lounge.jpg' type('image/jpeg'));
   }
+  .background-art[data-background="emerald"] {
+    --background-image: image-set('/home-backgrounds/emerald-lounge.webp' type('image/webp'), '/home-backgrounds/emerald-lounge.jpg' type('image/jpeg'));
+  }
 }
-.background-art:is([data-background="sapphire"], [data-background="golden"]) {
+.background-art:is([data-background="sapphire"], [data-background="golden"], [data-background="emerald"]) {
   --background-overlay: linear-gradient(180deg,
     rgba(var(--home-image-tint), .66),
     rgba(var(--home-image-tint), .30) 53%,
@@ -133,17 +137,19 @@
   color: #f3f7ff;
   text-shadow: 0 2px 12px rgb(var(--home-image-tint));
 }
-.background-art[data-background="emerald"] {
-  --background-base: #091a19;
-  --background-image: radial-gradient(ellipse at 30% 20%, #245744, transparent 68%);
-  --moving-glow: radial-gradient(ellipse at 71% 61%, #398469, transparent 58%);
+/* Smooth: a sheet of bronze satin, two soft folds under the lamp and nothing else. Its lightest and darkest
+   points (#4a3b2e, #15100d) are the ones tests/contrast.test.mjs puts behind the lobby's text. */
+.background-art[data-background="smooth"] {
+  --background-base: #15100d;
+  --background-image: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(74, 59, 46, .75), transparent 75%),
+    linear-gradient(118deg, #15100d 0%, #2a2019 18%, #4a3b2e 31%, #2c221b 45%, #1a1410 58%, #33281f 74%, #1f1813 88%, #15100d 100%);
+  background-position: center;
 }
 .background-art[data-background="twilight"] {
   --background-base: #12152d;
   --background-image: radial-gradient(ellipse at 24% 16%, #303d6f, transparent 68%);
   --moving-glow: radial-gradient(ellipse at 74% 42%, #625088, transparent 58%);
 }
-.background-art[data-background="emerald"]::after,
 .background-art[data-background="twilight"]::after {
   content: "";
   position: absolute;
@@ -152,7 +158,6 @@
   opacity: .34;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .background-art[data-background="emerald"]::after,
   .background-art[data-background="twilight"]::after {
     animation: background-drift 24s ease-in-out infinite alternate;
   }

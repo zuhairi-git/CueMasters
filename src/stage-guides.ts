@@ -1,4 +1,5 @@
 import { traceShot } from './aim-guide';
+import type { ForecastPath } from './forecast';
 import { pocketMouthRadius, pockets, radius } from './physics';
 import { alpha, linear } from './stage-canvas';
 import { calledPocketColor, type TableState } from './table-state';
@@ -35,11 +36,61 @@ export function guidePlan(state: TableState): GuidePlan {
   plan.target = shot.target;
   plan.ghost = shot.impact;
   plan.foul = state.legal !== undefined && !state.legal.includes(shot.target);
-  if (shot.objectStart && shot.objectEnd) plan.object = [shot.objectStart, shot.objectEnd];
-  if (shot.cueEnd) plan.after = [shot.impact, shot.cueEnd];
+  // The crystal ball shows the whole way of both balls, so the short guides step aside for it.
+  if (!state.forecast && shot.objectStart && shot.objectEnd) plan.object = [shot.objectStart, shot.objectEnd];
+  if (!state.forecast && shot.cueEnd) plan.after = [shot.impact, shot.cueEnd];
   // Called-pocket rings own the pockets when a call is due.
   if (!plan.foul && !state.callEligible) plan.pot = shot.pocket;
   return plan;
+}
+
+/**
+ * What the crystal ball sees, in table millimetres: a trail of beads in each ball's colour, a ghost of the ball
+ * where it stops, and at the pocket a ring for a pot or a cross for one the player would regret.
+ */
+export function paintForecast(ctx: CanvasRenderingContext2D, paths: readonly ForecastPath[], colorOf: (ball: number) => string) {
+  const r = radius * 1000, foulColor = flat ? flat.foul : '#ff7a66';
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const { ball, points, potted, bad } of paths) {
+    const color = ball ? colorOf(ball) : '#ffffff';
+    const trace = () => {
+      ctx.beginPath();
+      points.forEach((point, i) => i ? ctx.lineTo(point.x * 1000, -point.z * 1000) : ctx.moveTo(point.x * 1000, -point.z * 1000));
+    };
+    // A dark bed keeps every colour, the black ball's too, readable on every cloth.
+    trace();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = alpha('#000000', .3);
+    ctx.lineWidth = 11;
+    ctx.stroke();
+    ctx.setLineDash([.1, 17]);
+    ctx.strokeStyle = alpha('#ffffff', .85);
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const end = points[points.length - 1];
+    const x = end.x * 1000, y = -end.z * 1000;
+    ctx.beginPath();
+    ctx.arc(x, y, potted ? r * 1.25 : r, 0, 7);
+    ctx.fillStyle = alpha(color, potted ? .7 : .5);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = bad ? foulColor : potted ? '#ffd84a' : alpha('#ffffff', .9);
+    ctx.stroke();
+    if (!bad) continue;
+    ctx.beginPath();
+    ctx.moveTo(x - r * .6, y - r * .6);
+    ctx.lineTo(x + r * .6, y + r * .6);
+    ctx.moveTo(x + r * .6, y - r * .6);
+    ctx.lineTo(x - r * .6, y + r * .6);
+    ctx.lineWidth = 7;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Colour of a stroke by its strength: gentle, firm, then flat out. */

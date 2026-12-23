@@ -98,8 +98,8 @@ const coloursIn = value => typeof value === 'string' ? (/^#[0-9a-f]{6}$/i.test(v
 // Every cloth, rail and fitting a world can put on a table (its seasons' cloths included), plus pure white and black.
 for (const overlay of overlays) overlay.felt = [...new Set([...coloursIn(overlay.world.finishes), ...coloursIn(overlay.world.seasons), ...artwork])];
 const backdrops = {
-  // Veiled photographs, plus the brightest point of the Emerald and Twilight glow backgrounds.
-  photo: tokens => [over(tokens['--veil'], brightestPhoto), over(tokens['--veil'], '#000000'), '#2d6b54', '#46457a', '#071513', '#0e1024'],
+  // Veiled lounges, plus the brightest and darkest points of the Twilight glow and the Smooth satin.
+  photo: tokens => [over(tokens['--veil'], brightestPhoto), over(tokens['--veil'], '#000000'), '#46457a', '#0e1024', '#4a3b2e', '#15100d'],
   // The start-up screen is a lamp-lit cloth: the inline styles at the top of index.html.
   loader: () => ['#1a5a44', '#0f3d2e', '#071a14'],
   page: tokens => [tokens['--page'], tokens['--page-glow']],
@@ -211,17 +211,25 @@ const pairs = [
   { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
   { where: 'encouraging line on a lost result card', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong'], over: ['felt'] },
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'match stats row on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
-  // Cue Level progress on the result card: level name, XP total and streak on the card; XP lines and the
+  // Cue Level progress on the result card: level name and XP total on the card; the
   // badge chips in their recessed wells (also while the winning card's band of light crosses them); the
   // brass level-up plate (Neon Arcade outlines it instead, in --ink-gold on a well).
-  ...mainInks.map(ink => ({ where: 'level name, XP total and streak on the result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
-  ...mainInks.map(ink => ({ where: 'XP lines and badge chips on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
-  ...mainInks.map(ink => ({ where: 'XP lines and badge chips under the band of light', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
+  ...mainInks.map(ink => ({ where: 'level name and XP total on the result card', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
+  ...mainInks.map(ink => ({ where: 'badge chips on the result card', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset'], over: ['felt'] })),
+  ...mainInks.map(ink => ({ where: 'badge chips under the band of light', themes: ['table'], ink, on: ['--pane-strong', '--pane-inset', 'rgba(255, 255, 255, .16)'], over: ['felt'] })),
   { where: 'level-up plate on the result card', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
   // Phones in both orientations: the turn-your-phone hint over the middle of the table, and the
   // "Release to cancel" chip laid over the cue tray while a pull is too short to shoot.
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'turn-your-phone hint over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
-  { where: 'release-to-cancel chip over the cue tray', themes: ['table'], ink: '--ink', on: ['--baize-deep', '--pane-strong'], over: ['felt'] },
+  { where: 'power figure and release-to-cancel chip over the shot bar', themes: ['table'], ink: '--ink', on: ['--baize-deep', '--pane-strong'], over: ['felt'] },
+  // The chip also crosses the fill at its brightest, and turns gold on Magic aim's star.
+  ...['--ink', '--ink-gold'].map(ink => ({ where: 'power figure over a filled shot bar', themes: ['table'], ink, on: ['#ffffff', '--pane-strong'], over: ['none'], finish: 'flat' })),
+  { where: 'pull arrows in the shot bar', themes: ['table'], ink: '--ink-gold', on: ['--baize-deep'], over: ['none'], finish: 'flat', min: 3 },
+  // The magic wand's sparks and its tray: spell keys, a spell already cast and the line on how sparks are earned.
+  { where: 'magic sparks on the wand', themes: ['table'], ink: '--ink-gold', on: ['--control', 'rgba(0, 0, 0, .5)'], over: ['none'], finish: 'flat', min: 3 },
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'spell keys in the magic tray', themes: ['table'], ink, on: ['--control'], over: ['none'], finish: 'flat' })),
+  { where: 'a spell that is cast', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'flat' },
+  { where: 'how sparks are earned, under the spells', themes: ['table'], ink: '--ink-soft', on: ['--pane-strong'], over: ['felt'], finish: 'flat' },
   // Onboarding and fairness: the coach mark and rule card over the cloth (its tip/"Good to know" label in gold),
   // and the two-line "Ease up" key on the result card.
   ...['--ink', '--ink-gold'].map(ink => ({ where: 'coach mark and rule card over the table', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'] })),
@@ -233,7 +241,7 @@ const pairs = [
   ...introWashes.map(wash => ({ where: 'match intro hint at the dimmest point of its pulse (' + wash + ')', themes: ['table'], ink: '--ink-soft', alpha: .85, on: [wash], over: ['felt'], finish: 'flat' })),
   ...introWashes.map(wash => ({ where: 'match intro versus pill (' + wash + ')', themes: ['table'], ink: '--ink', on: [wash, '--pane-control'], over: ['felt'], finish: 'flat' })),
   ...introWashes.map(wash => ({ where: 'match intro stakes pill (' + wash + ')', themes: ['table'], ink: '--ink-gold', on: [wash, '--pane-control'], over: ['felt'], finish: 'flat' })),
-  { where: 'start-up screen label under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
+  { where: 'loading screen: label, match name and game under the lamp', themes: ['table'], ink: '#f6ecd6', on: ['#fff3c414'], over: ['loader'], finish: 'weave' },
 ];
 
 // Every pairing over the table also holds on the two royal panel colours; the start-up screen has one look.
@@ -264,7 +272,7 @@ function overlayPairs({ title, id, lobby, table, loaderInk }) {
       { where: named('match intro stakes pill (' + wash + ')'), themes: [table], ink: '--ink-gold', on: [wash, '--pane-control'], over: [id + 'felt'], finish: 'flat' },
     ]),
     ...['--ink', '--ink-gold'].map(ink => ({ where: named('accent wash on the final card and the player at the table'), themes: [...lobby, table], ink, on: ['--pane-strong', '--pane-gold'], over: ['none'], finish: 'flat' })),
-    { where: named('start-up screen label'), themes: [table], ink: loaderInk, on: [], over: [id + 'loader'], finish: 'flat' },
+    { where: named('loading screen: label, match name and game'), themes: [table], ink: loaderInk, on: [], over: [id + 'loader'], finish: 'flat' },
   ];
 }
 for (const overlay of overlays) overlay.pairs = overlayPairs(overlay);
