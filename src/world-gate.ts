@@ -2,13 +2,13 @@
 // the settings and a match.
 import { experience, experienceChosen, isExperience, rememberExperience, type Experience } from './experience';
 import { seasonOn, worlds } from './worlds';
-import { worldStanding } from './career';
+import { refreshAccount } from './cloud-save';
 import { translate } from './i18n';
 import { remoteKey } from './tv-controls';
 import { stepDoor, worldMark, type DoorKey } from './world-mark';
 import { worldKey } from './experience';
-import { backdropLook, backdrops, chooseBackdrop, choosePanel, choosePanelColour, panelColours, panels, savedBackdrop, savedPanel, savedPanelColour } from './lobby-backdrop';
-import { swatches } from './swatches';
+import { said } from './player-card';
+import { showPlayer, standingIn } from './player-profile';
 
 /** An unfinished match saved in a world, in any of its games: the door says it is waiting. */
 function savedMatchIn(world: Experience) {
@@ -19,57 +19,6 @@ function savedMatchIn(world: Experience) {
     } catch { return false; }
   });
 }
-
-/**
- * The background strip under the carousel: the lobby backgrounds of the world in the middle, each a little
- * preview painted in that world's colours. Picking one saves it for that world, and repaints the lobby
- * behind the gate straight away when it is the world being played.
- */
-function renderBackdrops(gate: HTMLElement, world: Experience) {
-  const strip = gate.querySelector<HTMLElement>('.world-gate__backdrops');
-  if (!strip) return;
-  if (strip.dataset.world === world) return;
-  strip.dataset.world = world;
-  strip.dataset.worldMark = world;
-  strip.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent =
-    translate('Lobby background · {world}', { world: translate(worlds[world].name) });
-  strip.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(backdrops[world], savedBackdrop(world),
-    option => backdropLook(world, option.id),
-    option => { chooseBackdrop(world, option.id); drawPanels(); }));
-  // The panel material and its colour, for a world made of wood: only the club.
-  const row = strip.querySelector<HTMLElement>('.world-gate__panels');
-  const colourRow = strip.querySelector<HTMLElement>('.world-gate__colours');
-  if (!row || !colourRow) return;
-  const named = (text: string) => translate(text, { world: translate(worlds[world].name) });
-  const drawPanels = () => {
-    const material = panels[world];
-    row.hidden = colourRow.hidden = !material;
-    if (!material) return;
-    const colour = savedPanelColour(world);
-    row.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent = named('Panels · {world}');
-    row.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(material, savedPanel(world),
-      option => ({ className: 'panel-swatch', data: { panel: option.id, tone: colour } }),
-      option => { choosePanel(world, option.id); drawColours(); }));
-    drawColours();
-  };
-  const drawColours = () => {
-    colourRow.querySelector<HTMLElement>('.world-gate__backdrop-label')!.textContent = named('Panel colour · {world}');
-    // Redrawn in place, so the button just pressed keeps the focus.
-    const focused = [...colourRow.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    colourRow.querySelector<HTMLElement>('.world-gate__swatches')!.replaceChildren(...swatches(panelColours, savedPanelColour(world),
-      option => ({ className: 'panel-swatch', data: { panel: savedPanel(world)!, tone: option.id } }),
-      option => {
-        choosePanelColour(world, option.id);
-        for (const preview of row.querySelectorAll<HTMLElement>('.panel-swatch')) preview.dataset.tone = option.id;
-      }));
-    colourRow.querySelectorAll('button')[focused]?.focus();
-  };
-  drawPanels();
-}
-
-/** A string as another world words it, in the player's language. */
-const said = (world: Experience, text: string, values?: Record<string, string | number>) =>
-  translate(worlds[world].wording[text] ?? text, values);
 
 const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -130,6 +79,8 @@ export function openWorldGate(options: WorldGateOptions = {}) {
     const before = options.returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
     const smooth = (): ScrollBehavior => stillMotion() ? 'auto' : 'smooth';
     let chosen: HTMLButtonElement | undefined;
+    /** The door the keys were last on: where they come back to from the player's own keys above. */
+    let lastDoor: HTMLButtonElement | undefined;
 
     function centre(door: HTMLButtonElement, behavior: ScrollBehavior = smooth()) {
       door.scrollIntoView({ inline: 'center', block: 'nearest', behavior });
@@ -153,18 +104,12 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       dots?.querySelectorAll<HTMLElement>('.world-gate__dot').forEach((dot, at) => dot.setAttribute('aria-current', String(at === index)));
       // Only the door nearest the middle stands forward, even when its neighbours are mostly in view.
       doors.forEach((door, at) => door.toggleAttribute('data-centred', at === index));
-      const world = doors[index]?.dataset.world;
-      if (isExperience(world)) renderBackdrops(gate, world);
     }
 
     for (const door of doors) {
       const id = door.dataset.world;
       if (!isExperience(id)) continue;
       const here = returning && id === experience;
-      const { cleared, coins, rank } = worldStanding(id);
-      const standing = cleared || coins
-        ? translate('{rank} · {cleared} games cleared · {coins} coins', { rank: said(id, rank), cleared, coins })
-        : translate('A fresh start');
       door.querySelector<HTMLElement>('.world-door__name')!.textContent = translate(worlds[id].name);
       door.querySelector<HTMLElement>('.world-door__text')!.textContent = translate(worlds[id].tagline);
       const tag = door.querySelector<HTMLElement>('.world-door__here')!;
@@ -188,14 +133,10 @@ export function openWorldGate(options: WorldGateOptions = {}) {
         season.hidden = !live;
       }
       const progress = door.querySelector<HTMLElement>('.world-door__progress')!;
-      progress.textContent = standing;
+      progress.textContent = standingIn(id);
       door.querySelector<HTMLElement>('.world-door__cta')!.textContent = translate(here ? 'Keep playing' : door.dataset.cta ?? 'Enter');
       door.toggleAttribute('data-here', here);
-      // Pointing at a door, or tabbing to it, brings up that world's backgrounds and panels below, even when
-      // every door fits on screen and none is scrolled to the middle. It stays up when the pointer leaves,
-      // so the player can go down and pick one.
-      door.onpointerenter = () => renderBackdrops(gate, id);
-      door.onfocus = () => renderBackdrops(gate, id);
+      door.onfocus = () => { lastDoor = door; };
       door.onclick = () => {
         if (id === experience && returning) { close(); return; }
         if (options.leaving?.confirm && id !== experience) { ask(door, id); return; }
@@ -305,9 +246,10 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       for (const door of doors) watcher.observe(door);
     }
 
-    // Everything behind the gate is out of reach while it is open: the lobby, or a match and its HUD.
+    // Everything behind the gate is out of reach while it is open: the lobby, or a match and its HUD. Dialogs are
+    // not behind it: the profile, and the question which saved progress to keep, open over the gate.
     const silenced = [...document.body.children].filter((element): element is HTMLElement =>
-      element instanceof HTMLElement && element !== gate && element.id !== 'cueLoader' && !element.inert);
+      element instanceof HTMLElement && element !== gate && element.id !== 'cueLoader' && element.tagName !== 'DIALOG' && !element.inert);
     for (const element of silenced) element.inert = true;
 
     function close() {
@@ -353,6 +295,13 @@ export function openWorldGate(options: WorldGateOptions = {}) {
       } else if (key === 'ok') {
         if (!event.repeat && document.activeElement instanceof HTMLButtonElement) document.activeElement.click();
       } else {
+        // The player's own keys sit above the doors: up reaches them, down goes back.
+        const own = [...gate.querySelectorAll<HTMLButtonElement>('.world-gate__player button')].filter(button => button.getClientRects().length);
+        const mine = own.indexOf(document.activeElement as HTMLButtonElement);
+        if (mine < 0 && key === 'up' && own.length) { own[0].focus(); return; }
+        if (mine >= 0 && (key === 'left' || key === 'right')) { own[stepDoor(mine, key, own.length)].focus(); return; }
+        if (mine >= 0 && key === 'down') { centre(lastDoor ?? doors[centredIndex()]); return; }
+        if (mine >= 0 && key === 'up') return;
         const at = doors.indexOf(document.activeElement as HTMLButtonElement);
         centre(doors[stepDoor(at < 0 ? centredIndex() : at, key as DoorKey, doors.length)]);
       }
@@ -360,9 +309,8 @@ export function openWorldGate(options: WorldGateOptions = {}) {
 
     confirm.hidden = true;
     delete gate.dataset.confirming;
-    delete gate.querySelector<HTMLElement>('.world-gate__backdrops')?.dataset.world;
-    // Settings may have changed the background or the panels since the gate was last open.
-    delete gate.querySelector<HTMLElement>('.world-gate__backdrops')?.dataset.world;
+    showPlayer();
+    void refreshAccount();
     gate.hidden = false;
     // A returning player starts on the world they are in, first visits on the first world.
     centre(doors.find(door => door.dataset.world === experience && returning) ?? doors[0], 'auto');

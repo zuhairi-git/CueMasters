@@ -12,6 +12,8 @@
   --ink-soft: #cfd3e6;
   --gate-floor: #12131c;
   --gate-glow: #1e2030;
+  --ink-on-gold: #12131c;
+  --plate: #ffffff;
 }
 /* @tokens gatecartoon */
 .world-door[data-world="cartoon"], [data-world-mark="cartoon"] {
@@ -83,6 +85,21 @@
 .world-gate__kicker { margin: 0; color: var(--ink-soft); font: 800 .72rem/1 system-ui, sans-serif; letter-spacing: .34em; text-transform: uppercase; }
 .world-gate h1 { margin: 0; color: var(--ink); font: 800 clamp(1.5rem, 6vw, 2.6rem)/1.05 system-ui, sans-serif; letter-spacing: .01em; text-wrap: balance; }
 .world-gate__lead { max-width: 46ch; margin: 0; color: var(--ink-soft); font: 500 clamp(.84rem, 2.6vw, 1rem)/1.4 system-ui, sans-serif; text-wrap: pretty; }
+/* Who is playing: their picture and name, which open the profile, and the way into their Google account while they
+   are signed out. The row keeps clear of the close button in the corner on a phone. */
+.world-gate__player { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; max-width: 100%; padding-inline: 48px; box-sizing: border-box; }
+.gate-profile { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; min-height: 48px; margin: 0; padding: 4px; padding-inline-end: 18px; border: 2px solid var(--ink-soft); border-radius: 999px; background-color: var(--gate-glow); color: var(--ink); font: 700 .95rem/1.2 system-ui, sans-serif; text-align: start; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.gate-profile__portrait { flex: none; width: 38px; height: 38px; overflow: hidden; border-radius: 50%; }
+.gate-profile__portrait :is(img, svg, .avatar-illustration) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gate-profile__copy { display: grid; gap: 2px; min-width: 0; }
+.gate-profile__copy strong { max-width: 16ch; overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.gate-profile__copy small { color: var(--ink-soft); font-size: .74rem; font-weight: 600; }
+.gate-signin { min-height: 44px; margin: 0; padding: 6px 18px; border: 2px solid var(--plate); border-radius: 999px; background-color: var(--plate); color: var(--ink-on-gold); font: 700 .9rem/1.2 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.gate-signin[hidden] { display: none; }
+:is(.gate-profile, .gate-signin):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) { .gate-profile:hover { border-color: var(--ink); } }
+/* A TV browser without modal dialogs draws them on the page: over the gate, not under it. */
+.world-gate:not([hidden]) ~ .ui-dialog.dialog-fallback[open] { z-index: 2147483001; }
 /* The doors are a carousel: one card at a time snaps to the middle and the next one peeks in from the side.
    A wide desktop screen shows all four in a row instead (below). The track is padded so the first and last
    doors can centre too, and tall enough that a ringed or lifted door is never clipped. */
@@ -253,6 +270,11 @@
 /* Phones held sideways: smaller cards with a letterbox picture, the heading and the door in one short screen. */
 @media (max-height: 460px) {
   .world-gate__lead, .world-door__text { display: none; }
+  /* The player moves to the corner across from the close button; signing in waits inside the profile. */
+  .world-gate__player { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); max-width: 27vw; padding: 0; }
+  .gate-profile { min-height: 44px; padding-inline-end: 14px; }
+  .gate-profile__portrait { width: 32px; height: 32px; }
+  .gate-signin { display: none; }
   .world-gate__inner { gap: 6px; }
   .world-gate__doors { --door-w: clamp(220px, 40vw, 300px); gap: 10px; margin-top: 0; padding-block: 10px 14px; }
   .world-door__scene { aspect-ratio: 16 / 7; }
@@ -320,7 +342,7 @@
 :is(.world-gate__close, .world-gate__step):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* Leaving a match: an opaque card in the destination's colours, with the doors put away behind it. */
-.world-gate[data-confirming] :is(.world-gate__rail, .world-gate__dots) { visibility: hidden; }
+.world-gate[data-confirming] :is(.world-gate__player, .world-gate__rail, .world-gate__dots) { visibility: hidden; }
 .world-gate__confirm {
   position: fixed;
   z-index: 4;
@@ -430,7 +452,7 @@ button.world-chip[aria-disabled="true"] { border-style: dashed; cursor: not-allo
 /* ---------- Lobby backgrounds (lobby-backdrop.ts) ---------- */
 /* One pattern per option, drawn from three colours: the world's page, its glow and its faint "bubble" ink.
    On the lobby they are the world's own tokens, so every theme of a world keeps its contrast; on the
-   gate's previews they are that world's default colours (its skin isn't loaded while another world plays). */
+   previews in Settings they are that world's default colours. */
 html .city-picker[data-bd] { --bd-page: var(--page); --bd-glow: var(--page-glow); --bd-bubble: var(--bubble); }
 .backdrop-swatch[data-bd^="cartoon-"] { --bd-page: #8fdcff; --bd-glow: #a9e6ff; --bd-bubble: rgba(255, 255, 255, .45); }
 .backdrop-swatch[data-bd^="neon-"] { --bd-page: #0d0f1c; --bd-glow: #1a1e3a; --bd-bubble: rgba(127, 211, 227, .14); }
@@ -480,10 +502,7 @@ html .city-picker[data-bd] { --bd-page: var(--page); --bd-glow: var(--page-glow)
 }
 :is(html .city-picker, .backdrop-swatch)[data-bd="arena-night"] { background-image: radial-gradient(ellipse 120% 40% at 50% 110%, var(--bd-glow), var(--bd-page) 70%); }
 
-/* The strip under the carousel: the backgrounds of the world in the middle. */
-.world-gate__backdrops { display: grid; justify-items: center; gap: 8px; width: min(100%, 560px); }
-.world-gate__backdrops:not([data-world]) { visibility: hidden; }
-.world-gate__backdrop-label { color: var(--ink-soft); font: 800 .68rem/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+/* The look choices in Settings: a row of previews, the chosen one ringed. */
 .world-gate__swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .world-gate__swatch {
   display: grid;
@@ -504,7 +523,6 @@ html .city-picker[data-bd] { --bd-page: var(--page); --bd-glow: var(--page-glow)
 .world-gate__swatch:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (hover: hover) { .world-gate__swatch:hover { color: var(--ink); } }
 @media (max-width: 420px) { .world-gate__swatch { width: 70px; } .world-gate__swatch .backdrop-swatch { width: 60px; height: 40px; } }
-@media (max-height: 640px) { .world-gate__backdrops { display: none; } }
 
 /* A door whose world has a match waiting. */
 .world-door__saved:not([hidden]) {
@@ -537,5 +555,3 @@ html .city-picker[data-bd] { --bd-page: var(--page); --bd-glow: var(--page-glow)
 }
 /* Every door has the same soft corners as Toon Town's; the scene inside follows them. */
 .world-door { border-radius: 26px; }
-.world-gate__panels { display: grid; justify-items: center; gap: 8px; }
-.world-gate__panels[hidden] { display: none; }

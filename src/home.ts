@@ -7,7 +7,7 @@ import { difficulties } from './difficulty';
 import { validGame, type SavedGame } from './saved-game';
 import { remoteKey } from './tv-controls';
 import { t } from './i18n';
-import { cityFinals, cityTrophy, careerBonus, careerCityStatus, careerClears, careerCues, careerDifficulty, careerGoal, careerProgress, careerRank, careerReward, careerStage, careerStages, careerStageStatus, equipCareerCue } from './career';
+import { cityTitles, cityTitleTotal, cityFinals, cityTrophy, careerBonus, careerCityStatus, careerClears, careerCues, careerDifficulty, careerGoal, careerProgress, careerRank, careerReward, careerStage, careerStages, careerStageStatus, equipCareerCue } from './career';
 import { challengeStars, challengeTiers, challenges, gameStars, getChallenge, maxStars, starReward, tierStars, tierUnlocked } from './challenges';
 import { careerTable, challengeTable, cityFinishes, type CareerTable } from './table-finishes';
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
@@ -17,8 +17,10 @@ import { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } from '
 import { modeArt, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
-import { maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
-import { accoladeProgress } from './achievements';
+import { levelTitles, maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
+import { days, formatNumber, playerCard, progressRing } from './player-card';
+import { showPlayer } from './player-profile';
+import { accoladeProgress, accolades as allAccolades } from './achievements';
 import { dailyFor, dailyNumber, dailyState, recordDaily, shareText } from './daily';
 import { weeklyProgress } from './weekly';
 import { dailyInProgress, dayDate, quickDifficulty, startedDaily, validDaily } from './today';
@@ -112,21 +114,9 @@ function sectionHeading(title: string, note: string, locked = false) {
 // A thin bar for XP, goals and accolades; the numbers beside it carry the meaning.
 const lobbyBar = (fraction: number) =>
   `<span class="lobby-bar" aria-hidden="true"><i style="--fill:${Math.round(Math.max(0, Math.min(1, fraction || 0)) * 100)}%"></i></span>`;
-const formatNumber = (value: number) => value.toLocaleString(document.documentElement.lang || 'en');
-const days = (count: number) => count === 1 ? t('1 day') : t('{count} days', { count: formatNumber(count) });
 // Records never set read as a dash, not a zero that looks like a result.
 const record = (value: number) => value ? formatNumber(value) : '—';
 const potShare = (pots: number, shots: number) => shots ? t('{percent}%', { percent: Math.min(100, Math.round(100 * pots / shots)) }) : '—';
-
-/** A small table that stays inside a 360px phone: a row heading per game and short number columns. */
-function statTable(caption: string, columns: string[], rows: [string, ...string[]][]) {
-  const table = document.createElement('table');
-  table.className = 'trophy-table';
-  table.innerHTML = `<caption class="lobby-sr">${caption}</caption><thead><tr><th scope="col">${t('Game')}</th>${
-    columns.map(column => `<th scope="col">${column}</th>`).join('')}</tr></thead><tbody>${
-    rows.map(([name, ...cells]) => `<tr><th scope="row">${name}</th>${cells.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>`;
-  return table;
-}
 
 function panel(className: string, markup: string, tag = 'section') {
   const element = document.createElement(tag);
@@ -135,59 +125,110 @@ function panel(className: string, markup: string, tag = 'section') {
   return element;
 }
 
-function tablePanel(table: HTMLTableElement) {
-  const element = panel('trophy-stats', '');
-  element.append(table);
-  return element;
+const ballSvg = (ball: number, snooker = false) =>
+  `<svg class="trophy-ball" viewBox="-38 -38 76 76" aria-hidden="true" focusable="false">${ballArtwork(ball, snooker)}</svg>`;
+/** Each game by its own ball, as in the lobby: the eight, the nine and a snooker red. */
+const gameBall = (game: Game) => game === 'snooker' ? ballSvg(1, true) : ballSvg(game === 'nineball' ? 9 : 8);
+
+/** The road to the top title: one ball for each, the eight for the last, in colour once it is reached. */
+function levelRoad(level: number) {
+  const reached = levelTitles.filter(([from]) => level >= from).length;
+  return panel('level-road', levelTitles.map(([from, name], place) =>
+    `<li${place < reached ? ' data-reached' : ''}${place === reached - 1 ? ' aria-current="step"' : ''}>${ballSvg(place + 1)}
+      <span class="road-title">${t(name)}</span><span class="road-level">${t('Level {level}', { level: from })}</span></li>`).join(''), 'ol');
 }
 
-/** The Trophy Room's cards: level and streak, records, lifetime stats, collection and accolades. */
-function trophyRoom(snapshot: ProfileSnapshot) {
-  const { level, into, needed, title } = snapshot.level;
-  const { current, longest, chalk } = snapshot.streak;
-  const games = statGames.map(game => [game, t(gameLabel(game))] as const);
+/** The player's bests, each with how far it is to the next medal it counts towards. */
+function recordWall(snapshot: ProfileSnapshot, accolades: ReturnType<typeof accoladeProgress>) {
+  const tile = (name: string, value: string, accolade: string, ball: string) => {
+    const goal = accolades.find(entry => entry.id === accolade)!;
+    return `<div><dt>${ball}${name}</dt><dd class="record-value">${value}</dd><dd class="record-goal">${lobbyBar(goal.fraction)}${
+      goal.next === null ? t('Completed') : t('Next goal: {target}', { target: formatNumber(goal.next) })}</dd></div>`;
+  };
+  return panel('trophy-records', `<dl class="record-wall">${
+    tile(t('Best run'), record(snapshot.records.bestRun), 'on-a-roll', ballSvg(3))}${
+    tile(t('Best snooker break'), record(snapshot.games.snooker.bestBreak), 'break-builder', ballSvg(21, true))}${
+    tile(t('Best Pocket Rush score'), record(snapshot.records.bestRush), 'rush-hour', ballSvg(5))}${
+    tile(t('Longest streak'), snapshot.streak.longest ? days(snapshot.streak.longest) : '—', 'devoted', ballSvg(2))}</dl>`);
+}
+
+/** One card per game: its record so far and a way straight onto the table. */
+function gameCards(snapshot: ProfileSnapshot, play: PlayGame) {
+  const row = document.createElement('div');
+  row.className = 'game-cards';
+  row.append(...statGames.map(game => {
+    const stats = snapshot.games[game];
+    const total = challenges.filter(challenge => challenge.game === game).length * maxStars;
+    const action = play(game);
+    const facts = [[t('Matches'), formatNumber(stats.matches)], [t('Wins'), formatNumber(stats.wins)],
+      [t('Pot %'), potShare(stats.pots, stats.shots)], [t('Fouls'), formatNumber(stats.fouls)]];
+    const card = panel('game-card', `<div class="game-card__head">${gameBall(game)}<div><h4>${t(gameLabel(game))}</h4>${
+      total ? `<span class="game-card__stars" title="${t('Challenge stars')}">${art('star')}<span class="lobby-sr">${t('Challenge stars')}: </span>${gameStars(game)}/${total}</span>` : ''}</div></div>
+      ${stats.matches ? `<dl class="game-card__facts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>`
+        : `<p class="game-card__empty">${t('Not played yet')}</p>`}
+      <button class="ui-button game-card__play" type="button">${icon('play')}<span>${action.label}<span class="lobby-sr">: ${t(gameLabel(game))}</span></span></button>`, 'article');
+    card.querySelector('button')!.onclick = action.run;
+    return card;
+  }));
+  return row;
+}
+
+/** The shelf of city cups: each stands on its city's postcard, with a ball for every game it was won in. */
+function cupShelf() {
+  const careers = statGames.map(game => [game, careerProgress(game)] as const);
+  return panel('trophy-row cup-shelf', cities.map(city => {
+    const won = careers.filter(([, progress]) => cityTrophy(city, progress)).map(([game]) => game);
+    return `<li${won.length ? ' data-won' : ''}><span class="cup-scene" aria-hidden="true">${cityArt[city.id] ?? tableArt(city.level)}</span>
+      ${art('trophy', '0 0 96 96', 'cup')}<span class="row-name">${t(city.name)}</span>
+      <span class="cup-games" aria-hidden="true">${statGames.map(game => `<i${won.includes(game) ? ' data-won' : ''}>${gameBall(game)}</i>`).join('')}</span>
+      <span class="lobby-sr">${won.length}/${statGames.length}</span></li>`;
+  }).join(''), 'ul');
+}
+
+/** The five champions of the Showdown ladder: beaten ones with their stars, the next one lit, the rest locked. */
+function rivalRow() {
+  const ladder = readLadder();
+  const next = ladder.stars.indexOf(0);
+  return panel('trophy-row rival-row', bossSpecs.map((_, boss) => {
+    const open = bossOpen(ladder, boss);
+    return `<li${open ? '' : ' data-locked'}${boss === next ? ' data-next' : ''}><span class="rival-face" aria-hidden="true">${bossFace(experience, boss, 'rival-' + boss)}</span>
+      <span class="row-name">${champion(boss)}</span>
+      ${open ? starRow(ladder.stars[boss]) : `<span class="rival-lock">${icon('lock')}<span class="lobby-sr">${t('Locked')}</span></span>`}</li>`;
+  }).join(''), 'ul');
+}
+
+type PlayGame = (game: Game) => { label: string; run: () => void };
+
+/** The Trophy Room: the player's card, the road ahead, records, a card per game, cups, rivals and accolades. */
+function trophyRoom(snapshot: ProfileSnapshot, play: PlayGame) {
   const accolades = accoladeProgress(snapshot);
   const tiers = accolades.reduce((sum, entry) => sum + entry.tiers.filter(target => entry.value >= target).length, 0);
   const tierName = (tier: string) => tier === 'gold' ? t('Gold') : tier === 'silver' ? t('Silver') : t('Bronze');
-  const lifetime = (stats: ProfileSnapshot['totals']) =>
-    [formatNumber(stats.matches), formatNumber(stats.wins), potShare(stats.pots, stats.shots), formatNumber(stats.fouls)];
+  const beaten = readLadder().stars.filter(Boolean).length;
+  const { totals } = snapshot;
   return [
-    panel('trophy-level', `<span class="level-number" aria-hidden="true">${level}</span>
-      <div class="trophy-level-copy">
-        <h3>${t('Level {level}', { level })} · ${t(title)}</h3>
-        ${lobbyBar(into / needed)}
-        <span class="trophy-xp">${t('XP {into}/{needed}', { into: formatNumber(into), needed: formatNumber(needed) })}</span>
-      </div>
-      <dl class="trophy-facts">
-        <div><dt>${t('Streak')}</dt><dd>${days(current)}</dd></div>
-        <div><dt>${t('Chalk saved')}</dt><dd>${formatNumber(chalk)}</dd></div>
-        <div><dt>${t('Longest streak')}</dt><dd>${days(longest)}</dd></div>
-      </dl>`),
+    playerCard(),
+    sectionHeading(t('The road to {title}', { title: t(levelTitles[levelTitles.length - 1][1]) }), t('{xp} XP in total', { xp: formatNumber(snapshot.xp) })),
+    levelRoad(snapshot.level.level),
     sectionHeading(t('Records'), ''),
-    panel('trophy-records', `<dl class="trophy-facts">
-        <div><dt>${t('Best run')}</dt><dd>${record(snapshot.records.bestRun)}</dd></div>
-        <div><dt>${t('Best snooker break')}</dt><dd>${record(snapshot.games.snooker.bestBreak)}</dd></div>
-        <div><dt>${t('Best Pocket Rush score')}</dt><dd>${record(snapshot.records.bestRush)}</dd></div>
-      </dl>`),
-    sectionHeading(t('Lifetime stats'), t('Every game in this world')),
-    tablePanel(statTable(t('Lifetime stats'), [t('Matches'), t('Wins'), t('Pot %'), t('Fouls')], [
-      ...games.map(([game, name]) => [name, ...lifetime(snapshot.games[game])] as [string, ...string[]]),
-      [t('All games'), ...lifetime(snapshot.totals)],
-    ])),
-    sectionHeading(t('Collection'), ''),
-    tablePanel(statTable(t('Collection'), [t('City titles'), t('Challenge stars')], games.map(([game, name]) => {
-      const progress = careerProgress(game);
-      const total = challenges.filter(challenge => challenge.game === game).length * maxStars;
-      return [name, cities.filter(city => cityTrophy(city, progress)).length + '/' + cities.length, total ? gameStars(game) + '/' + total : '—'];
-    }))),
+    recordWall(snapshot, accolades),
+    sectionHeading(t('Lifetime stats'), totals.matches ? `${t('All games')}: ${t('Matches')} ${formatNumber(totals.matches)} · ${t('Wins')} ${formatNumber(totals.wins)} · ${
+      t('Pot %')} ${potShare(totals.pots, totals.shots)} · ${t('Fouls')} ${formatNumber(totals.fouls)}` : t('Every game in this world')),
+    gameCards(snapshot, play),
+    sectionHeading(t('City titles'), `${cityTitles()}/${cityTitleTotal}`),
+    cupShelf(),
+    sectionHeading(t('Rivals'), t('Beaten: {count} of {total}', { count: beaten, total: bossSpecs.length })),
+    rivalRow(),
     sectionHeading(t('Accolades'), t('{count} of {total} tiers earned', { count: tiers, total: accolades.length * 3 })),
     ...accolades.map(entry => {
-      const card = panel('accolade', `<span class="tier-mark" aria-hidden="true"></span>
+      // Every accolade is a ball of its own, one to fifteen and the cue ball: grey until its first medal.
+      const ball = (allAccolades.findIndex(accolade => accolade.id === entry.id) + 1) % 16;
+      const card = panel('accolade', `<span class="accolade-ball" aria-hidden="true">${progressRing(entry.hidden ? 0 : entry.fraction)}${ballSvg(ball)}</span>
         <span class="accolade-copy">
           <strong class="accolade-title">${entry.hidden ? t('Hidden accolade') : t(entry.title)}</strong>
           ${entry.tier ? `<span class="accolade-tier">${tierName(entry.tier)}</span>` : ''}
           <span class="accolade-text">${t(entry.description, { target: formatNumber(entry.target) })}</span>
-          ${entry.hidden ? '' : lobbyBar(entry.fraction) + `<span class="accolade-count">${entry.next === null ? t('Completed')
+          ${entry.hidden ? '' : `<span class="accolade-count">${entry.next === null ? t('Completed')
             : formatNumber(entry.value) + '/' + formatNumber(entry.next)}</span>`}
         </span>`, 'article');
       card.dataset.tier = entry.tier ?? 'none';
@@ -662,10 +703,16 @@ export async function chooseGame(drawn: () => void) {
       setBack('← Game modes');
       title.textContent = t('Trophy Room');
       const snapshot = profileSnapshot();
-      status.textContent = t('Level {level}', { level: snapshot.level.level }) + ' · ' + t(snapshot.level.title)
-        + ' · ' + t('{xp} XP in total', { xp: formatNumber(snapshot.xp) });
+      // The card says it all: no line under the title.
+      status.textContent = '';
       list.dataset.layout = 'profile';
-      list.replaceChildren(...trophyRoom(snapshot));
+      list.replaceChildren(...trophyRoom(snapshot, target => {
+        // A match left on that game's table goes on; otherwise it is the lobby's Quick Play.
+        const unfinished = savedSession(target);
+        return unfinished ? { label: t('Resume'), run: () => resolve(unfinished) }
+          : { label: t('Quick Play'), run: () => start({ kind: 'training', game: target, opponent: 'computer', difficulty: quickDifficulty(snapshot, target), quick: true }) };
+      }));
+      showPlayer();
       if (focus) back.focus();
     }
     refreshLobby = () => {

@@ -1,6 +1,7 @@
 import { experience, worldKey } from './experience';
 import { season, seasonKey, seasonWorn, world } from './worlds';
 import { dressWorldChips } from './world-mark';
+import { startingTheme } from './lobby-backdrop';
 
 // Runs before anything else: dresses the document in the world being played.
 const root = document.documentElement;
@@ -17,11 +18,12 @@ if (world.logo !== 'billiard-logo') {
 // the town picker and Settings. Names go in in English; the page's translator does the rest.
 dressWorldChips(experience);
 
-// Every world brings its own colour themes (the first is its default) and remembers its own choice.
+// Every world brings its own colour themes (the first is its default, unless its default background comes with
+// another one) and remembers its own choice.
 // While a season runs it is offered first, as one more theme: picking any other takes the costume off.
 const theme = document.querySelector<HTMLSelectElement>('#theme')!;
 const storageKey = worldKey('3dbilliard-theme');
-const fallback = world.themes[0].value;
+const fallback = startingTheme(experience) ?? world.themes[0].value;
 const seasonal = 'season';
 theme.replaceChildren(
   ...(season ? [new Option(season.name, seasonal)] : []),

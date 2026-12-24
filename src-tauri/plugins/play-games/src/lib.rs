@@ -1,5 +1,5 @@
-//! Google Play Games Services v2 for Cue Master: sign-in and one Saved Games snapshot holding the
-//! player's progress. The work is done by `PlayGamesPlugin` in `android/`; on every other platform
+//! Google Play Games Services v2 for Cue Master: sign-in, the player's name and picture, and one Saved Games
+//! snapshot holding the player's progress. The work is done by `PlayGamesPlugin` in `android/`; on every other platform
 //! the plugin registers nothing and the page never calls it (see `src/cloud-save.ts`).
 
 use tauri::{

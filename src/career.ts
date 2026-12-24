@@ -125,6 +125,11 @@ export function worldStanding(world: Experience) {
   };
 }
 
+/** City finals won in a world, across all three games, and how many there are to win. */
+export const cityTitles = (world: Experience = experience) => games.reduce((sum, game) =>
+  sum + Object.values(careerProgress(game, world).clears).filter(city => city?.[careerStages.length - 1]).length, 0);
+export const cityTitleTotal = games.length * cities.length;
+
 export function careerCue(game: Game = 'pool') {
   return careerCues.find(cue => cue.id === careerProgress(game).equipped) ?? careerCues[0];
 }

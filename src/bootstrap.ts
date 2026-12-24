@@ -13,6 +13,8 @@ import { installFeel } from './feel';
 import { installExternalLinks, isNative, wakeOnlineService } from './platform';
 import { experience, experienceChosen, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
+import { installPlayerProfile } from './player-profile';
+import { syncOnLaunch } from './cloud-save';
 import { pageInHistory } from './page-state';
 
 // The club's skin is the base layer every world is built on. Any other world lays its own skin over it,
@@ -35,6 +37,7 @@ async function start() {
   installDialogFallback();
   installDialogDismissal();
   installAppSettings();
+  installPlayerProfile();
   applyLobbyBackdrop();
   applyPanel();
   installFeel();
@@ -48,7 +51,7 @@ async function start() {
     }
     catch (error) { console.warn('CueMasters could not enable native invitations.', error); }
     // Android: bring back newer progress from Google Play Games saved games, or upload this device's.
-    try { await (await import('./cloud-save')).syncOnLaunch(); }
+    try { await syncOnLaunch(); }
     catch (error) { console.warn('CueMasters could not sync saved games.', error); }
   }
   // The lobby and the world gate wait for the player, so the loading screen leaves as soon as either is drawn.

@@ -210,6 +210,21 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 .sound-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sound-row strong { font-size: .85rem; }
 .sound-row small { margin-top: 4px; font-size: .75rem; }
+/* The Google account (cloud-save.ts): the player's Play Games picture and name, and the way in or out. */
+.account-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
+.account-picture { position: relative; display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; border: 2px solid var(--border); border-radius: 50%; background: var(--surface); }
+.account-picture img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.account-picture svg { width: 26px; height: 26px; }
+.account-picture :is(img, svg)[hidden] { display: none; }
+.account-copy { flex: 1 1 170px; min-width: 0; }
+.account-copy strong { display: block; overflow: hidden; font-size: 1rem; text-overflow: ellipsis; }
+.account-copy small { display: block; margin-top: 4px; font-size: .75rem; line-height: 1.4; }
+.account-card .ui-button { flex: 0 0 auto; min-height: 44px; }
+.account-card .ui-button[hidden] { display: none; }
+/* The profile's progress: one line per world. */
+.profile-fields { display: grid; gap: 12px; }
+.profile-fields[hidden] { display: none; }
+.profile-fields .profile-name { margin: 0; }
 .volume-row { display: flex; align-items: center; gap: 12px; font-size: .85rem; }
 .volume-row input { min-width: 0; flex: 1; min-height: 44px; accent-color: var(--accent); }
 .volume-row output { width: 3em; text-align: end; font-variant-numeric: tabular-nums; }

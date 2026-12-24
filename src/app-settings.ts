@@ -211,12 +211,12 @@ export function installAppSettings() {
     render();
     status.textContent = t('Settings reset');
   };
-  installSettingsRemote(dialog);
+  navigateTvRemote(dialog);
 }
 
 /**
- * The choices on the world gate, for the world being played: its lobby background (the club has its own dialog for
- * that, with more to set) and, in the club, the wood of its panels and their colour.
+ * The look of the world being played: its lobby background (the club has its own dialog for that, with more to
+ * set) and, in the club, the wood of its panels and their colour. This is the only place they are chosen.
  */
 function installRoomChoices() {
   const row = (id: string, shown: boolean, buttons: () => HTMLElement[]) => {
@@ -269,7 +269,7 @@ function installHomeBackground(settings: HTMLDialogElement) {
     renderName();
   }
 
-  // The club's background is also chosen on the world gate (lobby-backdrop.ts): both stay in step.
+  // The background on the page and the one marked here stay in step (lobby-backdrop.ts).
   const show = (id: string) => { const choice = choices.find(button => button.dataset.backgroundChoice === id); if (choice) apply(choice); };
   show(savedBackdrop('premium'));
   window.addEventListener('cue-home-background', event => show((event as CustomEvent<string>).detail));
@@ -309,11 +309,12 @@ function installHomeBackground(settings: HTMLDialogElement) {
     settings.removeAttribute('inert');
     if (settings.open) open.focus();
   });
-  installSettingsRemote(dialog);
+  navigateTvRemote(dialog);
   return renderName;
 }
 
-function installSettingsRemote(dialog: HTMLDialogElement) {
+/** On a TV the remote walks a dialog's controls. */
+export function navigateTvRemote(dialog: HTMLDialogElement) {
   dialog.addEventListener('keydown', event => {
     if (tvPreference() !== 'on' && !isTvBrowser(navigator.userAgent)) return;
     const key = remoteKey(event.key, event.keyCode);

@@ -1,11 +1,12 @@
 ## Default Permission
 
-Lets the game check Play Games sign-in, sign in, and save and load its Saved Games snapshot.
+Lets the game check Play Games sign-in, sign in, read the player's name and picture, and save and load its Saved Games snapshot.
 
 #### This default permission set includes the following:
 
 - `allow-status`
 - `allow-authenticate`
+- `allow-player`
 - `allow-save`
 - `allow-load`
 
@@ -66,6 +67,32 @@ Enables the load command without any pre-configured scope.
 <td>
 
 Denies the load command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:allow-player`
+
+</td>
+<td>
+
+Enables the player command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:deny-player`
+
+</td>
+<td>
+
+Denies the player command without any pre-configured scope.
 
 </td>
 </tr>

@@ -1,15 +1,16 @@
-// The lobby background and the club's panels, chosen per world from the world gate or in Settings.
+// The lobby background and the club's panels, chosen per world in Settings.
 // The club paints its lounges, a satin and a glow behind its lobby (.home-backdrop); the other three worlds paint
 // a pattern on the lobby itself (.city-picker[data-bd], patterns in gate.css), always in their own colours.
 import { experience, worldKey, type Experience } from './experience';
 
 export interface Backdrop { id: string; name: string }
 
+/** Every world's backgrounds, its default first. */
 export const backdrops: Record<Experience, readonly Backdrop[]> = {
   premium: [
+    { id: 'emerald', name: 'Emerald Lounge' },
     { id: 'sapphire', name: 'Sapphire Lounge' },
     { id: 'golden', name: 'Golden Lounge' },
-    { id: 'emerald', name: 'Emerald Lounge' },
     { id: 'smooth', name: 'Smooth' },
     { id: 'twilight', name: 'Twilight Glow' },
     { id: 'classic', name: 'Classic' },
@@ -73,6 +74,13 @@ export const backdropThemes: Record<string, string> = {
   sapphire: 'midnight', golden: 'club', emerald: 'emerald', smooth: 'club', twilight: 'plum', classic: 'ivory',
 };
 
+/**
+ * The colour theme of a player who has never picked one. The club opens in its emerald room, so its panels are
+ * emerald too; a player who chose another background before keeps the theme they have been seeing with it.
+ */
+export const startingTheme = (world: Experience): string | undefined =>
+  world === 'premium' && savedBackdrop(world) === backdrops.premium[0].id ? backdropThemes[backdrops.premium[0].id] : undefined;
+
 export function chooseBackdrop(world: Experience, id: string) {
   if (!backdrops[world].some(option => option.id === id)) return;
   try { localStorage.setItem(storageKey(world), id); } catch {}
@@ -92,15 +100,16 @@ export function chooseBackdrop(world: Experience, id: string) {
 
 /**
  * The panel material: the grain laid over every wooden panel of a world. Only the club is made of wood. Every
- * grain is the same strength (gate.css, skin.css), so text keeps the contrast the walnut was tested with.
+ * grain is the same strength (gate.css, skin.css), so text keeps the contrast the walnut was tested with. The
+ * default comes first: smooth, with no grain at all.
  */
 export const panels: Partial<Record<Experience, readonly Backdrop[]>> = {
   premium: [
+    { id: 'smooth', name: 'Smooth' },
     { id: 'walnut', name: 'Walnut' },
     { id: 'oak', name: 'Oak' },
     { id: 'burl', name: 'Burl' },
     { id: 'maple', name: 'Maple' },
-    { id: 'smooth', name: 'Smooth' },
   ],
 };
 const panelKey = (world: Experience) => worldKey('cue-panel-material', world);
@@ -131,10 +140,11 @@ export function choosePanel(world: Experience, id: string) {
 }
 
 /**
- * The panel colour: brown, royal red or royal blue wood. Each one is a colour theme of the club (skin.css), so every
- * text on it has been checked for contrast; the Theme list in Settings offers the same three among the others.
+ * The panel colour: emerald (the default), brown, royal red or royal blue wood. Each one is a colour theme of the club (skin.css), so every
+ * text on it has been checked for contrast; the Theme list in Settings offers the same four among the others.
  */
 export const panelColours: readonly Backdrop[] = [
+  { id: 'emerald', name: 'Emerald' },
   { id: 'club', name: 'Dark Brown' },
   { id: 'royalred', name: 'Royal Red' },
   { id: 'royalblue', name: 'Royal Blue' },
@@ -147,14 +157,15 @@ const themeSelect = (world: Experience) => world === experience ? document.query
 export function savedPanelColour(world: Experience): string {
   const select = themeSelect(world);
   if (select) return select.value;
-  try { return localStorage.getItem(themeKey(world)) ?? 'club'; } catch { return 'club'; }
+  const fallback = startingTheme(world) ?? 'club';
+  try { return localStorage.getItem(themeKey(world)) ?? fallback; } catch { return fallback; }
 }
 
 /** True once the player has picked a panel colour, until they pick another theme from the list. */
 function keepsPanelColour(world: Experience) {
   const colour = savedPanelColour(world);
   if (colour === 'royalred' || colour === 'royalblue') return true;
-  try { return colour === 'club' && localStorage.getItem(pinnedKey(world)) === colour; } catch { return false; }
+  try { return localStorage.getItem(pinnedKey(world)) === colour; } catch { return false; }
 }
 
 export function choosePanelColour(world: Experience, id: string) {

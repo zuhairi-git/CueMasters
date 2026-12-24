@@ -211,7 +211,12 @@
           <section class="settings-panel" role="tabpanel" id="appPanelProfile" aria-labelledby="appTabProfile" hidden>
             <fieldset id="cloudSaveSettings" hidden>
               <legend>Saved games</legend>
-              <div class="sound-row"><div><strong>Google Play Games</strong><small id="cloudSaveStatus" role="status" aria-live="polite">Keeps your progress in every world in your Google account.</small></div><button class="ui-button" id="playGamesSignIn" type="button">Sign in</button></div>
+              <div class="account-card" data-signed="out">
+                <span class="account-picture" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-player"/></svg><img alt="" hidden></span>
+                <div class="account-copy"><strong class="account-name">Google Play Games</strong><small class="account-status" id="cloudSaveStatus" role="status" aria-live="polite">Keeps your progress in every world in your Google account.</small></div>
+                <button class="ui-button ui-button--primary account-sign-in" id="playGamesSignIn" type="button">Sign in</button>
+                <button class="ui-button account-sign-out" type="button" hidden>Sign out</button>
+              </div>
             </fieldset>
             <fieldset>
               <legend>Language</legend>
@@ -245,17 +250,17 @@
           <button class="ui-button modal-close" type="submit" value="close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
         <div class="background-options" role="group" aria-label="Home screen background">
-          <button class="ui-button background-option" type="button" data-background-choice="sapphire" aria-pressed="true">
+          <button class="ui-button background-option" type="button" data-background-choice="emerald" aria-pressed="true">
+            <span class="background-art" data-background="emerald" aria-hidden="true"></span>
+            <span class="background-name">Emerald Lounge</span>
+          </button>
+          <button class="ui-button background-option" type="button" data-background-choice="sapphire" aria-pressed="false">
             <span class="background-art" data-background="sapphire" aria-hidden="true"></span>
             <span class="background-name">Sapphire Lounge</span>
           </button>
           <button class="ui-button background-option" type="button" data-background-choice="golden" aria-pressed="false">
             <span class="background-art" data-background="golden" aria-hidden="true"></span>
             <span class="background-name">Golden Lounge</span>
-          </button>
-          <button class="ui-button background-option" type="button" data-background-choice="emerald" aria-pressed="false">
-            <span class="background-art" data-background="emerald" aria-hidden="true"></span>
-            <span class="background-name">Emerald Lounge</span>
           </button>
           <button class="ui-button background-option" type="button" data-background-choice="smooth" aria-pressed="false">
             <span class="background-art" data-background="smooth" aria-hidden="true"></span>
@@ -282,6 +287,13 @@
   <section id="worldGate" class="world-gate" aria-labelledby="worldGateTitle" hidden>
     <button class="world-gate__close" id="worldGateClose" type="button" aria-label="Close" title="Close" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button>
     <div class="world-gate__inner">
+      <div class="world-gate__player" role="group" aria-label="Your profile">
+        <button class="gate-profile" id="gateProfile" type="button" data-open-profile aria-haspopup="dialog" aria-controls="playerProfile">
+          <span class="gate-profile__portrait" id="gatePortrait" data-player-portrait aria-hidden="true"></span>
+          <span class="gate-profile__copy"><strong data-player-name></strong><small id="gateProfileLine"></small></span>
+        </button>
+        <button class="gate-signin" id="gateSignIn" type="button" hidden>Sign in with Google</button>
+      </div>
       <p class="world-gate__kicker">Cue Master</p>
       <h1 id="worldGateTitle">Choose your world</h1>
       <p class="world-gate__lead">One table, four games. Each world keeps its own career, coins and saved match, so you can hop between them whenever you like.</p>
@@ -410,18 +422,6 @@
         <button class="world-gate__step world-gate__step--next" data-step="1" type="button" tabindex="-1" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"/></svg></button>
       </div>
       <div class="world-gate__dots" aria-hidden="true"></div>
-      <div class="world-gate__backdrops" role="group" aria-labelledby="worldGateBackdropLabel">
-        <span class="world-gate__backdrop-label" id="worldGateBackdropLabel"></span>
-        <div class="world-gate__swatches"></div>
-        <div class="world-gate__panels" role="group" aria-labelledby="worldGatePanelLabel" hidden>
-          <span class="world-gate__backdrop-label" id="worldGatePanelLabel"></span>
-          <div class="world-gate__swatches world-gate__swatches--panels"></div>
-        </div>
-        <div class="world-gate__panels world-gate__colours" role="group" aria-labelledby="worldGateColourLabel" hidden>
-          <span class="world-gate__backdrop-label" id="worldGateColourLabel"></span>
-          <div class="world-gate__swatches"></div>
-        </div>
-      </div>
       <div class="world-gate__confirm" id="worldGateConfirm" role="alertdialog" aria-modal="true" aria-labelledby="worldGateConfirmTitle" aria-describedby="worldGateConfirmText" hidden>
         <strong id="worldGateConfirmTitle"></strong>
         <p id="worldGateConfirmText">Your match here is saved and waits for you.</p>
@@ -430,7 +430,7 @@
     </div>
   </section>
   <section id="cityPicker" class="city-picker" aria-labelledby="cityPickerTitle">
-    <div class="background-art home-backdrop" data-background="sapphire" aria-hidden="true"></div>
+    <div class="background-art home-backdrop" data-background="emerald" aria-hidden="true"></div>
     <div class="home-lamp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="city-picker-content">
       <div class="home-header">
@@ -525,6 +525,7 @@
           <ul class="week-goals" id="weekGoals"></ul>
         </section>
         <div class="home-links">
+          <button class="home-back" id="homeProfile" type="button" data-open-profile aria-haspopup="dialog" aria-controls="playerProfile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-player"/></svg><span>Your profile</span></button>
           <button class="home-back" id="casualOnline" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-qr"/></svg><span>Play with an invite</span></button>
           <button class="home-back world-switch" id="switchWorld" type="button" aria-haspopup="dialog" aria-controls="worldGate"><span class="world-chip__mark world-switch__mark" data-world-chip-mark></span><span>Switch world</span></button>
           <button class="home-back install-app" id="installApp" type="button" aria-controls="installHelp" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span>Install Cue Master</span></button>
@@ -795,6 +796,32 @@
       </div>
     </div>
     <div class="ui-dialog-actions settings-actions"><button class="ui-button" value="close">Done</button><button class="ui-button ui-button--primary" id="newMatch" value="start">Start new game</button></div>
+  </form>
+</dialog>
+<dialog class="ui-dialog" id="playerProfile" aria-labelledby="playerProfileTitle">
+  <form method="dialog">
+    <div class="dialog-body">
+      <div class="modal-header"><div class="settings-heading"><h2 id="playerProfileTitle">Your profile</h2></div><button class="ui-button modal-close" type="submit" value="close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div class="profile-tabs" id="playerProfileWorlds" role="group" aria-label="Choose your world"></div>
+      <div id="playerProfileCard"></div>
+      <div class="profile-fields" id="playerProfileFields" hidden>
+        <label class="profile-name" for="playerProfileName">Your name<input class="ui-select" id="playerProfileName" maxlength="24" autocomplete="nickname"></label>
+        <fieldset class="modal-avatar-fieldset">
+          <legend>Your picture at the table</legend>
+          <div id="playerProfileAvatars" class="avatar-choice-buttons"></div>
+        </fieldset>
+      </div>
+      <fieldset>
+        <legend>Google account</legend>
+        <div class="account-card" id="playerAccount" data-signed="out">
+          <span class="account-picture" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-player"/></svg><img alt="" hidden></span>
+          <div class="account-copy"><strong class="account-name">Google Play Games</strong><small class="account-status" id="playerAccountStatus" role="status" aria-live="polite">Google sign-in is available in the Android app.</small></div>
+          <button class="ui-button ui-button--primary account-sign-in" id="playerAccountSignIn" type="button" hidden>Sign in with Google</button>
+          <button class="ui-button account-sign-out" type="button" hidden>Sign out</button>
+        </div>
+      </fieldset>
+    </div>
+    <div class="ui-dialog-actions"><button class="ui-button ui-button--primary" value="close">Done</button></div>
   </form>
 </dialog>
 <dialog class="ui-dialog" id="cloudRestore" aria-labelledby="cloudRestoreTitle" aria-describedby="cloudRestoreDescription">

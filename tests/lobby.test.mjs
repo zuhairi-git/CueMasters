@@ -127,6 +127,24 @@ test('the Daily Table share key is a full finger wide on touch screens', () => {
   assert.match(skin, /\.home-today \.quick-play \{[^}]*min-height: (5[2-9]|6\d)px/);
 });
 
+test('the Trophy Room has its card, road, records, games, cups, rivals and accolades, all from the sheets', async () => {
+  const home = await readFile(new URL('../src/home.ts', import.meta.url), 'utf8');
+  const room = home.slice(home.indexOf('function trophyRoom('), home.indexOf('function selectionCard('));
+  const parts = ['playerCard()', 'levelRoad(', 'recordWall(', 'gameCards(', 'cupShelf()', 'rivalRow()', "panel('accolade'"];
+  assert.deepEqual([...parts].sort((a, b) => room.indexOf(a) - room.indexOf(b)), parts);
+  assert.ok(parts.every(part => room.includes(part)));
+  // One ball for every title: the road is laid for eight.
+  const { levelTitles } = await loadSource('progression');
+  assert.equal(levelTitles.length, 8);
+  assert.match(skin, /\.level-road \{[^}]*repeat\(8,/);
+  // Only pictures are dimmed for what is still to be won, never the words beside them.
+  for (const [, selector, body] of skin.matchAll(/^([^{}\n]*(?::not\(\[data-(?:reached|won)\]\)|data-locked)[^{}\n]*) \{([^}]*)\}/gm)) {
+    if (/opacity|filter/.test(body)) assert.doesNotMatch(selector, /(row-name|road-title|li:not\(\[[\w-]+\]\)|li\[data-locked\])\s*(,|$)/, selector);
+  }
+  // Every key on it is a full finger tall.
+  for (const key of ['game-card__play', 'player-card__edit']) assert.match(skin, new RegExp(`\\.${key} \\{[^}]*min-height: 44px`));
+});
+
 test('Neon Arcade keeps its medals muted and its glow on the --halo token', () => {
   const lobby = worlds.neon.split('\n').filter(line => /level-number|lobby-bar|accolade|tier-mark/.test(line)).join('\n');
   for (const colour of lobby.match(/#[0-9a-f]{6}/gi) ?? []) {

@@ -47,8 +47,12 @@ match names its world in the game menu's heading ("Toon Town · Sunny Bay") inst
 keeps its room for the scoreboard and the next ball.
 
 **The gate.** Below 1180px wide the doors are a carousel: the current world opens centred, the next card
-peeks in, and swipes, the arrows, the dots, a mouse wheel, arrow keys or a TV remote (both directions,
-Home and End) move between them. A wide desktop shows all four in one row. Returning players get a ×
+peeks in, and swipes, the arrows, the dots, a mouse wheel, arrow keys or a TV remote (left, right, down,
+Home and End) move between them. Above them sits the player: picture and name, which open the profile
+(`src/player-profile.ts`: the player's card in each world, name and picture under its Edit key, and the Google account), and, in the Android app
+while signed out, **Sign in with Google**. Up reaches these keys and down goes back to the doors. The lobby and
+the Trophy Room open the same profile. Backgrounds, panels and their colour are chosen in Settings → Display
+only; the club starts in the Emerald Lounge with smooth emerald panels. A wide desktop shows all four in one row. Returning players get a ×
 close. A season that is running shows a "Season live" pill on its world's door.
 
 **From a match.** The HUD chip (wide screens and TV) and **Switch world** in the game menu open the gate
@@ -228,8 +232,10 @@ Everything is offline and stored per world (`worldKey`).
 - **Cue Level.** Every finished match pays XP, losses included (`src/progression.ts`): a base for playing,
   pots, the win, shot highlights, new stars and a first-match-of-the-day bonus. Levels carry titles and pay
   100 coins into the career wallet of the game just played. The header chip opens the **Trophy Room**:
-  level, streak, records, lifetime stats per game, career titles and challenge stars, and **accolades**
-  (`src/achievements.ts`), each with bronze, silver and gold tiers and a progress bar.
+  the player's card (`src/player-card.ts`: the world's own scene, picture and name, a ring that fills towards the
+  next level), the road through the eight titles (a ball for each), records with their next goal, a card per game
+  with Quick Play or Resume, the city cups on their postcards, the Showdown rivals, and **accolades**
+  (`src/achievements.ts`), each a ball in a ring with bronze, silver and gold tiers.
 - **Today.** The top of the main screen holds **Quick Play** (one tap to a rack against the computer, pitched
   by level and win rate, `src/today.ts`), the **Daily Table** and the **play streak**.
 - **Daily Table** (`src/daily.ts`). One challenge per local date, picked by a seed and mirrored, the same for
@@ -289,8 +295,12 @@ minutes while the same server process stays running. A server restart clears onl
 rooms; local game snapshots remain in the browser. This is casual multiplayer, not an
 anti-cheat or account system.
 
-On Android, signing in to Google Play Games opens online play. A free host may take a minute
-to wake, so the game keeps trying for 90 seconds (`src/online-service.ts`), says what it is
+On Android, signing in to Google Play Games from Settings opens online play; from the profile the player
+stays where they are. Once signed in, the card shows their Play Games name and picture and a **Sign out** key.
+Play Games has no sign-out for one game, so the game lets go of the account on that device instead: progress
+stays, and nothing is read from or saved to the account until the player signs in again.
+
+A free host may take a minute to wake, so the game keeps trying for 90 seconds (`src/online-service.ts`), says what it is
 waiting for, and offers **Try again** when the server stays away. A player who connects again
 takes over their old connection.
 

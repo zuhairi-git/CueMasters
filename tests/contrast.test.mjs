@@ -163,7 +163,10 @@ const pairs = [
   // Cue Level chip, Today strip, This week and the Trophy Room: every card is a .lobby-panel on --pane.
   ...[...mainInks, '--ink-good'].map(ink => ({ where: 'level chip, Daily Table, streak, This week and Trophy Room cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
   ...mainInks.map(ink => ({ where: 'hovered level chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
-  ...mainInks.map(ink => ({ where: 'Trophy Room fact wells (streak, chalk, records)', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'wells in the Trophy Room and on the player card (wins, titles, streak, records)', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere })),
+  // The player's card: its level ring runs in a groove round the picture. On the road and the rivals' row a gold ring marks where the player is.
+  { where: 'player card: level ring against its groove', themes: pageThemes, ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['none'], min: 3 },
+  { where: 'Trophy Room: ring round the current title and the next rival', themes: pageThemes, ink: '--ink-gold', on: ['--pane'], over: everywhere, min: 3 },
   { where: 'Quick Play plate', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
   { where: 'level coin and the Daily Table "New" tag', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'plate' },
   // Bars are not text: the fill only has to stand 3:1 off its groove (WCAG 1.4.11). Goals turn --ink-good when done.
@@ -178,6 +181,9 @@ const pairs = [
     { where: 'dialogs', themes: pageThemes, ink, on: ['--pane-strong'], over: [...everywhere, 'felt'] },
     { where: 'dialog field groups, detail cards and the invite box', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset'], over: [...everywhere, 'felt'] },
   ]),
+  // The Google account card in Settings and the profile, once the player is signed in; its ring and dot are marks.
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'signed-in account card: name and status', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset', '--pane-gold'], over: [...everywhere, 'felt'] })),
+  { where: 'signed-in account card: the ring round the picture', themes: pageThemes, ink: '--ink-good', on: ['--pane-strong', '--pane-inset', '--pane-gold'], over: [...everywhere, 'felt'], min: 3 },
   // Settings sheets: a hovered tab and the "Sound, display & language" link light the rail with --pane-control.
   ...['--ink', '--ink-link'].map(ink => ({ where: 'settings tabs: hovered tab and the sound & display link', themes: pageThemes, ink, on: ['--pane-strong', '--pane-control'], over: [...everywhere, 'felt'] })),
   // Match HUD and everything else drawn over the cloth
@@ -279,6 +285,8 @@ for (const overlay of overlays) overlay.pairs = overlayPairs(overlay);
 // The world gate: its own lettering on the hallway floor, and each door in its own world's colours.
 const gatePairs = [
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'world gate heading and lead', themes: ['gate'], ink, on: [], over: ['gate'], finish: 'flat' })),
+  ...['--ink', '--ink-soft'].map(ink => ({ where: 'player key on the world gate: name and line', themes: ['gate'], ink, on: ['--gate-glow'], over: ['none'], finish: 'flat' })),
+  { where: 'world gate sign-in key', themes: ['gate'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
   ...mainInks.map(ink => ({ where: 'Toon Town door', themes: ['gatecartoon'], ink, on: ['--pane'], over: ['none'], finish: 'flat' })),
   { where: 'Toon Town door button', themes: ['gatecartoon'], ink: '--ink-on-gold', on: ['--plate'], over: ['none'], finish: 'flat' },
   ...['gateneon', 'gatearena'].flatMap(door => [

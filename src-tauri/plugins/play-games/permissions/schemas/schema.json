@@ -319,6 +319,18 @@
           "markdownDescription": "Denies the load command without any pre-configured scope."
         },
         {
+          "description": "Enables the player command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-player",
+          "markdownDescription": "Enables the player command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the player command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-player",
+          "markdownDescription": "Denies the player command without any pre-configured scope."
+        },
+        {
           "description": "Enables the save command without any pre-configured scope.",
           "type": "string",
           "const": "allow-save",
@@ -343,10 +355,10 @@
           "markdownDescription": "Denies the status command without any pre-configured scope."
         },
         {
-          "description": "Lets the game check Play Games sign-in, sign in, and save and load its Saved Games snapshot.\n#### This default permission set includes:\n\n- `allow-status`\n- `allow-authenticate`\n- `allow-save`\n- `allow-load`",
+          "description": "Lets the game check Play Games sign-in, sign in, read the player's name and picture, and save and load its Saved Games snapshot.\n#### This default permission set includes:\n\n- `allow-status`\n- `allow-authenticate`\n- `allow-player`\n- `allow-save`\n- `allow-load`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Lets the game check Play Games sign-in, sign in, and save and load its Saved Games snapshot.\n#### This default permission set includes:\n\n- `allow-status`\n- `allow-authenticate`\n- `allow-save`\n- `allow-load`"
+          "markdownDescription": "Lets the game check Play Games sign-in, sign in, read the player's name and picture, and save and load its Saved Games snapshot.\n#### This default permission set includes:\n\n- `allow-status`\n- `allow-authenticate`\n- `allow-player`\n- `allow-save`\n- `allow-load`"
         }
       ]
     }

@@ -209,9 +209,9 @@
 [data-experience=cartoon] :is(.level-number, .daily-new) { border: 2px solid var(--line); background-image: none; }
 [data-experience=cartoon] .daily-new { border-radius: 999px; }
 [data-experience=cartoon] .lobby-bar { height: 10px; border: 2px solid var(--line); border-radius: 999px; box-shadow: none; }
-[data-experience=cartoon] :is(.daily-eyebrow, .daily-title, .streak-count, .week-head h2, .accolade-title, .trophy-level h3, .quick-copy strong) { font-weight: 900; letter-spacing: .02em; }
-[data-experience=cartoon] :is(.trophy-facts div, .chalk) { border: 2px solid var(--line); box-shadow: none; }
-[data-experience=cartoon] .accolade:not([data-tier="none"]) .tier-mark { border: 3px solid var(--line); background: var(--medal); box-shadow: 0 3px 0 var(--line); }
+[data-experience=cartoon] :is(.daily-eyebrow, .daily-title, .streak-count, .week-head h2, .accolade-title, .player-card__name, .road-title, .row-name, .game-card h4, .quick-copy strong) { font-weight: 900; letter-spacing: .02em; }
+[data-experience=cartoon] :is(.trophy-facts div, .record-wall > div, .cup-scene, .rival-face, .chalk) { border: 2px solid var(--line); box-shadow: none; }
+[data-experience=cartoon] #playerProfile .player-card__scene { border-bottom: 3px solid var(--line); }
 [data-experience=cartoon] .home-kicker, [data-experience=cartoon][data-theme=ivory] .home-backdrop[data-background] ~ .city-picker-content .home-kicker {
   padding: 6px 16px;
   border: 3px solid var(--line);

@@ -13,6 +13,7 @@ const hashKey = 'cue-master-cloud-hash';
 const stateKey = 'cue-master-cloud-state';
 const retryKey = 'cue-master-cloud-retry';
 const pendingKey = 'cue-master-cloud-pending';
+const signedOutKey = 'cue-master-cloud-signed-out';
 const snapshotName = 'cue-master-progress';
 
 /**
@@ -158,6 +159,13 @@ function clearLaunchState() {
   try { sessionStorage.removeItem(stateKey); sessionStorage.removeItem(retryKey); } catch {}
 }
 
+/**
+ * True once the player has signed out of the game on this device. Play Games has no sign-out of its own (that is
+ * done for the whole device, in the Play Games app), so the game lets go of the account instead: it stops asking
+ * about it, reading from it and saving to it until the player signs in here again.
+ */
+const signedOutHere = () => { try { return localStorage.getItem(signedOutKey) === '1'; } catch { return false; } };
+
 let saving: Promise<void> | undefined;
 /**
  * Uploads this device's progress if it changed since the last sync. Never throws. Unless `replace` (the
@@ -167,6 +175,7 @@ let saving: Promise<void> | undefined;
  */
 export function saveNow(replace = false): Promise<void> {
   if (!cloudSaveAvailable() || launchState() !== 'ready') return Promise.resolve();
+  if (signedOutHere()) return Promise.resolve();
   if (saving) return saving;
   saving = (async () => {
     const entries = collectEntries(localStorage);
@@ -230,7 +239,7 @@ export async function syncOnLaunch() {
     listening = true;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void saveNow(); });
   }
-  if (launchState()) return;
+  if (signedOutHere() || launchState()) return;
   // After a failed check, page loads in the next minute start without waiting on Play Games again.
   try { if (Number(sessionStorage.getItem(retryKey)) > Date.now()) return; } catch {}
   const retryLater = () => { try { sessionStorage.setItem(retryKey, String(Date.now() + 60_000)); } catch {} };
@@ -271,26 +280,88 @@ export async function syncOnLaunch() {
   }
 }
 
+// ---- The Google account, on the page ------------------------------------------------------------
+
+/** The player's Play Games profile. The picture is a data: address made on the device, so it needs no network. */
+export interface PlayAccount { name: string; picture?: string }
+/** `known` turns true once Play Games has answered: until then nothing offers a sign-in that may not be needed. */
+export interface AccountState { signedIn: boolean; known?: boolean; account?: PlayAccount }
+
+export const accountAvailable = cloudSaveAvailable;
+let accountState: AccountState = { signedIn: false };
+const accountWatchers = new Set<(state: AccountState) => void>();
+/** Tells `watcher` who is signed in, now and after every change. */
+export function onAccountChange(watcher: (state: AccountState) => void) {
+  accountWatchers.add(watcher);
+  watcher(accountState);
+}
+function setAccount(state: AccountState) {
+  accountState = { ...state, known: true };
+  for (const watcher of accountWatchers) watcher(accountState);
+}
+
+/** The name and picture arrive after the sign-in itself; without them the card still says the player is signed in. */
+async function loadAccount() {
+  try {
+    const { name, picture } = await withTimeout(call<{ name: string; picture?: string }>('player'), 15_000);
+    if (signedOutHere() || !accountState.signedIn) return;
+    setAccount({ signedIn: true, account: { name, picture: picture?.startsWith('data:image/') ? picture : undefined } });
+  } catch (error) { console.warn('CueMasters could not read the Play Games profile.', error); }
+}
+
+let signingIn = false;
+/** Asks Play Games again who is signed in: it may have signed the player in by itself since the last time. */
+export async function refreshAccount() {
+  if (!cloudSaveAvailable() || signingIn) return;
+  let signedIn = false;
+  if (!signedOutHere()) {
+    try { ({ signedIn } = await withTimeout(call<{ signedIn: boolean }>('status'), 6000)); } catch {}
+  }
+  // A sign-in or sign-out started meanwhile knows better.
+  if (signingIn) return;
+  signedIn &&= !signedOutHere();
+  setAccount({ signedIn, account: signedIn ? accountState.account : undefined });
+  if (signedIn) await loadAccount();
+}
+
+/** Lets go of the account on this device. What is on the device stays, and so does the copy in the account. */
+export function signOut() {
+  void saveNow(); // Whatever is new goes up first; it has passed its checks before the line below.
+  window.clearTimeout(pending);
+  try { localStorage.setItem(signedOutKey, '1'); } catch {}
+  clearLaunchState();
+  setAccount({ signedIn: false });
+}
+
 /**
- * Settings → Profile → Saved games, shown in the Android app only: whether Play Games is signed in, and a
- * button to sign in when the automatic sign-in at launch did not happen (dismissed, or no profile yet).
+ * Brings an account card to life (`.account-card` in index.html): the player's Play Games picture and name with a
+ * way out once they are signed in, a way in until then. With `opensOnline` signing in leads on to the online
+ * cities; without it the player stays where they are. Returns the sign-in, for another key that starts it.
  */
-let settingsInstalled = false;
-export function installCloudSaveSettings() {
-  if (!cloudSaveAvailable() || settingsInstalled) return;
-  const section = document.getElementById('cloudSaveSettings');
-  const status = document.getElementById('cloudSaveStatus');
-  const button = document.querySelector<HTMLButtonElement>('#playGamesSignIn');
-  if (!section || !status || !button) return;
-  settingsInstalled = true;
-  section.hidden = false;
-  const show = (signedIn: boolean) => {
+export function installAccountCard(card: HTMLElement, opensOnline = false) {
+  const name = card.querySelector<HTMLElement>('.account-name')!;
+  const status = card.querySelector<HTMLElement>('.account-status')!;
+  const icon = card.querySelector<SVGElement>('.account-picture svg')!;
+  const picture = card.querySelector<HTMLImageElement>('.account-picture img')!;
+  const button = card.querySelector<HTMLButtonElement>('.account-sign-in')!;
+  const leave = card.querySelector<HTMLButtonElement>('.account-sign-out')!;
+
+  onAccountChange(({ signedIn, account }) => {
+    card.dataset.signed = signedIn ? 'in' : 'out';
+    name.textContent = account?.name || t('Google Play Games');
     status.textContent = t(signedIn ? 'Signed in. Your progress in every world is saved to your Google account.'
       : 'Not signed in. Sign in to keep your progress in your Google account.');
+    if (account?.picture) picture.src = account.picture;
+    else picture.removeAttribute('src');
+    picture.hidden = !account?.picture;
+    icon.toggleAttribute('hidden', Boolean(account?.picture));
     button.hidden = signedIn;
-  };
-  void call<{ signedIn: boolean }>('status').then(result => show(result.signedIn), () => show(false));
-  button.onclick = async () => {
+    leave.hidden = !signedIn;
+  });
+
+  async function signIn() {
+    if (signingIn || accountState.signedIn) return;
+    signingIn = true;
     button.disabled = true;
     status.textContent = t('Signing in…');
     try {
@@ -301,21 +372,46 @@ export function installCloudSaveSettings() {
         status.textContent = t('Sign-in did not finish. Check that Google Play Games is set up on this device, then try again.');
         return;
       }
-      status.textContent = t('Signed in. Opening online play…');
-      button.hidden = true;
-      // Run the launch check now instead of waiting for the next launch. Bringing back a cloud save reloads
-      // the page, so the way on to the online cities is remembered first.
-      wishOnline();
+      try { localStorage.removeItem(signedOutKey); } catch {}
+      if (opensOnline) {
+        // Bringing back a cloud save reloads the page, so the way on to the online cities is remembered first.
+        status.textContent = t('Signed in. Opening online play…');
+        wishOnline();
+      }
+      // Run the launch check now instead of waiting for the next launch.
       clearLaunchState();
       await syncOnLaunch();
-      // During a match nothing opens over it: Settings simply says the player is signed in.
-      if (!openOnline()) show(true);
+      setAccount({ signedIn: true });
+      void loadAccount();
+      // During a match nothing opens over it: the card simply says the player is signed in.
+      if (opensOnline) openOnline();
     } catch (error) {
       wantsOnline();
       console.warn('CueMasters could not sign in to Play Games.', error);
       status.textContent = t('Could not reach Google Play Games. Try again.');
     } finally {
+      signingIn = false;
       button.disabled = false;
     }
+  }
+  button.onclick = () => { void signIn(); };
+  leave.onclick = () => {
+    signOut();
+    status.textContent = t('Signed out on this device. Your progress stays here, but is no longer saved to your Google account.');
+    button.focus();
   };
+  return signIn;
+}
+
+/** Settings → Profile → Saved games, shown in the Android app only. */
+let settingsInstalled = false;
+export function installCloudSaveSettings() {
+  if (!cloudSaveAvailable() || settingsInstalled) return;
+  const section = document.getElementById('cloudSaveSettings');
+  const card = section?.querySelector<HTMLElement>('.account-card');
+  if (!section || !card) return;
+  settingsInstalled = true;
+  section.hidden = false;
+  installAccountCard(card, true);
+  void refreshAccount();
 }

@@ -185,8 +185,7 @@
 /* Cue Level, Today and the Trophy Room: squared broadcast plates and italic headlines. */
 [data-experience=arena] :is(.level-number, .daily-new) { border-radius: 4px; background-image: none; }
 [data-experience=arena] .lobby-bar { border-radius: 2px; }
-[data-experience=arena] :is(.week-head h2, .trophy-level h3, .quick-copy strong, .daily-eyebrow) { font-style: italic; }
-[data-experience=arena] .tier-mark { border-radius: 4px; }
+[data-experience=arena] :is(.week-head h2, .player-card__name, .game-card h4, .quick-copy strong, .daily-eyebrow) { font-style: italic; }
 [data-experience=arena] .wallet-stat .art, [data-experience=arena] .game-ball { filter: none; }
 /* The kicker is the "live" caption: a red light and a slate tag. */
 [data-experience=arena] .home-kicker, [data-experience=arena][data-theme] .home-backdrop[data-background] ~ .city-picker-content .home-kicker { display: flex; align-items: center; gap: 9px; padding: 5px 14px 4px 16px; border-color: var(--edge-soft); border-radius: var(--radius); color: var(--ink); font-style: italic; }

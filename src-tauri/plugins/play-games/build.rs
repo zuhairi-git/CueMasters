@@ -1,6 +1,6 @@
 // The commands the web page may call. They are answered by the Kotlin plugin in `android/`;
 // this list only generates their permissions (see permissions/default.toml).
-const COMMANDS: &[&str] = &["status", "authenticate", "save", "load"];
+const COMMANDS: &[&str] = &["status", "authenticate", "player", "save", "load"];
 
 fn main() {
     tauri_plugin::Builder::new(COMMANDS)

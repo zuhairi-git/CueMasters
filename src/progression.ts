@@ -1,7 +1,7 @@
 // Cue Level, lifetime stats, records and the play streak: everything a finished match moves forward.
 // Pure and offline. The game calls recordMatch() once per finished match; replays of the same
 // matchId (a restored saved match) are recognised and pay nothing.
-import { worldKey } from './experience';
+import { experience, worldKey, type Experience } from './experience';
 import { count, dayIndex, fromEntries, isDay, isRecord, localDay, readStore, writeStore } from './seeded';
 import { applyMatch, weeklyProgress } from './weekly';
 import { newTiers, accoladeProgress } from './achievements';
@@ -92,7 +92,7 @@ export function matchXp(summary: MatchSummary, { firstToday = false, newStars }:
 
 // ---- Stored profile ----
 
-const profileKey = () => worldKey('cue-master-profile-v1');
+const profileKey = (world: Experience = experience) => worldKey('cue-master-profile-v1', world);
 const keepIds = 100;
 
 const freshStats = (): GameStats => ({
@@ -113,8 +113,8 @@ function readStats(saved: unknown): GameStats {
 }
 
 /** The stored profile, validated field by field: anything missing or malformed reads as its default. */
-function loadProfile(): Profile {
-  const saved = readStore(profileKey());
+function loadProfile(world: Experience = experience): Profile {
+  const saved = readStore(profileKey(world));
   const source = isRecord(saved) ? saved : {};
   const games = isRecord(source.games) ? source.games : {};
   const streak = isRecord(source.streak) ? source.streak : {};
@@ -149,9 +149,9 @@ function totalStats(games: Record<StatGame, GameStats>): GameStats {
 /** Days missed since the last day played: 0 when the streak is still alive today or yesterday. */
 const missedDays = (streak: Streak, today: string) => streak.last ? dayIndex(today) - dayIndex(streak.last) - 1 : 0;
 
-/** What the lobby and the Trophy Room show. The streak reads 0 once more days were missed than chalk covers. */
-export function profileSnapshot(now = new Date()) {
-  return snapshotOf(loadProfile(), localDay(now));
+/** What the lobby, the Trophy Room and the player's card show. The streak reads 0 once more days were missed than chalk covers. */
+export function profileSnapshot(now = new Date(), world: Experience = experience) {
+  return snapshotOf(loadProfile(world), localDay(now));
 }
 
 function snapshotOf(profile: Profile, today: string) {

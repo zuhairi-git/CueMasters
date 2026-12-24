@@ -49,12 +49,12 @@ for (const id of ['appSettings', 'settings']) {
   });
 }
 
-test('the background, the panels and their colour can be changed in Settings as well as on the world gate', async () => {
+test('the background, the panels and their colour are changed in Settings', async () => {
   const sheet = dialog('appSettings');
   for (const id of ['lobbyBackdropField', 'panelField', 'panelColourField']) assert.ok(sheet.includes(`id="${id}"`), id);
   const { panelColours } = await loadSource('lobby-backdrop');
   const { premium } = await loadSource('world-premium');
-  assert.deepEqual(panelColours.map(colour => colour.id), ['club', 'royalred', 'royalblue']);
+  assert.deepEqual(panelColours.map(colour => colour.id), ['emerald', 'club', 'royalred', 'royalblue']);
   for (const { id } of panelColours) assert.ok(premium.themes.some(theme => theme.value === id), id + ' is a theme of the club');
   // The preview is painted in the very colour the panels get.
   const [skin, gate] = await Promise.all(['skin.css', 'gate.css'].map(name => readFile(new URL('../src/' + name, import.meta.url), 'utf8')));

@@ -1,6 +1,13 @@
 package mini.worlld.cuemasters.playgames
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
 import android.webkit.WebView
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -9,17 +16,22 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.images.ImageManager
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
 import com.google.android.gms.games.snapshot.Snapshot
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
 import com.google.android.gms.tasks.Task
+import java.io.ByteArrayOutputStream
 
 // One snapshot holds everything: the page sends its progress as a single JSON text.
 private const val DEFAULT_SNAPSHOT = "cue-master-progress"
 private const val POLICY = SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED
 private const val MAX_CONFLICT_RETRIES = 3
+// The card shows the picture at 56 CSS pixels: this is sharp on every phone and small enough to hand to the page.
+private const val PICTURE_SIZE = 192
+private const val PICTURE_TIMEOUT_MS = 8000L
 
 @InvokeArg
 class SaveArgs {
@@ -34,8 +46,8 @@ class LoadArgs {
 }
 
 /**
- * Google Play Games Services v2 for Cue Master: whether the player is signed in, an explicit sign-in,
- * and saving and loading one Saved Games snapshot. The game's project ID reaches the SDK through the
+ * Google Play Games Services v2 for Cue Master: whether the player is signed in, an explicit sign-in, the
+ * player's name and picture, and saving and loading one Saved Games snapshot. The game's project ID reaches the SDK through the
  * `com.google.android.gms.games.APP_ID` meta-data in this module's manifest.
  */
 @TauriPlugin
@@ -68,6 +80,58 @@ class PlayGamesPlugin(private val activity: Activity) : Plugin(activity) {
             if (!task.isSuccessful) result.put("error", task.exception?.toString() ?: "sign-in failed")
             invoke.resolve(result)
         }
+    }
+
+    /** The player's Play Games name and, when it can be read, their picture as a data: address. */
+    @Command
+    fun player(invoke: Invoke) {
+        signedIn(invoke) {
+            PlayGames.getPlayersClient(activity).currentPlayer.addOnCompleteListener { task ->
+                if (!task.isSuccessful) return@addOnCompleteListener failure(invoke, "player-failed", task.exception)
+                val player = task.result
+                val result = JSObject()
+                result.put("name", player.displayName)
+                picture(player.iconImageUri ?: player.hiResImageUri) { data ->
+                    if (data != null) result.put("picture", data)
+                    invoke.resolve(result)
+                }
+            }
+        }
+    }
+
+    // ImageManager holds its listeners weakly, so each one is kept here until it has answered.
+    private val pictureListeners = mutableSetOf<ImageManager.OnImageLoadedListener>()
+
+    /** Play Games hands out pictures by an address only its own ImageManager can open. Answers once, on the main thread. */
+    private fun picture(uri: Uri?, done: (String?) -> Unit) {
+        if (uri == null) return done(null)
+        var answered = false
+        lateinit var listener: ImageManager.OnImageLoadedListener
+        fun answer(data: String?) {
+            if (answered) return
+            answered = true
+            pictureListeners.remove(listener)
+            done(data)
+        }
+        listener = ImageManager.OnImageLoadedListener { _, drawable, _ ->
+            answer(try { drawable?.let { encode(it) } } catch (e: Exception) { null })
+        }
+        activity.runOnUiThread {
+            pictureListeners.add(listener)
+            // A picture that never arrives must not hold back the name.
+            Handler(Looper.getMainLooper()).postDelayed({ answer(null) }, PICTURE_TIMEOUT_MS)
+            ImageManager.create(activity).loadImage(listener, uri)
+        }
+    }
+
+    private fun encode(drawable: Drawable): String {
+        val bitmap = Bitmap.createBitmap(PICTURE_SIZE, PICTURE_SIZE, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, PICTURE_SIZE, PICTURE_SIZE)
+        drawable.draw(Canvas(bitmap))
+        val bytes = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+        bitmap.recycle()
+        return "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
     }
 
     /** Opens the snapshot, settling any conflict in favour of the most recently modified copy. */
