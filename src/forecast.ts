@@ -1,7 +1,8 @@
 // Looking ahead for the magic spells: where a stroke would send the balls (Crystal ball) and which stroke pots one
 // (Magic aim). Both play the real physics on a copy of the table, so what they show is what happens.
-import { chooseShot } from './opponent';
+import { planShot } from './opponent';
 import { isMoving, pockets, shotSpeed, step, strikeBall, type Ball, type TablePower } from './physics';
+import { thinkAtOnce, type Pace } from './think';
 
 /** Everything about a stroke that decides where the balls go. */
 export interface Stroke { x: number; z: number; speed: number; tipX: number; tipY: number; limit?: number; table?: TablePower }
@@ -52,15 +53,24 @@ export function createForecast(table: readonly Ball[], stroke: Stroke, clock: ()
 
 /** What Magic aim proposes: a shot that pots a ball the player is on, checked by playing it out. */
 export function findPot(balls: Ball[], legal: number[], nineBall = false) {
+  return thinkAtOnce(seekPot(balls, legal, nineBall));
+}
+
+/** The search behind `findPot`, pausing often: a match runs it a few milliseconds a frame (think.ts). The table must stand still meanwhile. */
+export function* seekPot(balls: Ball[], legal: number[], nineBall = false, pace: Pace = {}): Generator<void, { x: number; z: number; power: number; pocket: number } | undefined> {
   const steady = () => 0.5;
-  const shot = chooseShot(balls, legal, 'Expert', steady, nineBall);
+  const shot = yield* planShot(balls, legal, 'Expert', steady, nineBall, {}, pace);
   if (!shot || shot.pocket === undefined) return;
   // The computer plans in coarser steps than the table runs in: a thin cut may want a hair more or less.
+  let tries = 0;
   for (const nudge of [0, 0.002, -0.002, 0.004, -0.004]) for (const push of [1, 1.12, 0.9]) {
+    // The first try is nearly always right. In a hurry a few are enough: the player is waiting.
+    if (pace.hurry && tries >= 4) return;
+    tries++;
     const angle = shot.angle + nudge, power = Math.min(1, shot.power * push);
     const stroke = { x: Math.sin(angle), z: Math.cos(angle), speed: shotSpeed(power), tipX: 0, tipY: 0 };
     const forecast = createForecast(balls, stroke);
-    forecast.advance();
+    while (!forecast.advance(0)) yield;
     const potted = forecast.paths().filter(path => path.potted);
     // Nine-ball counts whatever drops; elsewhere only the balls the player is on may go down.
     if (!potted.length || potted.some(path => !path.ball || !nineBall && !legal.includes(path.ball))) continue;

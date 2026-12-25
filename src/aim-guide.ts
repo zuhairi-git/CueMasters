@@ -1,4 +1,4 @@
-import { cushions, glide, pocketDropDistance, pockets, radius, shotSpeed, sideRatio, strikeBall, throwAngle, type Ball } from './physics';
+import { cushions, glide, pocketDropDistance, pocketMouthRadius, pockets, radius, shotSpeed, sideRatio, strikeBall, throwAngle, type Ball } from './physics';
 type Point = { x: number; z: number };
 export function directionToBall(cue: Point, target: Point) {
   const x = target.x - cue.x, z = target.z - cue.z;
@@ -35,6 +35,21 @@ function path(origin: Point, dx: number, dz: number) {
     if (Number.isFinite(t) && t <= distance) { distance = t; pocket = p; }
   }
   return { end: {x: origin.x + dx * distance, z: origin.z + dz * distance}, distance, pocket };
+}
+/**
+ * The part of the object ball's way that is drawn as an arrow. It starts at the front of the ball and stops a ball's
+ * width short of a pocket: the ring round the pocket says the rest. A ball closer than that keeps an arrow of half its way.
+ */
+function arrowFrom(ball: Point, dx: number, dz: number, distance: number): [Point, Point] | undefined {
+  const front = { x: ball.x + dx * radius, z: ball.z + dz * radius };
+  const full = distance - radius, end = { x: front.x + dx * full, z: front.z + dz * full };
+  let run = full;
+  for (const p of pockets) {
+    const edge = pocketMouthRadius(p), clear = edge + 2 * radius;
+    if (Math.hypot(end.x - p.x, end.z - p.z) >= clear) continue;
+    run = Math.min(run, Math.max(circle(front, dx, dz, p, clear), Math.min(full, circle(front, dx, dz, p, edge)) / 2));
+  }
+  return run > radius * .35 ? [front, { x: front.x + dx * run, z: front.z + dz * run }] : undefined;
 }
 /** How far a ball runs straight on before it meets another ball, a cushion or a pocket. */
 function reachFrom(balls: Ball[], origin: Point, dx: number, dz: number, limit: number) {
@@ -118,5 +133,5 @@ export function traceShot(balls: Ball[], dx: number, dz: number, tipX = 0, power
     const reach = Math.min(.32 * sin, railDistance(impact, ux, uz));
     cueEnd = { x: impact.x + ux * reach, z: impact.z + uz * reach };
   }
-  return { impact, cuePath, target, objectStart: {x: object.x + ndx * radius, z: object.z + ndz * radius}, objectEnd: predicted.end, pocket: predicted.pocket, cueEnd };
+  return { impact, cuePath, target, objectStart: {x: object.x + ndx * radius, z: object.z + ndz * radius}, objectEnd: predicted.end, arrow: arrowFrom(object, ndx, ndz, predicted.distance), pocket: predicted.pocket, cueEnd };
 }

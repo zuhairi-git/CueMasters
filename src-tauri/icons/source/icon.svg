@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="club" x2="1" y2="1"><stop stop-color="#0a5a43"/><stop offset="1" stop-color="#23b57f"/></linearGradient>
+    <linearGradient id="toon" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#ffcf3a"/><stop offset="1" stop-color="#ff7a3c"/></linearGradient>
+    <linearGradient id="neon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#4a1bd0"/><stop offset="1" stop-color="#a43bff"/></linearGradient>
+    <linearGradient id="arena" x1="1" y1="1" x2="0" y2="0"><stop stop-color="#0a49c4"/><stop offset="1" stop-color="#2aa8ff"/></linearGradient>
+  </defs>
+  <path fill="url(#club)" d="M0 0H512V512H0Z"/><path fill="url(#toon)" d="M512 0H1024V512H512Z"/>
+  <path fill="url(#neon)" d="M0 512H512V1024H0Z"/><path fill="url(#arena)" d="M512 512H1024V1024H512Z"/>
+  <defs>
+    <linearGradient id="gold" x2=".25" y2="1"><stop stop-color="#fff3b8"/><stop offset=".38" stop-color="#ffcb45"/><stop offset=".72" stop-color="#e8952a"/><stop offset="1" stop-color="#b3621a"/></linearGradient>
+    <radialGradient id="ball" cx=".34" cy=".26" r=".82"><stop stop-color="#4a5268"/><stop offset=".42" stop-color="#161a26"/><stop offset="1" stop-color="#04050a"/></radialGradient>
+    <radialGradient id="face" cx=".38" cy=".3" r=".8"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff6df"/><stop offset="1" stop-color="#e6cfa0"/></radialGradient>
+    <linearGradient id="shine" x1=".2" y1="0" x2=".45" y2="1"><stop stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset=".86" stop-color="#ffd98a" stop-opacity="0"/><stop offset="1" stop-color="#ffd98a" stop-opacity=".5"/></radialGradient>
+    <radialGradient id="shade" cx=".5" cy=".5" r=".5"><stop offset=".72" stop-opacity=".5"/><stop offset="1" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="512" cy="560" r="436" fill="url(#shade)"/>
+  <circle cx="512" cy="512" r="378" fill="url(#gold)"/>
+  <circle cx="512" cy="512" r="334" fill="#5c2c08"/>
+  <circle cx="512" cy="512" r="328" fill="url(#ball)"/>
+  <circle cx="512" cy="512" r="328" fill="url(#glow)"/>
+  <circle cx="512" cy="512" r="180" fill="url(#face)"/>
+  <g fill="none" stroke="#10131c"><circle cx="512" cy="451" r="47" stroke-width="40"/><circle cx="512" cy="566" r="60" stroke-width="43"/></g>
+  <ellipse cx="400" cy="296" rx="130" ry="65" transform="rotate(-28 400 296)" fill="url(#shine)"/>
+</svg>

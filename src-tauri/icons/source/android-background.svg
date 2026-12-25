@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-256 -256 1536 1536">
+  <defs>
+    <linearGradient id="club" x2="1" y2="1"><stop stop-color="#0a5a43"/><stop offset="1" stop-color="#23b57f"/></linearGradient>
+    <linearGradient id="toon" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#ffcf3a"/><stop offset="1" stop-color="#ff7a3c"/></linearGradient>
+    <linearGradient id="neon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#4a1bd0"/><stop offset="1" stop-color="#a43bff"/></linearGradient>
+    <linearGradient id="arena" x1="1" y1="1" x2="0" y2="0"><stop stop-color="#0a49c4"/><stop offset="1" stop-color="#2aa8ff"/></linearGradient>
+  </defs>
+  <path fill="url(#club)" d="M-256 -256H512V512H-256Z"/><path fill="url(#toon)" d="M512 -256H1280V512H512Z"/>
+  <path fill="url(#neon)" d="M-256 512H512V1280H-256Z"/><path fill="url(#arena)" d="M512 512H1280V1280H512Z"/>
+</svg>

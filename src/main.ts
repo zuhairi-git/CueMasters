@@ -58,8 +58,10 @@ import { buildPocket, buildStraightRail, railBase, railDepth, railGrain, railTop
 import { paintCloth } from './cloth-texture';
 import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
-import { chooseShot } from './opponent';
-import { createForecast, findPot, type ForecastPath, type Stroke } from './forecast';
+import { planShot } from './opponent';
+import { createForecast, seekPot, type ForecastPath, type Stroke } from './forecast';
+import { thinkInSlices } from './think';
+import { runMatchLoop } from './match-loop';
 import { canCast, castSpell, cloneMagic, createMagic, inSweetSpot, settleMagic, type MagicState, type Spell } from './magic';
 import { createMagicWand } from './magic-hud';
 import { requestCloudSave } from './cloud-save';
@@ -809,7 +811,14 @@ let cpuWait = 0;
 /** The online autopilot has started its think for the current visit to the table. */
 let autopilotWaiting = false;
 // The computer turns its cue onto the chosen line before it strikes; a restore simply plans again.
-let cpuSweep: { from: number; swing: number; time: number; duration: number; shot: NonNullable<ReturnType<typeof chooseShot>> } | undefined;
+let cpuSweep: { from: number; swing: number; time: number; duration: number; shot: PlannedShot } | undefined;
+type PlannedShot = { angle: number; power: number; pocket?: number };
+/** The computer thinking its shot over, a few milliseconds a frame: in one go, a crowded table stopped the game for seconds on a phone. */
+let cpuPlan: ReturnType<typeof thinkInSlices<PlannedShot | undefined>> | undefined;
+/** How long, in milliseconds of work, a shot may be thought over before the best one found so far is played. */
+const longestThought = 1200;
+/** What thinking may take of one frame: half of it, so a slow phone still draws in between and still gets an answer in good time. */
+const thinkingTime = (dt: number) => Math.min(24, Math.max(8, dt * 500));
 // One id per match: a career series of racks and a challenge's attempts are one match each.
 const mintMatchId = () => mode.kind === 'computer' ? mode.matchId
   : crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
@@ -2498,7 +2507,7 @@ stroke.onlostpointercapture = event => {
 const magicMode = () => !onlineMode && !tvEnabled && (mode.kind === 'training' || mode.kind === 'computer');
 const magicReady = () => magicMode() && canControl() && !finished && !rolling && !strike;
 const magicSeat = () => turn === 1 && humanSeat(1) ? 1 : 0;
-const magicWand = createMagicWand(castMagic);
+const magicWand = createMagicWand(spell => castMagic(spell));
 document.querySelector('.power')!.append(magicWand.wand, magicWand.tray);
 /** The cue the player on turn holds, where cues play differently. */
 function playerCue() {
@@ -2514,11 +2523,32 @@ function strokeAt(power: number): Stroke {
   return { x: aim.x, z: aim.z, speed: shotSpeed(power ** (held?.power ?? 1)) * effect.speed,
     tipX: tipX * (held?.spin ?? 1), tipY: tipY * (held?.spin ?? 1), limit: effect.limit, table: tablePower() };
 }
-function castMagic(spell: Spell) {
+type Pot = { x: number; z: number; power: number; pocket: number };
+/** Magic aim at work: the search, and the table it is for. */
+let potSearch: { job: ReturnType<typeof thinkInSlices<Pot | undefined>>; table: string } | undefined;
+const tableNow = () => JSON.stringify([matchId, turn, balls.map(ball => ball.pocketed || [ball.x, ball.z])]);
+function startSearch() {
+  if (potSearch) return;
+  const table = balls.map(ball => ({ ...ball })), legal = legalTargets(), nine = nineBall;
+  potSearch = { job: thinkInSlices<Pot | undefined>(pace => seekPot(table, legal, nine, pace), longestThought), table: tableNow() };
+}
+/** Goes on with Magic aim for part of a frame. A shot, another turn or a moved cue ball calls it off, and the spark is kept. */
+function searchPot(ready: boolean, dt: number) {
+  if (!potSearch) return;
+  if (!ready || !magicMode() || potSearch.table !== tableNow()) { potSearch = undefined; return; }
+  // The cue is never turned in the middle of a pull or a drag: the answer waits for the hand to let go.
+  if (!potSearch.job.advance(thinkingTime(dt)) || strokePointer !== undefined || aimPointer !== undefined || tableStroke) return;
+  const pot = potSearch.job.answer;
+  potSearch = undefined;
+  castMagic('aim', { pot });
+}
+function castMagic(spell: Spell, found?: { pot?: Pot }) {
   const seat = magicSeat();
   if (!magicReady() || strokePointer !== undefined || tableStroke || !canCast(magic, seat, spell)) return;
-  if (spell === 'aim') {
-    const pot = findPot(balls, legalTargets(), nineBall);
+  // The search takes a phone longer than a frame, so the wand works on it while the game goes on.
+  if (spell === 'aim' && !found) { startSearch(); return; }
+  if (found) {
+    const { pot } = found;
     // Nothing on: the spark is kept.
     if (!pot) { showCallout(t('No clear pot from here'), 'near'); return; }
     if (spaceCharge !== undefined) clearStroke();
@@ -2564,7 +2594,8 @@ function lookAhead(on: boolean, budget: number) {
 function updateMagic(dt: number) {
   const on = magicMode(), ready = magicReady();
   if (document.body.classList.contains('has-magic') !== on) document.body.classList.toggle('has-magic', on);
-  magicWand.update(on ? magic : undefined, magicSeat(), ready);
+  searchPot(ready, dt);
+  magicWand.update(on ? magic : undefined, magicSeat(), ready, Boolean(potSearch));
   const { shot } = magic;
   // The star stands only for the shot it was worked out for: turn the cue or add spin, and it goes.
   const star = ready && shot && !tipX && !tipY && aim.x * shot.x + aim.z * shot.z > 1 - 1e-9 ? shot.power : undefined;
@@ -3159,7 +3190,7 @@ document.querySelector<HTMLButtonElement>('#camera')!.onclick = event => {
 };
 function resetMatch(continueCareer = false) {
   if (!continueCareer) clearShotHighlight();
-  shotHighlights = shotRecording = onlineHighlight = settledShot = cpuSweep = undefined;
+  shotHighlights = shotRecording = onlineHighlight = settledShot = cpuSweep = cpuPlan = undefined;
   // The next rack of a series, or a challenge's next attempt, carries on the same match.
   // Pocket Rush's next rack carries on the run as well, so its visit stays open.
   if (continueCareer) { if (!rush && !duel) closeVisit(matchStats); }
@@ -3745,7 +3776,7 @@ function applyGame(s: SavedGame, preserveLocalAim = false, animatePockets = fals
     shotHighlights = shotRecording = onlineHighlight = undefined;
     seenOnlineHighlight = s.highlight?.[0];
   }
-  cpuSweep = undefined;
+  cpuSweep = cpuPlan = undefined;
   // A new shot on the host restarts the guest's pot chime.
   if ((s.rolling || s.strike) && !rolling && !strike) shotPotCount = 0;
   // Saves from before match stats keep the id this page minted and start counting from here.
@@ -4621,14 +4652,15 @@ function updateRushPockets(hidden: boolean) {
     if (chip.style.top !== top) chip.style.top = top;
   });
 }
-engine.runRenderLoop(() => {
+runMatchLoop(engine, (elapsed, graphics) => {
   if (spaceCharge !== undefined) {
     if (!canUseSpaceShot()) clearStroke();
     else if (typeof spaceCharge === 'number') updateSpaceCharge(spaceCharge);
   }
-  const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+  const dt = Math.min(elapsed / 1000, 0.05);
   // On Auto, ease the picture down a level when the device cannot keep up with it.
-  const steppedLevel = !document.hidden ? frameGovernor?.sample(engine.getDeltaTime()) : undefined;
+  // Frames that are partly spent on thinking, or drawn without the graphics chip, say nothing about it.
+  const steppedLevel = !document.hidden && graphics && !cpuPlan && !potSearch ? frameGovernor?.sample(elapsed) : undefined;
   if (steppedLevel) {
     graphicsLevel = steppedLevel;
     setGraphicsFeel(steppedLevel);
@@ -4703,17 +4735,25 @@ engine.runRenderLoop(() => {
   if (cpuTurn && autopilot && !autopilotWaiting) {
     // Each visit to the table starts with the player studying it for a moment, as long as their style does.
     autopilotWaiting = true;
-    cpuSweep = undefined;
+    cpuSweep = cpuPlan = undefined;
     cpuWait = autopilot.tempo * (0.7 + Math.random() * 0.6);
   }
+  // Sent away from the table, the computer starts thinking afresh when it is back.
+  if (!cpuTurn) cpuPlan = undefined;
   if (cpuTurn) {
     cpuWait -= dt;
     if (cpuWait <= 0.7) armBoss();
-    if (cpuWait <= 0 && !cpuSweep) {
+    // It thinks during its pause, so most shots are ready by the time it would play them.
+    if (cpuWait <= 0.7 && !cpuSweep && !cpuPlan) {
       const level = autopilot ? autopilot.difficulty as Difficulty : difficulty;
+      const state = duel, table = balls.map(ball => ({ ...ball })), legal = legalTargets(), nine = nineBall;
+      cpuPlan = thinkInSlices<PlannedShot | undefined>(pace => planShot(table, legal, level, Math.random, nine,
+        state ? { anyBall: true, prize: ball => ballPrize(state, 1, ball), effect: powerEffect(state.armed) } : undefined, pace), longestThought);
+    }
+    if (cpuPlan?.advance(thinkingTime(dt)) && cpuWait <= 0) {
       const boss = duel ? bossSpecs[duel.boss] : undefined;
-      const state = duel;
-      let shot = chooseShot(balls, legalTargets(), level, Math.random, nineBall, state ? { anyBall: true, prize: ball => ballPrize(state, 1, ball), effect: powerEffect(state.armed) } : undefined);
+      let shot = cpuPlan.answer;
+      cpuPlan = undefined;
       if (shot && boss) {
         // Every boss has a hand of their own: how hard they hit and how steady they are.
         shot = { ...shot, angle: shot.angle + boss.wobble * (Math.random() * 2 - 1), power: Math.min(1, Math.max(minimumShotPower, shot.power * boss.pace)) };
@@ -4789,7 +4829,7 @@ engine.runRenderLoop(() => {
   const displayBalls = displayFrame?.balls ?? balls;
   const displayRolling = rolling || Boolean(displayFrame);
   const dropPoses = displayFrame?.drops ?? pocketPoses();
-  if (!uses2dTable()) {
+  if (!uses2dTable() && graphics) {
     displayBalls.forEach((ball, index) => {
       const mesh = ballMeshes[index];
       if (ball.orientation) {
@@ -4819,9 +4859,10 @@ engine.runRenderLoop(() => {
       const start = { x: origin.x + aim.x * radius, z: origin.z + aim.z * radius };
       MeshBuilder.CreateLines('aim guide', { points: evenPath([start, ...(guide.cuePath?.slice(1) ?? [guide.impact])], aimLinePoints).map(point => new Vector3(point.x, radius, point.z)), instance: aimLine });
       if (aimLine.isVisible && guide.objectStart && guide.objectEnd) {
-        objectGuide.isVisible = ghostBall.isVisible = true;
+        ghostBall.isVisible = true;
+        objectGuide.isVisible = Boolean(guide.arrow);
         ghostBall.position.set(guide.impact.x, 0.004, guide.impact.z);
-        MeshBuilder.CreateDashedLines('object ball path', {points: [new Vector3(guide.objectStart.x, radius, guide.objectStart.z), new Vector3(guide.objectEnd.x, radius, guide.objectEnd.z)], instance: objectGuide});
+        if (guide.arrow) MeshBuilder.CreateDashedLines('object ball path', {points: guide.arrow.map(point => new Vector3(point.x, radius, point.z)), instance: objectGuide});
         if (guide.pocket) {
           pocketGuide.isVisible = true;
           pocketGuide.position.set(guide.pocket.x, 0.035, guide.pocket.z);
@@ -4845,7 +4886,7 @@ engine.runRenderLoop(() => {
     pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull, side: tipX,
     specials: duel?.specials, armed: duel?.armed ?? (tablePower()?.magnet ? 'magnet' : undefined), forecast,
   });
-  else scene.render();
+  else if (graphics) scene.render();
   ballHand.hidden = !placement || finished || displayRolling || strike > 0;
   if (!ballHand.hidden) {
     const point = tableScreenPoint(balls[0].x, balls[0].z, radius * 2);

@@ -66,10 +66,10 @@ export function createMagicWand(cast: (spell: Spell) => void) {
   return {
     wand, tray, open,
     isOpen: () => !tray.hidden,
-    /** Draws the wand for one seat. `ready` is whether that player may cast right now; no state hides the wand. */
-    update(state: MagicState | undefined, seat: 0 | 1, ready: boolean) {
+    /** Draws the wand for one seat. `ready` is whether that player may cast right now, `busy` that Magic aim is still looking; no state hides the wand. */
+    update(state: MagicState | undefined, seat: 0 | 1, ready: boolean, busy = false) {
       const sparks = state?.sparks[seat] ?? 0;
-      const key = [Boolean(state), seat, sparks, ready, state?.cast.join('+'), document.documentElement.lang].join();
+      const key = [Boolean(state), seat, sparks, ready, busy, state?.cast.join('+'), document.documentElement.lang].join();
       if (key === shown) return;
       shown = key;
       wand.hidden = !state;
@@ -77,7 +77,8 @@ export function createMagicWand(cast: (spell: Spell) => void) {
       if (!state) { sparksShown = undefined; return; }
       const cast = ready ? state.cast : [];
       wand.disabled = !ready;
-      wand.toggleAttribute('data-cast', cast.length > 0);
+      wand.toggleAttribute('data-cast', cast.length > 0 || busy);
+      wand.setAttribute('aria-busy', String(busy));
       wand.setAttribute('aria-label', t('Magic. Sparks: {count} of {total}', { count: sparks, total: fullSparks }));
       wand.title = t('Magic') + ' · M';
       lights.forEach((light, index) => light.toggleAttribute('data-lit', index < sparks));
@@ -89,7 +90,7 @@ export function createMagicWand(cast: (spell: Spell) => void) {
         const on = cast.includes(spell);
         name.textContent = t(spellNames[spell]);
         text.textContent = t(spellTexts[spell]);
-        button.disabled = !ready || on || !sparks;
+        button.disabled = !ready || on || !sparks || busy && spell === 'aim';
         button.setAttribute('aria-pressed', String(on));
       }
     },

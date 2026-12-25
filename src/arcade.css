@@ -556,6 +556,9 @@ button.selection-card:active { transform: scale(.985); }
     letter-spacing: .02em;
   }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld > .world-chip__mark { width: 16px; height: 16px; }
+  /* Toon Town's chip is written in dark ink for its white pill. Without the pill the name sits on the dark plate, so it takes the plate's light ink. */
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld[data-world-mark="cartoon"],
+  :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld[data-world-mark="cartoon"] > .world-chip__name { color: inherit; }
   :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld[aria-disabled="true"] { cursor: default; }
   @media (hover: hover) {
     :where(:root:not([data-layout="phone-landscape"])) header.game-hud .game-brand > #gameWorld:not([aria-disabled="true"]):hover .world-chip__name { text-decoration: underline; text-underline-offset: 3px; }

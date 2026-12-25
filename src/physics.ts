@@ -362,7 +362,8 @@ export function strikeBall(ball: Ball, dx: number, dz: number, speed: number, ti
 
 function guardBall(ball: Ball) {
   if (ball.pocketed) { ball.vx = ball.vz = ball.spinX = ball.spinZ = ball.sideSpin = 0; return; }
-  if (![ball.x, ball.z, ball.vx, ball.vz, ball.spinX, ball.spinZ, ball.sideSpin].every(Number.isFinite)) {
+  if (!(Number.isFinite(ball.x) && Number.isFinite(ball.z) && Number.isFinite(ball.vx) && Number.isFinite(ball.vz)
+    && Number.isFinite(ball.spinX) && Number.isFinite(ball.spinZ) && Number.isFinite(ball.sideSpin))) {
     ball.x = Number.isFinite(ball.x) ? ball.x : 0;
     ball.z = Number.isFinite(ball.z) ? ball.z : 0;
     ball.vx = ball.vz = ball.spinX = ball.spinZ = ball.sideSpin = 0;
@@ -374,6 +375,8 @@ function guardBall(ball: Ball) {
   ball.spinX /= spinScale;
   ball.spinZ /= spinScale;
   ball.sideSpin = Math.max(-200, Math.min(200, ball.sideSpin));
+  // On the cloth, and so inside either limit below.
+  if (Math.abs(ball.x) <= width / 2 - radius - 0.005 && Math.abs(ball.z) <= length / 2 - radius - 0.005) return;
   // Last-resort containment: pocket throats may extend behind the cloth edge,
   // but no active ball may cross the outside of the frame, even after a bad input.
   const inMouth = pockets.some(p => Math.hypot(p.x - ball.x, p.z - ball.z) < cornerOpening);
@@ -429,6 +432,8 @@ function cushionContact(ball: Ball, cushion: Cushion, sound?: Sound) {
   const t = Math.max(0, Math.min(1, ((ball.x - cushion.ax) * dx + (ball.z - cushion.az) * dz) / (dx * dx + dz * dz)));
   const px = ball.x - cushion.ax - t * dx;
   const pz = ball.z - cushion.az - t * dz;
+  // Most cushions are nowhere near the ball, and a square root for each of them adds up over a planned shot.
+  if (px * px + pz * pz > radius * radius * 1.000001) return;
   const distance = Math.hypot(px, pz);
   if (distance >= radius || distance < 1e-10) return;
   const nx = px / distance, nz = pz / distance;
@@ -471,15 +476,15 @@ function rotateBall(ball: Ball, x: number, y: number, z: number, dt: number) {
   y *= scale;
   z *= scale;
   const w = Math.cos(halfAngle);
-  const [a, b, c, d] = ball.orientation ?? [0, 0, 0, 1];
-  const next: BallOrientation = [
-    w * a + x * d + y * c - z * b,
-    w * b - x * c + y * d + z * a,
-    w * c + x * b - y * a + z * d,
-    w * d - x * a - y * b - z * c,
-  ];
-  const norm = Math.hypot(...next);
-  ball.orientation = [next[0] / norm, next[1] / norm, next[2] / norm, next[3] / norm];
+  // Every moving ball comes through here on every small step, so nothing is made here but the answer.
+  const old = ball.orientation;
+  const a = old ? old[0] : 0, b = old ? old[1] : 0, c = old ? old[2] : 0, d = old ? old[3] : 1;
+  const i = w * a + x * d + y * c - z * b;
+  const j = w * b - x * c + y * d + z * a;
+  const k = w * c + x * b - y * a + z * d;
+  const real = w * d - x * a - y * b - z * c;
+  const norm = Math.hypot(i, j, k, real);
+  ball.orientation = [i / norm, j / norm, k / norm, real / norm];
 }
 
 function dropIntoPocket(ball: Ball, sound?: Sound) {

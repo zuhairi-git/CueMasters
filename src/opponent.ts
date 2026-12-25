@@ -1,5 +1,6 @@
 import { blast, isMoving, length, pockets, pocketTargets, radius, rollingDeceleration, shotSpeed, step, strikeBall, strokeFor, tableSpecs, throwAngle, width, type Ball, type TablePower } from './physics';
 import type { Difficulty } from './difficulty';
+import { thinkAtOnce, type Pace } from './think';
 
 type Shot = { angle: number; power: number; pocket?: number };
 type Candidate = Shot & { cost: number; target: number };
@@ -85,7 +86,8 @@ function potCandidates(balls: Ball[], legal: number[]) {
   return shots.sort((a, b) => a.cost - b.cost);
 }
 
-function evaluateShot(balls: Ball[], legal: number[], shot: Candidate, lookAhead: boolean, snooker: boolean, nineBall = false, rules: ShotRules = {}) {
+/** Plays a shot out on a copy of the table and says what it is worth. Pauses often: see think.ts. */
+function* evaluateShot(balls: Ball[], legal: number[], shot: Candidate, lookAhead: boolean, snooker: boolean, nineBall = false, rules: ShotRules = {}) {
   const simulated = balls.map(ball => ({ ...ball }));
   const cue = simulated[0];
   const { anyBall, prize, effect } = rules;
@@ -97,7 +99,9 @@ function evaluateShot(balls: Ball[], legal: number[], shot: Candidate, lookAhead
     const hit = step(simulated, 1 / 100, undefined, undefined, undefined, undefined, effect?.table);
     if (hit !== undefined && contact === undefined && effect?.blast) blast(simulated, simulated[hit].x, simulated[hit].z, effect.blast);
     contact ??= hit;
-    if (simulated[0].pocketed) break;
+    // Whatever happens after a foul, the shot is no good.
+    if (simulated[0].pocketed || contact !== undefined && !legal.includes(contact)) break;
+    if (tick % 2) yield;
   }
   if (cue.pocketed || contact === undefined || !legal.includes(contact)) {
     return { valid: false, score: -1000 - shot.cost };
@@ -156,7 +160,13 @@ function evaluateShot(balls: Ball[], legal: number[], shot: Candidate, lookAhead
   return { valid: true, score, potted: potted.length };
 }
 
+/** The shot the computer plays, thought out in one go. In a match `planShot` spreads the same thinking over the frames. */
 export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficulty, random = Math.random, nineBall = false, rules: ShotRules = {}): Shot | undefined {
+  return thinkAtOnce(planShot(balls, legal, difficulty, random, nineBall, rules));
+}
+
+/** Finds the computer's shot, pausing often. The table must stand still meanwhile. Told to hurry, it plays the best shot found so far. */
+export function* planShot(balls: Ball[], legal: number[], difficulty: Difficulty, random = Math.random, nineBall = false, rules: ShotRules = {}, pace: Pace = {}): Generator<void, Shot | undefined> {
   if (!legal.length) return;
   const cue = balls[0];
   const nearest = [...legal].sort((a, b) =>
@@ -183,7 +193,7 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
     if (candidates.length) {
       let best = -Infinity;
       for (const c of candidates.slice(0, 2)) {
-        const res = evaluateShot(balls, legal, c, false, balls.length === 22, nineBall, rules);
+        const res = yield* evaluateShot(balls, legal, c, false, balls.length === 22, nineBall, rules);
         if (res.score > best) { best = res.score; shot = c; }
       }
     }
@@ -208,9 +218,14 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
   const lookAhead = difficulty === 'Hard' || difficulty === 'Expert';
 
   for (const c of candidates.slice(0, maxCandidates)) {
+    if (pace.hurry) break;
+    let tried: number | undefined;
     for (const mult of powerMults) {
       const option: Candidate = { ...c, power: Math.min(0.95, c.power * mult) };
-      const res = evaluateShot(balls, legal, option, lookAhead, snooker, nineBall, rules);
+      // Two strokes that both reach the limit are the same stroke.
+      if (option.power === tried) continue;
+      tried = option.power;
+      const res = yield* evaluateShot(balls, legal, option, lookAhead, snooker, nineBall, rules);
       if (res.score > bestScore) {
         bestScore = res.score;
         shot = option;
@@ -231,9 +246,9 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
       const edge = Math.asin(Math.min(1, 1.6 * radius / Math.hypot(dx, dz)));
       for (const offset of [0, -0.33, 0.33, -0.66, 0.66]) {
         const option: Candidate = { angle: Math.atan2(dx, dz) + offset * edge, power: 0.62, cost: 3, target: index };
-        const res = evaluateShot(balls, legal, option, lookAhead, snooker, nineBall, rules);
+        const res = yield* evaluateShot(balls, legal, option, lookAhead, snooker, nineBall, rules);
         if (res.score > bestScore) { bestScore = res.score; shot = option; }
-        if (bestScore > 0) break search;
+        if (bestScore > 0 || pace.hurry) break search;
       }
     }
   }
@@ -243,7 +258,7 @@ export function chooseShot(balls: Ball[], legal: number[], difficulty: Difficult
     const baseAngle = Math.atan2(safeTarget.x - cue.x, safeTarget.z - cue.z);
     for (const offset of [-0.035, 0.035]) {
       const safetyShot: Candidate = { angle: baseAngle + offset, power: 0.24, cost: 2, pocket: undefined, target };
-      const res = evaluateShot(balls, legal, safetyShot, false, snooker, nineBall, rules);
+      const res = yield* evaluateShot(balls, legal, safetyShot, false, snooker, nineBall, rules);
       if (res.valid && res.score > bestScore) {
         bestScore = res.score;
         shot = safetyShot;

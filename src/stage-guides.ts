@@ -17,6 +17,7 @@ export type GuidePlan = {
   target?: number;
   /** The rules do not allow this ball to be hit first. */
   foul: boolean;
+  /** The object ball's arrow. It ends short of a pocket. */
   object?: [Point, Point];
   after?: [Point, Point];
   /** The pocket the object ball is heading for. */
@@ -37,7 +38,7 @@ export function guidePlan(state: TableState): GuidePlan {
   plan.ghost = shot.impact;
   plan.foul = state.legal !== undefined && !state.legal.includes(shot.target);
   // The crystal ball shows the whole way of both balls, so the short guides step aside for it.
-  if (!state.forecast && shot.objectStart && shot.objectEnd) plan.object = [shot.objectStart, shot.objectEnd];
+  if (!state.forecast) plan.object = shot.arrow;
   if (!state.forecast && shot.cueEnd) plan.after = [shot.impact, shot.cueEnd];
   // Called-pocket rings own the pockets when a call is due.
   if (!plan.foul && !state.callEligible) plan.pot = shot.pocket;
@@ -140,19 +141,41 @@ export function paintGuides(ctx: CanvasRenderingContext2D, plan: GuidePlan, pull
   }
   if (plan.after) beam(plan.after, cueColor, .62, [weight * .1, weight * 2.2]);
   if (plan.object) {
-    const [from, to] = plan.object;
-    beam([from, to], plan.foul ? foulColor : objectColor, 1);
-    const [x1, y1] = at(from), [x2, y2] = at(to), run = Math.hypot(x2 - x1, y2 - y1);
-    if (run > 60) {
-      const ux = (x2 - x1) / run, uy = (y2 - y1) / run, size = weight * 3.4;
+    // One soft shape: the line grows out of the ball and ends inside a head with rounded corners.
+    const color = plan.foul ? foulColor : objectColor;
+    const [x1, y1] = at(plan.object[0]), [x2, y2] = at(plan.object[1]), run = Math.hypot(x2 - x1, y2 - y1);
+    const ux = (x2 - x1) / run, uy = (y2 - y1) / run, size = Math.min(weight * 4.2, run * .7), round = size * .3;
+    /** A point of the arrow: so far back from its tip, so far to the side. */
+    const spot = (back: number, side = 0): [number, number] => [x2 - ux * back - uy * side, y2 - uy * back + ux * side];
+    const shaft = () => {
       ctx.beginPath();
-      ctx.moveTo(x2, y2);
-      ctx.lineTo(x2 - ux * size - uy * size * .62, y2 - uy * size + ux * size * .62);
-      ctx.lineTo(x2 - ux * size + uy * size * .62, y2 - uy * size - ux * size * .62);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(...spot(size * .7));
+    };
+    const head = () => {
+      ctx.beginPath();
+      ctx.moveTo(...spot(round / 2));
+      ctx.quadraticCurveTo(...spot(size * .55, size * .2), ...spot(size - round / 2, size * .42));
+      ctx.quadraticCurveTo(...spot(size * .72), ...spot(size - round / 2, -size * .42));
+      ctx.quadraticCurveTo(...spot(size * .55, -size * .2), ...spot(round / 2));
       ctx.closePath();
-      ctx.fillStyle = plan.foul ? foulColor : objectColor;
-      ctx.fill();
-    }
+    };
+    ctx.strokeStyle = alpha('#000000', .22);
+    shaft();
+    ctx.lineWidth = weight * 2.1;
+    ctx.stroke();
+    head();
+    ctx.lineWidth = round + weight * 1.1;
+    ctx.stroke();
+    ctx.strokeStyle = linear(ctx, x1, y1, x2, y2, [[0, alpha(color, .4)], [.4, alpha(color, .95)], [1, alpha(color, .95)]]);
+    shaft();
+    ctx.lineWidth = weight;
+    ctx.stroke();
+    head();
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.lineWidth = round;
+    ctx.fill();
+    ctx.stroke();
   }
   if (plan.ghost) {
     const [x, y] = at(plan.ghost);

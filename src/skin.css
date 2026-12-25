@@ -1112,7 +1112,8 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .avatar-choice[aria-pressed="true"] { border-color: var(--ink-gold); box-shadow: 0 0 0 2px var(--ink-gold), 0 3px 0 2px var(--drop); }
 /* The members hang in a grid large enough to see who they are. */
 .avatar-choice-buttons, .modal-avatar-fieldset .avatar-choice-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px; padding: 4px; }
-.modal-avatar-fieldset .avatar-choice-buttons { max-height: min(44vh, 300px); overscroll-behavior: contain; }
+/* A drag that starts on the portraits goes on to the dialog around them: held back here, the whole dialog felt stuck. */
+.modal-avatar-fieldset .avatar-choice-buttons { max-height: min(44vh, 300px); }
 .avatar-choice-buttons .avatar-choice, .modal-avatar-fieldset .avatar-choice { width: 100%; height: auto; aspect-ratio: 1; padding: 2px; }
 /* Skin tone: six swatches above the portraits, which are all redrawn in the tone chosen. */
 .tone-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; }
@@ -1841,9 +1842,11 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
   .av-eyes { animation: av-blink 5.2s var(--av-delay, 0s) infinite; }
   .av-glow { animation: av-glow 2.4s var(--av-delay, 0s) ease-in-out infinite; }
   .av-glint { animation: av-glint 4.6s var(--av-delay, 0s) ease-in-out infinite; }
-  /* Larger portraits breathe and sway; the small scoreboard ones only blink. */
-  :is(.avatar-choice, .home-portrait, .result-player, .intro-seat) .av-head { animation: av-sway 6.4s var(--av-delay, 0s) ease-in-out infinite; }
-  :is(.avatar-choice, .home-portrait, .result-player, .intro-seat) .av-body { animation: av-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
+  /* Larger portraits breathe and sway; the small scoreboard ones only blink. A picker shows twenty at once, some sixty
+     moving parts that a phone redraws for every frame, so there only the chosen one is alive. */
+  .avatar-choice:not(:hover, :focus-visible, [aria-pressed="true"]) :is(.av-eyes, .av-glow, .av-glint) { animation: none; }
+  :is(.avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]), .home-portrait, .result-player, .intro-seat) .av-head { animation: av-sway 6.4s var(--av-delay, 0s) ease-in-out infinite; }
+  :is(.avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]), .home-portrait, .result-player, .intro-seat) .av-body { animation: av-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
   .player-score.active .av-head { animation: av-sway 3.6s ease-in-out infinite; }
   .avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]) .av-head { animation: av-nod .7s ease-in-out infinite; }
   .result-player.is-winner .av-head { animation: av-cheer .8s ease-in-out infinite; }
