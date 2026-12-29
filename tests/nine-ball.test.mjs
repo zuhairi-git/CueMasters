@@ -138,7 +138,9 @@ test('nine-ball pages are remembered, without challenges or online play', () => 
 
 test('every member in every skin tone is a distinct, well-formed drawing with parts to animate', () => {
   assert.equal(skinTones.length, 6);
-  assert.ok(members.length >= 20, 'saved choices point at members by position, so the list only grows');
+  assert.ok(members.length >= 24, 'saved choices point at members by position, so the list only grows');
+  assert.deepEqual(members.map(member => member.name.slice(4)).slice(0, 24), ['Regular', 'Champion', 'Professor', 'Rookie', 'Shark', 'Captain', 'Maestro', 'Ace', 'Veteran', 'Artist', 'Night Owl', 'Sharpshooter',
+    'Rebel', 'Duchess', 'Gentleman', 'Trickster', 'Wizard', 'Drifter', 'Prodigy', 'Legend', 'Maestra', 'Virtuosa', 'Conductor', 'Impresario'], 'and nobody moves');
   assert.equal(new Set(members.map(member => member.name)).size, members.length, 'every member has a name of their own');
   const ids = [...members.flatMap((_, member) => skinTones.map((_, tone) => avatarId(member, tone))), robotAvatar];
   const drawings = ids.map(avatarArt);
@@ -155,6 +157,8 @@ test('every member in every skin tone is a distinct, well-formed drawing with pa
   }
   assert.equal(avatarArt('missing'), avatarArt('member-1'));
   assert.equal(avatarArt('member-999-tone-1'), avatarArt('member-1'));
+  // What these names wore while the club had twenty members.
+  for (const [name, face] of [['Aino Virtanen', 'member-1-tone-4'], ['Elsa Lindqvist', 'member-13-tone-1'], ['Magnus Holm', 'member-10-tone-5'], ['Lena Brandt', 'member-10-tone-2'], ['Sir Edmund Clarke', 'member-5-tone-6']]) assert.equal(rivalAvatar(name, 'none'), face, name + ' keeps a familiar face');
   for (const name of ['Aino Virtanen', 'Elsa Lindqvist', 'Magnus Holm', 'Lena Brandt', 'Sir Edmund Clarke']) {
     const usual = rivalAvatar(name, 'none');
     for (const taken of ids.slice(0, 40)) {
@@ -167,6 +171,15 @@ test('every member in every skin tone is a distinct, well-formed drawing with pa
   }
 });
 
+test('every member has a name in every language', async () => {
+  const { readdir, readFile } = await import('node:fs/promises'), folder = new URL('../src/locales/', import.meta.url);
+  for (const file of await readdir(folder)) {
+    const words = JSON.parse(await readFile(new URL(file, folder), 'utf8')), names = members.map(({ name }) => words[name]);
+    assert.ok(names.every(Boolean), file);
+    assert.equal(new Set(names).size, members.length, file + ' calls two of them the same');
+  }
+});
+
 test('nobody at the club wears dark parted hair with a moustache, in either drawing', () => {
   const bright = colour => [1, 3, 5].reduce((sum, start, index) => sum + parseInt(colour.slice(start, start + 2), 16) * [.3, .59, .11][index], 0) / 255;
   for (const { name, hair, style, extras = [], mouth } of members) {
@@ -174,7 +187,7 @@ test('nobody at the club wears dark parted hair with a moustache, in either draw
     // Bare-chinned moustaches belong to silver or warm hair, and to people who smile.
     if (extras.includes('moustache') || extras.includes('handlebar')) {
       const [red, , blue] = [1, 3, 5].map(start => parseInt(hair.slice(start, start + 2), 16));
-      assert.ok(bright(hair) > .5 || red - blue > 80, name + ' has dark hair');
+      assert.ok(bright(hair) > .5 || red - blue > 80 || extras.includes('beard'), name + ' has dark hair and a bare chin');
       assert.notEqual(mouth, 'smirk', name);
     }
   }
@@ -190,7 +203,7 @@ test('portraits are painted people with paint of their own, and stay flat cartoo
   for (const id of ids) {
     const svg = avatarArt(id, 'premium');
     assert.equal(avatarArt(id, 'premium'), svg, 'the same portrait is drawn the same way twice');
-    assert.doesNotMatch(svg, /<filter|filter=|<image|<text/, 'softness comes from gradients: twenty of these share a picker');
+    assert.doesNotMatch(svg, /<filter|filter=|<image|<text/, 'softness comes from gradients: two dozen of these share a picker');
     assert.ok(svg.length < 32000, id + ' is ' + svg.length + ' characters');
     const made = [...svg.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
     const used = new Set([...svg.matchAll(/url\(#([^)]+)\)/g)].map(match => match[1]));
@@ -230,7 +243,7 @@ test('the paint of a portrait is kept once for the page, outside the portraits t
   } finally { globalThis.document = before; }
 });
 
-test('a picker draws its twenty faces when it shows, not while its dialog is shut', async () => {
+test('a picker draws its faces when it shows, not while its dialog is shut', async () => {
   const element = () => ({ style: { setProperty() {} }, children: [], innerHTML: '', setAttribute(name, value) { this[name] = value; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; }, before() {} });
   const before = globalThis.document;
   let show;

@@ -1,5 +1,5 @@
 // The club members as people: small painted portraits lit by one lamp, up and to the left. No filters
-// (twenty of these share a picker and their parts move): softness comes from sprays, ellipses filled
+// (two dozen of these share a picker and their parts move): softness comes from sprays, ellipses filled
 // with a gradient that fades out, and hair and beards are combed strand by strand between guide curves.
 // Skin only ever takes its colours from the tone, so any member can be worn in any of them.
 import type { Extra, Face, Member, SkinTone } from './avatar-art';
@@ -449,7 +449,9 @@ function hairInFront(box: Paintbox, look: Member, c: number) {
         [e + .5, 41, e - 3.8, 20, ox, oy, tx, ty], [e + 2, 33, e - 1, 18, ox + 3, oy + 4, tx, ty], [e + 6, 25.4, e + 7, 18, 44, 9.6, tx, ty], [44, 21.4, 45, 17, 49, 11, tx, ty],
         [54, 21.2, 55, 17, 57, 13, tx, ty], [f - 7, 24.6, f - 7, 18, 63, 13, tx, ty], [f - 2.4, 31, f - .4, 21, 67, 10, tx, ty], [f - .4, 41, f + 3, 22, f - 6, 3, tx, ty],
       ];
-      return tress(box, hair, body, guides, 44, [.3, .56]);
+      // One lock over the far brow has gone grey before the rest.
+      const lock = look.temples && box.spray(look.temples, 57.4, 16, 2.6, 7.4, .55, 8) + line(comb([[54.4, 21.2, 55, 17, 55, 13, tx, ty], [60, 22.4, 61, 17, 58.6, 12, tx, ty]], 15, .01, .92, 5), look.temples, .5, .9);
+      return tress(box, hair, body, guides, 44, [.3, .56], 1, 0, lock);
     }
     case 'side': {
       const body = at`M${e + .4} 43C${e - 2.4} 27 ${e + 2} 9.6 48 8C62 6.6 ${100 - e + 2.6} 24 ${100 - e - .4} 43C${100 - e - 1} 38 ${100 - e - 1.6} 34 ${100 - e - 3} 30C${100 - e - 6} 24.4 58 23 50 21.6 45 20.4 41 18.6 39.4 16.6 38 21 ${e + 4.4} 25.6 ${e + 2.8} 31 ${e + 2} 35 ${e + 1} 39 ${e + .4} 43Z`;

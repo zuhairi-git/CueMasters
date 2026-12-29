@@ -1,7 +1,8 @@
 // Sculpted people on the page. Every drawing of someone in the roster carries a mark (roster.ts); here the marks are
-// found, wherever and whenever they appear, and the drawing gives way to layers of canvas in the same box.
+// found, wherever and whenever they appear, and give way to layers of canvas in the same box. Until then the drawing is
+// covered by a silhouette (person-wait in skin.css), or a player would see one person turn into another.
 // Any element with data-person and data-use will do as a mark, so a later poster only has to place two of them.
-import { avatarId, members, parseAvatar } from '../avatar-art';
+import { avatarId, members, parseAvatar, rivalAvatar, robotAvatar } from '../avatar-art';
 import { experience } from '../experience';
 import { deviceProfile, resolveGraphics, type DeviceProfile, type GraphicsLevel } from '../graphics-quality';
 import { onAvatarChange, playerAvatar } from '../player-avatars';
@@ -11,6 +12,8 @@ import { createPeople, type Draughtsman, type Layers, type Mark, type People, ty
 import type { Packed, PackedPerson, Use } from './contract';
 import { artVersion, drawn, rivalKey, roster } from './roster';
 import { openShelf } from './shelf';
+import { wallOf } from './walls';
+import { world } from '../worlds';
 
 export interface Sheets extends Layers { body: CanvasImageSource; face: CanvasImageSource; blink: CanvasImageSource }
 
@@ -42,7 +45,7 @@ export async function unpack({ body, face, blink, region }: PackedPerson): Promi
   return { width: body.width, height: body.height, region, bytes: 4 * (2 * body.width * body.height + blink.width * blink.height), body: one, face: two, blink: three };
 }
 
-/** The layers of one person, as large as the box they are put in. Rivals never blinked, and still do not. */
+/** The layers of one person, as large as the box they are put in. Members and the robot blink; rivals never did. */
 export function figure({ width, height, region, body, face, blink }: Sheets, { key, use }: Person, delay = '') {
   const layer = (source: CanvasImageSource, w: number, h: number, name: string) => {
     const sheet = canvas(w, h, context => context.drawImage(source, 0, 0, w, h));
@@ -56,7 +59,7 @@ export function figure({ width, height, region, body, face, blink }: Sheets, { k
   if (delay) person.style.setProperty('--av-delay', delay);
   head.className = 'person-head av-head';
   head.append(layer(face, width, height, 'person-face'));
-  if (key.startsWith('member-')) {
+  if (key.startsWith('member-') || key === robotAvatar) {
     const [x, y, w, h] = region, lids = layer(blink, w, h, 'person-lids');
     lids.style.left = x / width * 100 + '%';
     lids.style.top = y / height * 100 + '%';
@@ -85,6 +88,12 @@ export function watchPage(people: Pick<People<Sheets>, 'seen' | 'moved'>, root: 
       key: element.dataset.person!, use: element.dataset.use as Use,
       onPage: () => element.isConnected,
       visible: () => !sight || insight.has(element),
+      wait(waiting) {
+        const [edge, lit] = wallOf(mark.key);
+        element.style.setProperty('--wall', edge);
+        element.style.setProperty('--wall-lit', lit);
+        element.classList.toggle('person-wait', waiting);
+      },
       dress(layers, fade) {
         sight?.unobserve(element);
         const person = figure(layers, mark, element.style.getPropertyValue('--av-delay'));
@@ -130,13 +139,15 @@ const idle = (job: () => void) => {
 
 let people: People<Sheets> | undefined, rival: number | undefined;
 
-/** The player and the next rival first; when there is time, the other rivals and the faces the player can pick. */
+/** The player, the next rival and the computer first; when there is time, the second player, the champions of the
+    cities, the other rivals and the members the player can pick, in the tone they are shown in. */
 function plan() {
   const mine = playerAvatar(0), tone = parseAvatar(mine)!.tone;
+  const both = (key: string): Person[] => [{ key, use: 'avatar' }, { key, use: 'face' }];
   const boss = (seat: number): Person[] => (['portrait', 'avatar', 'face'] as const).map(use => ({ key: rivalKey(experience, seat), use }));
   people?.expect(
-    [{ key: mine, use: 'avatar' }, { key: mine, use: 'face' }, ...rival === undefined ? [] : boss(rival)],
-    [...bossSpecs.flatMap((_, seat) => boss(seat)), ...members.map((_, member): Person => ({ key: avatarId(member, tone), use: 'avatar' }))],
+    [...both(mine), ...rival === undefined ? [] : boss(rival), ...both(robotAvatar)],
+    [...both(playerAvatar(1)), ...Object.values(world.finals).flatMap(({ champion }) => both(rivalAvatar(champion, mine))), ...bossSpecs.flatMap((_, seat) => boss(seat)), ...members.map((_, member): Person => ({ key: avatarId(member, tone), use: 'avatar' }))],
   );
 }
 export function expectRival(seat: number) {

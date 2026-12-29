@@ -19,9 +19,10 @@ const snapshotName = 'cue-master-progress';
 
 /**
  * What stays on this device: the page the app was on, this module's own bookkeeping, and choices that
- * belong to the screen rather than the player (TV mode, graphics level, orientation, the season override).
+ * belong to the screen rather than the player (TV mode, graphics level, orientation, the season override,
+ * whether it can sculpt people).
  */
-const deviceOnly = /^(?:(?:cartoon|neon|arena):)?(?:cue-master-page$|cue-master-cloud-|billiard-tv$|billiard-graphics$|cue-master-orientation$|cue-master-season$)/;
+const deviceOnly = /^(?:(?:cartoon|neon|arena):)?(?:cue-master-page$|cue-master-cloud-|billiard-tv$|billiard-graphics$|cue-master-orientation$|cue-master-season$|cue-master-people$)/;
 /** Keys that mean the player has made progress, not just changed a setting. */
 const progressKey = /career|circuit|challenge|profile|daily|weekly|session|game-v1/;
 

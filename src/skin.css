@@ -1859,13 +1859,17 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 .person[data-use="face"] .person-head { transform-origin: 50% 92%; }
 .person-body { transform-origin: 50% 0; }
 .person-lids { position: absolute; opacity: 0; }
+/* Someone who is still being sculpted: their own wall, and before it nobody in particular. */
+.person-wait { background: url("./art/someone.svg") 50% 0 / cover no-repeat, radial-gradient(circle at 50% 40%, var(--wall-lit), var(--wall) 74%); }
+.person-wait[data-use="face"] { background-position: 50% 15%, 0 0; background-size: 142% auto, auto; }
+.person-wait > * { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .av-eyes { animation: av-blink 5.2s var(--av-delay, 0s) infinite; }
   .person-lids { animation: person-blink 5.2s var(--av-delay, 0s) infinite; }
   .person > svg { animation: person-leave .35s ease-out forwards; }
   .av-glow { animation: av-glow 2.4s var(--av-delay, 0s) ease-in-out infinite; }
   .av-glint { animation: av-glint 4.6s var(--av-delay, 0s) ease-in-out infinite; }
-  /* Larger portraits breathe and sway; the small scoreboard ones only blink. A picker shows twenty at once, some sixty
+  /* Larger portraits breathe and sway; the small scoreboard ones only blink. A picker shows two dozen at once, some seventy
      moving parts that a phone redraws for every frame, so there only the chosen one is alive. */
   .avatar-choice:not(:hover, :focus-visible, [aria-pressed="true"]) :is(.av-eyes, .av-glow, .av-glint) { animation: none; }
   .avatar-choice:not(:hover, :focus-visible, [aria-pressed="true"]) .person-lids { animation: none; }

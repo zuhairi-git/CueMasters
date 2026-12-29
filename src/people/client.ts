@@ -7,10 +7,12 @@ import type { Shelf } from './shelf';
 export interface Layers { width: number; height: number; region: readonly number[]; bytes: number }
 export interface Person { key: string; use: Use }
 
-/** A place on the page that still shows today's drawing of a person. */
+/** A place on the page where a person is still a drawing. */
 export interface Mark<L extends Layers = Layers> extends Person {
   onPage(): boolean;
   visible(): boolean;
+  /** True: nobody in particular is seen, as someone is on the way. False: the drawing it is. */
+  wait(waiting: boolean): void;
   /** Puts the sculpture in the drawing's place, with a short cross-fade if `fade`. */
   dress(layers: L, fade: boolean): void;
 }
@@ -63,6 +65,10 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   let stopped = refused, playing = false, hidden = false;
 
   const marks = new Set<Mark<L>>();
+  /** Those that show the drawing after all. While one is in sight it stays, so that nobody turns into somebody else. */
+  const painted = new Set<Mark<L>>();
+  /** Marks of the lobby that a match found waiting. They wait again when it is over. */
+  const carried = new Set<Mark<L>>();
   const memory = new Map<string, L>(), room = quality.low ? 8e6 : 32e6;
   const looking = new Map<string, Promise<L | undefined>>();
   /** Not on the device; could not be drawn; and done with, for people nobody has asked for yet. */
@@ -73,8 +79,8 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   let busy: Person | undefined, sent = false, asking = false, leisure = false;
   let alarm: number | undefined, leaving: number | undefined;
 
-  /** The art each person wears in this match: pictures, or none for today's drawing. Settled when they first appear. */
-  const seats = new Map<string, Partial<Record<Use, L>>>();
+  /** The art each person wears in this match: pictures, or none for today's drawing. Settled soon after they first appear. */
+  const seats = new Map<string, { art: Partial<Record<Use, L>>; settled: boolean }>();
   let match = 0;
 
   const idOf = ({ key, use }: Person) => [key, use, quality.widths[use], quality.preset].join(':');
@@ -107,38 +113,53 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
     return search;
   }
 
-  function dress(mark: Mark<L>, layers: L, fade: boolean) {
-    marks.delete(mark);
-    // A browser that has no canvas left to give keeps the drawing.
-    try { mark.dress(layers, fade && mark.visible()); } catch {}
+  function forget(mark: Mark<L>) {
+    for (const set of [marks, painted, carried]) set.delete(mark);
   }
-  /** Lays out whatever is ready, and goes on with the next person. */
-  function refresh() {
+  function paint(mark: Mark<L>) {
+    if (painted.has(mark)) return;
+    painted.add(mark);
+    mark.wait(false);
+  }
+  function dress(mark: Mark<L>, layers: L, fade: boolean) {
+    forget(mark);
+    // A browser that has no canvas left to give keeps the drawing.
+    try { mark.dress(layers, fade && mark.visible()); } catch { mark.wait(false); }
+  }
+  /** Nobody will come: there is no sculpture on the device, and none will be made. */
+  const vain = (person: Person) => (stopped || spoilt.has(idOf(person))) && absent.has(idOf(person));
+  /** Lays out whatever is ready, and goes on with the next person. `all`: the drawings of a match may go as well. */
+  function refresh(all = false) {
     for (const mark of [...marks]) {
-      if (!mark.onPage()) { marks.delete(mark); continue; }
-      const layers = playing ? undefined : recall(mark);
+      if (!mark.onPage()) { forget(mark); continue; }
+      if (playing) continue;
+      const layers = !all && painted.has(mark) && mark.visible() ? undefined : recall(mark);
       if (layers) dress(mark, layers, true);
+      else if (vain(mark)) paint(mark);
+      else if (painted.has(mark) && !stopped && !mark.visible()) { painted.delete(mark); mark.wait(true); }
     }
     void step();
   }
 
   /** In a match a person appears as they are at that moment, and stays so until it is over. */
   function seat(mark: Mark<L>) {
-    const { key } = mark, settled = seats.get(key);
+    const { key } = mark, place = seats.get(key);
     const wear = (art: Partial<Record<Use, L>>, one: Mark<L>) => {
       const layers = art[one.use] ?? (one.use === 'portrait' ? undefined : art.avatar ?? art.face);
-      if (layers) dress(one, layers, false);
+      if (layers) dress(one, layers, false); else paint(one);
     };
-    if (settled) { wear(settled, mark); return; }
+    if (place?.settled) { wear(place.art, mark); return; }
+    if (!painted.has(mark)) mark.wait(true);
+    if (place) return;
     const uses = seatUses.map(use => ({ key, use })), art: Partial<Record<Use, L>> = {};
     const settle = () => {
-      seats.set(key, { ...art });
+      seats.set(key, { art: { ...art }, settled: true });
       for (const one of [...marks]) if (one.key === key) wear(art, one);
     };
     for (const one of uses) art[one.use] = recall(one);
     if (uses.every(one => art[one.use] || absent.has(idOf(one)))) { settle(); return; }
     const now = match;
-    seats.set(key, {});
+    seats.set(key, { art, settled: false });
     const wait = (turns: number, over: () => void) => { if (turns) parts.later(() => wait(turns - 1, over), seatTurn); else over(); };
     void Promise.race([
       Promise.all(uses.map(async one => { art[one.use] = await look(one); })),
@@ -147,9 +168,11 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   }
 
   function pick() {
-    const here = [...marks].filter(mark => mark.onPage() && !spoilt.has(idOf(mark)));
+    // A drawing that stays for as long as it is in sight asks for its person only once.
+    const here = [...marks].filter(mark => mark.onPage() && !spoilt.has(idOf(mark)) && !(painted.has(mark) && done.has(idOf(mark)) && mark.visible()));
     const open = (person: Person) => !done.has(idOf(person)) && !spoilt.has(idOf(person)) && !memory.has(idOf(person));
-    const first = here.find(mark => mark.visible());
+    const sight = here.filter(mark => mark.visible());
+    const first = sight.find(({ key }) => soon.some(person => person.key === key)) ?? sight[0];
     if (first || quality.low) return first && { person: first, idle: false };
     const next = soon.find(open);
     if (next) return { person: next, idle: false };
@@ -246,6 +269,7 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
     watch();
     dismiss();
     if (forGood) parts.verdict.write('unable');
+    refresh();
   }
 
   return {
@@ -255,16 +279,18 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
       marks.add(mark);
       if (playing) {
         // The scoreboard is built anew with every shot: what is gone must not pile up until the match is over.
-        for (const one of marks) if (!one.onPage()) marks.delete(one);
+        for (const one of marks) if (!one.onPage()) forget(one);
         seat(mark);
         return;
       }
       const layers = recall(mark);
-      if (layers) dress(mark, layers, false);
-      else void look(mark).then(refresh);
+      if (layers) { dress(mark, layers, false); return; }
+      painted.delete(mark);
+      mark.wait(true);
+      void look(mark).then(() => refresh());
     },
     /** Something came into sight or left it. */
-    moved() { void step(); },
+    moved() { refresh(); },
     /** True from the first moment of a match to its result. */
     play(live: boolean) {
       if (live === playing) return;
@@ -272,7 +298,17 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
       match++;
       seats.clear();
       watch();
-      refresh();
+      // What is carried into a match is settled as well: a silhouette would stay one until the end.
+      if (live) for (const mark of [...marks]) {
+        const layers = recall(mark);
+        if (layers) dress(mark, layers, false);
+        else if (painted.has(mark) && mark.visible()) seat(mark);
+        else { paint(mark); carried.add(mark); }
+      } else {
+        for (const mark of carried) if (!stopped && painted.delete(mark)) mark.wait(true);
+        carried.clear();
+      }
+      refresh(true);
     },
     hide(away: boolean) {
       hidden = away;

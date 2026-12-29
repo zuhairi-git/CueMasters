@@ -2,10 +2,14 @@
 import type { Use } from './contract';
 
 /** Raise it whenever a picture changes: every device then throws the old ones away and draws its own again. */
-export const artVersion = 1;
+export const artVersion = 2;
 
-/** Rivals by key ("premium-0"), and members either in one tone ("member-7-tone-2") or in all of them ("member-7"). */
-export const roster: readonly string[] = [];
+/** Rivals by key ("premium-0"), members either in one tone ("member-7-tone-2") or in all of them ("member-7"), and the robot. */
+export const roster: readonly string[] = [
+  ...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => world + '-' + seat)),
+  ...Array.from({ length: 24 }, (_, member) => 'member-' + (member + 1)),
+  'robot',
+];
 
 export const inRoster = (list: readonly string[], key: string) => list.includes(key) || list.includes(key.replace(/-tone-\d+$/, ''));
 export const drawn = (key: string) => inRoster(roster, key);

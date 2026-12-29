@@ -94,7 +94,7 @@ const dark = '#241a1c';
 /** Saved choices point at a member by position ("member-1" is the first), so only ever add to the end. */
 export const members: readonly Member[] = [
   { name: 'The Regular', bg: ['#17594f', '#2c9482'], hair: '#3b2a21', style: 'crop', eyes: brown, outfit: 'shirt', cloth: '#e7b54a', trim: '#fff6dc', accent: '#7a4b00', mouth: 'smile', ball: 1, tilt: -1.5, face: { cheek: 19.4, jaw: 16.4, chin: 6.4, brows: 1.1 } },
-  { name: 'The Champion', bg: ['#6e1f33', '#ad4159'], hair: '#1d1a23', style: 'long', eyes: hazel, outfit: 'waistcoat', cloth: '#1f2433', trim: '#f4f1ea', accent: '#d9a94a', mouth: 'grin', ball: 8, extras: ['earrings', 'bow'], woman: true, lips: '#a8283c', tilt: 2, face: { cheek: 18.6, chin: 3.4, eyes: 1.06 } },
+  { name: 'The Champion', bg: ['#6e1f33', '#ad4159'], hair: '#1d1a23', style: 'long', eyes: hazel, outfit: 'jacket', cloth: '#1f2433', trim: '#f4f1ea', accent: '#d9a94a', mouth: 'grin', ball: 8, extras: ['earrings', 'bow'], woman: true, lips: '#b02a42', tilt: 2.5, face: { cheek: 18.8, jaw: 13.4, chin: 3.4, foot: 63.6, nose: 3.4, eyes: 1.12 } },
   { name: 'The Professor', bg: ['#243c66', '#4a6fae'], hair: '#a7afb8', brow: '#7d848e', style: 'side', eyes: blue, outfit: 'jacket', cloth: '#5a4632', trim: '#e9eef6', accent: '#8a2b3a', mouth: 'smile', ball: 3, extras: ['glasses', 'moustache', 'tie'], age: 2, frame: '#4a2c18', tweed: true, face: { cheek: 18.4, jaw: 14.8, chin: 5, foot: 66.5, nose: 4.6, eyes: .9 } },
   { name: 'The Rookie', bg: ['#2b6e3a', '#5cab68'], hair: '#c4552c', style: 'cap', eyes: green, outfit: 'hoodie', cloth: '#3567d6', trim: '#cfe0ff', accent: '#ffffff', hat: '#d63d3d', mouth: 'grin', ball: 9, extras: ['freckles'], tilt: -3, face: { cheek: 18.8, jaw: 14.6, chin: 4.8, foot: 64.4, nose: 3.9, eyes: 1.12, brows: .75 } },
   { name: 'The Shark', bg: ['#1b2a45', '#375688'], hair: '#15131a', style: 'fedora', eyes: dark, outfit: 'jacket', cloth: '#22262f', trim: '#f4f1ea', accent: '#c2253b', hat: '#2b303b', mouth: 'smirk', ball: 5, extras: ['shades', 'tie', 'stubble'], age: 1, tilt: 1.5, face: { cheek: 19.6, jaw: 17.4, chin: 7.6, foot: 66, brows: 1.2 } },
@@ -113,6 +113,10 @@ export const members: readonly Member[] = [
   { name: 'The Drifter', bg: ['#453b2c', '#847454'], hair: '#3d2a1e', style: 'band', eyes: hazel, outfit: 'tee', cloth: '#e9dcc0', trim: '#8a5f1e', accent: '#d63d3d', mouth: 'smile', ball: 3, extras: ['goatee', 'cue'], age: 1, tilt: 2, face: { cheek: 19, jaw: 15.8, foot: 66, eyes: .86, brows: 1.05 } },
   { name: 'The Prodigy', bg: ['#0f5472', '#3698c2'], hair: '#241a28', style: 'bob', eyes: brown, outfit: 'shirt', cloth: '#f4f1ea', trim: '#dbe6fb', accent: '#e0457b', mouth: 'smile', ball: 2, extras: ['glasses', 'bow'], woman: true, frame: '#7a2338', tilt: 2.5, face: { cheek: 18.6, jaw: 14, chin: 3.8, foot: 63.2, nose: 3.3, eyes: 1.14, brows: 1.2 } },
   { name: 'The Legend', bg: ['#54400f', '#a8842a'], hair: '#f0ece2', brow: '#8f8a80', style: 'quiff', eyes: blue, outfit: 'jacket', cloth: '#f4f1ea', trim: '#1f2433', accent: '#d9a94a', mouth: 'smirk', ball: 0, extras: ['tie', 'stubble'], age: 2, tilt: -2, face: { cheek: 19, jaw: 16.6, chin: 7, foot: 66.4, nose: 4.5, eyes: .88, brows: 1.05 } },
+  { name: 'The Maestra', bg: ['#0f4650', '#2b8c96'], hair: '#3a1b25', temples: '#cfc6ca', style: 'bun', eyes: brown, outfit: 'jacket', cloth: '#0f7350', trim: '#f6ead6', accent: '#d9a94a', mouth: 'grin', ball: 6, extras: ['earrings'], woman: true, age: 1, lips: '#a8243a', tilt: 3, face: { cheek: 18.8, jaw: 13.6, chin: 3.6, eyes: 1.08 } },
+  { name: 'The Virtuosa', bg: ['#8a560c', '#dba238'], hair: '#c6c2cf', brow: '#8b8494', style: 'swept', eyes: '#4a4478', outfit: 'jacket', cloth: '#5b2c86', trim: '#f3e8dc', accent: '#7a45ab', mouth: 'smile', ball: 12, extras: ['earrings'], woman: true, age: 2, lips: '#a3203f', tilt: -2.5, face: { cheek: 17.8, jaw: 12.8, chin: 3.4, foot: 65.8, nose: 3.8, eyes: .96, brows: .85 } },
+  { name: 'The Conductor', bg: ['#4e0f1c', '#a02c3e'], hair: '#46291b', brow: '#301c15', temples: '#c6bcb1', style: 'swept', eyes: '#3a4a30', outfit: 'jacket', cloth: '#1d1b24', trim: '#f8f3ea', accent: '#fffaf0', mouth: 'grin', ball: 8, extras: ['bow'], age: 1, tilt: -3, face: { cheek: 19.6, jaw: 16.2, chin: 6.2, foot: 65.4, nose: 4.2, eyes: 1.04, brows: 1.2 } },
+  { name: 'The Impresario', bg: ['#14234f', '#3a5cae'], hair: '#40312d', brow: '#3a2c29', temples: '#b9b0a8', style: 'fedora', eyes: brown, outfit: 'jacket', cloth: '#b58a54', trim: '#f3ece2', accent: '#1d6a4c', hat: '#7a2036', mouth: 'grin', ball: 14, extras: ['beard', 'handlebar', 'tie'], age: 2, tilt: -1.5, face: { cheek: 20, jaw: 17, chin: 6.4, nose: 5, eyes: .9, brows: 1.2 } },
 ];
 
 // The 44 portraits drawn before skin tones existed each had a fixed skin. A saved "illustrated-N"
@@ -152,11 +156,14 @@ export function avatarArt(id: string, world: Experience = experience) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" focusable="false" style="--av-delay:-${delay.toFixed(2)}s">${art}</svg>`;
 }
 
+/** A name keeps the face it was given when the club had twenty members. */
+const named = 20;
+
 /** A stable portrait for a named rival or online opponent: never the member the player wears. */
 export function rivalAvatar(name: string, taken: string) {
   let hash = 0;
   for (const letter of name) hash = (hash * 31 + letter.codePointAt(0)!) % 9973;
   const mine = parseAvatar(taken)?.member;
-  const member = hash % members.length;
-  return avatarId(member === mine ? (member + 1) % members.length : member, Math.floor(hash / members.length) % skinTones.length);
+  const member = hash % named;
+  return avatarId(member === mine ? (member + 1) % named : member, Math.floor(hash / named) % skinTones.length);
 }

@@ -1,4 +1,4 @@
-import { avatarArt, avatarId, members, parseAvatar, skinTones } from './avatar-art';
+import { avatarArt, avatarId, members, parseAvatar, robotAvatar, skinTones } from './avatar-art';
 import { experience } from './experience';
 import { t } from './i18n';
 import type { Use } from './people/contract';
@@ -89,7 +89,7 @@ export function renderAvatarChoices(container: HTMLElement, getSeat: () => numbe
     button.onclick = () => setPlayerAvatar(getSeat(), 'member-' + (member + 1));
     return button;
   });
-  // Twenty painted faces are real work, and most pickers sit in dialogs that stay shut: one is drawn when it shows.
+  // Two dozen faces are real work, and most pickers sit in dialogs that stay shut: one is drawn when it shows.
   let drawnTone = -1, onShow = !('IntersectionObserver' in globalThis);
   function syncPressed() {
     const current = selections[getSeat()] ?? selections[0];
@@ -160,6 +160,7 @@ const hung = new Map<string, string>();
 export function avatarMarkup(id: string, use: Use = 'avatar') {
   let markup = hung.get(id);
   if (!markup) hung.set(id, markup = `<span class="avatar-illustration" aria-hidden="true">${pourPaint(avatarArt(id))}</span>`);
-  const who = experience === 'cartoon' ? undefined : parseAvatar(id);
-  return who ? marked(markup, avatarId(who.member, who.tone), use) : markup;
+  if (experience === 'cartoon') return markup;
+  const who = parseAvatar(id);
+  return who || id === robotAvatar ? marked(markup, who ? avatarId(who.member, who.tone) : id, use) : markup;
 }

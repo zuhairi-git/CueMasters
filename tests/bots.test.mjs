@@ -27,6 +27,9 @@ test('the roster has 1000 distinct, stable house players with faces and personal
     assert.ok(styleIds.includes(bot.style));
     assert.ok(bot.skill > 0 && bot.skill < 1);
   }
+  // A house player keeps their face: only every sixth moved, to those who joined the club later.
+  assert.deepEqual(roster.slice(0, 5).map(bot => bot.avatar), ['member-13-tone-2', 'member-18-tone-1', 'member-6-tone-1', 'member-12-tone-4', 'member-7-tone-1']);
+  for (const [place, bot] of roster.entries()) assert.equal(parseAvatar(bot.avatar).member >= 20, place % 6 === 5, bot.name);
   // Every portrait, tone and personality is in use, and every computer level is represented.
   assert.equal(new Set(roster.map(bot => parseAvatar(bot.avatar).member)).size, members.length);
   assert.equal(new Set(roster.map(bot => parseAvatar(bot.avatar).tone)).size, skinTones.length);
@@ -120,6 +123,7 @@ test('a player left alone in a city queue gets a bot, plays it, and moves on the
   // Leaving frees the bot; walking out of the next bot match mid-game concedes it.
   send({ type: 'leave' });
   await next('left');
+  send({ type: 'profile', name: 'Human', avatar: 'member-24-tone-6' });
   send({ type: 'city-queue', city: 'helsinki' });
   await next('city-waiting');
   const second = await next('paired');
@@ -127,6 +131,7 @@ test('a player left alone in a city queue gets a bot, plays it, and moves on the
   await next('left');
   assert.equal(league.profile(playerId).losses, 1);
   assert.ok(league.profile(second.peerId).wins >= 1);
+  assert.equal(league.profile(playerId).avatar, 'member-24-tone-6', 'the newest member is a portrait like any other');
 });
 
 test('each game has its own city queue, and an invite plays its host\'s game', { timeout: 10000 }, async t => {

@@ -23,7 +23,7 @@ test('the cloud save carries progress in every world and leaves device-only keys
     'billiard-career-v1': '{"club":1}', 'cartoon:billiard-career-v1': '{"toon":1}', 'cue-master-profile-v1': '{}',
     'billiard-player-name': 'Ali', 'cue-master-experience': 'neon',
     'cue-master-page': 'x', 'cartoon:cue-master-page': 'x', 'billiard-tv': '1', 'billiard-graphics': 'High',
-    'cue-master-orientation': 'any', 'cue-master-season': 'winter', 'cue-master-cloud-synced': '5',
+    'cue-master-orientation': 'any', 'cue-master-season': 'winter', 'cue-master-cloud-synced': '5', 'cue-master-people': '2:unable',
   });
   assert.deepEqual(Object.keys(cloud.collectEntries(local)).sort(),
     ['billiard-career-v1', 'billiard-player-name', 'cartoon:billiard-career-v1', 'cue-master-experience', 'cue-master-profile-v1']);

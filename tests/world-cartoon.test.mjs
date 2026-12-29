@@ -32,6 +32,15 @@ const { t, translate } = await loadSource('i18n');
 const { ballArtwork } = await loadSource('svg-ball');
 const { cueArtwork } = await loadSource('svg-cue');
 
+test('everyone in Toon Town stays flat: nobody waits for a sculpture, the robot included', async () => {
+  const { avatarMarkup, robotAvatar } = await loadSource('player-avatars'), { bossFace, bossPortrait } = await loadSource('showdown-art');
+  const { avatarId, members } = await loadSource('avatar-art');
+  for (const markup of [avatarMarkup(robotAvatar), ...members.map((_, member) => avatarMarkup(avatarId(member, member % 6), 'face')), bossFace('cartoon', 1, 'x'), bossPortrait('cartoon', 1, 'x')]) {
+    assert.doesNotMatch(markup, /data-person|person-wait/);
+    wellFormed(markup, 'a flat person');
+  }
+});
+
 test('Toon Town starts from nothing and never touches the club\'s progress', () => {
   assert.equal(experience, 'cartoon');
   assert.equal(world.paint.style, 'flat');

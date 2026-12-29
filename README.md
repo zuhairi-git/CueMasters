@@ -209,7 +209,7 @@ Magic is there in Training, Quick Play and Computer Career. Online games, challe
 ## Showdown
 
 A ladder of five boss duels in every world, on the pool table (`src/showdown.ts`). The bosses are the
-champions of the five cities, each with a portrait (`src/showdown-art.ts`), a favourite power and a temper.
+champions of the five cities, each with a face of their own (see [The people](#the-people)), a favourite power and a temper.
 
 - Both sides have health. Pot any of the nine balls, in any order, to hurt the other player; each pot in the
   same visit hits harder, trick shots add extra, and clearing the rack pays a bonus and racks again.
@@ -230,19 +230,27 @@ champions of the five cities, each with a portrait (`src/showdown-art.ts`), a fa
   The first win over a boss pays the most coins and opens the next one.
 - `src/showdown-hud.ts` draws the bars, the power row and the marks. A duel is saved with the match.
 
-## Sculpted people
+## The people
 
-The rivals of the club, the arcade and the arena and the club's members can be small 3D sculptures, drawn by the
-game itself on the player's device; Toon Town keeps its flat people. `src/people/contract.ts` says what the art hands over,
-`cast.ts` holds the art, and `roster.ts` names everyone in it (the page reads only that list) and carries `artVersion`:
-**raise it whenever a picture changes**.
+Everyone the player meets is a grown-up with a face of their own: the fifteen rivals of the club, the arena and the
+arcade, the club's twenty-four members, each in six skin tones, and the computer's robot. They are clay sculptures under
+warm lamps. There are no picture files: the game models, lights and draws them itself on the player's device. Toon Town
+keeps its flat cartoons, robot and members included.
 
-- The SVG portraits are always there first. The page swaps in the layers when they are ready (`page.ts`), never during
-  a match: a seat keeps the art it sat down in.
-- `client.ts` decides who is drawn next, one person at a time in a worker (`people.worker.ts`), and nobody during a
-  match or behind a hidden page. TV mode and Low graphics draw only the people in sight, small.
+`src/people/contract.ts` says what the art hands over, `cast.ts` holds the art, `roster.ts` names everyone in it (the page
+reads only that list) and carries `artVersion`: **raise it whenever a picture changes**. Who the members are, for the
+picker, the languages and the drawings, is in `src/avatar-art.ts`. Saved choices are positions, so a new member only ever
+goes to the end, and into `roster.ts`, `server/bots.mjs` and all nine locales.
+
+- The first time, a calm silhouette before the person's own wall (`walls.ts`) holds the place until the sculpture fades in.
+  The SVG portraits are for Toon Town and for devices that cannot draw sculptures, so nobody turns into somebody else.
+- Nobody changes during a match: a seat keeps the art it sat down in, an SVG portrait if the sculpture was not ready.
+- `client.ts` decides who is drawn next, one person at a time in a worker (`people.worker.ts`): whoever is in sight, the
+  player and the next rival before the others; then the computer; the rest in spare time, members only in the tone they
+  are shown in. Nobody is drawn during a match or behind a hidden page. TV mode and Low graphics draw only the people in
+  sight, small.
 - Finished people are kept in IndexedDB (`shelf.ts`). A device that needs more than 20 seconds for its first person,
-  or cannot do it at all, keeps the SVG portraits until the next `artVersion`.
+  or cannot do it at all, shows the SVG portraits until the next `artVersion`. That finding stays on the device.
 
 ## Progress, daily play and Pocket Rush
 

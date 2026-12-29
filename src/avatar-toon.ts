@@ -1,5 +1,5 @@
 // Toon Town's club members: the deliberate cartoon. Flat layers only, no gradients and no ids. The
-// other worlds paint the same twenty characters as people (see avatar-portrait.ts).
+// other worlds paint the same characters as people (see avatar-portrait.ts).
 import type { Extra, Member, Mouth, SkinTone } from './avatar-art';
 
 const face = 'M29 43C29 27 38.5 19 50 19s21 8 21 24c0 15-9.5 25-21 25S29 58 29 43Z';
@@ -36,7 +36,8 @@ function hairBehind({ style, hair, accent, hat = accent }: Member) {
 /** Hair, hats and scarves that sit over the forehead. */
 function hairInFront({ style, hair, accent, hat = accent, temples = hair }: Member) {
   switch (style) {
-    case 'crop': case 'bun': case 'pony': return `<path d="${cropHair}" fill="${hair}"/>` + crownShine;
+    case 'crop': case 'bun': case 'pony': return `<path d="${cropHair}" fill="${hair}"/>` + crownShine
+      + (style === 'bun' && temples !== hair ? `<path d="M52.5 14.6C56.5 19 58 24 57.5 29.8L64.4 31C64.4 24.5 61.5 18.4 57.4 15.4Z" fill="${temples}"/>` : '');
     case 'side': return `<path d="M28 45C25 25 37 13.5 51 13.5S75 25 72 45C71.5 39 70 35 67.5 32 58 26.5 44 28 34 35 31 37.5 29 41 28 45Z" fill="${hair}"/>` + crownShine;
     case 'long': case 'braids': return `<path d="${partedHair}" fill="${hair}"/>` + partedShine;
     case 'curly': return `<path d="${cropHair}" fill="${hair}"/><g fill="${hair}"><circle cx="31" cy="31" r="7"/><circle cx="36" cy="22" r="8"/><circle cx="45" cy="16.5" r="8.5"/><circle cx="55" cy="16.5" r="8.5"/><circle cx="64" cy="22" r="8"/><circle cx="69" cy="31" r="7"/></g>`

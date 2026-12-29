@@ -231,6 +231,20 @@ every visit a rising curve and every game an opponent with a face.
   (never below Beginner). A relaxed win clears the stage and pays as usual; the intro, the objective line and the
   result card say "Relaxed", a resumed match stays relaxed, and the next game is normal again.
 
+### 3.10 The people
+
+Why: a duel or a ladder is only as good as the faces in it, and a player keeps a portrait they are fond of.
+
+- **One family.** Rivals, members and the computer's robot are clay sculptures of adults, lit like small studio
+  portraits. Each is known by outline alone: hair, hat or beard, dress, and for members a ball on the chest. Every world
+  has its own room behind its rivals; every member has a wall in one colour. Toon Town stays a flat cartoon.
+- **Fifteen rivals, twenty-four members, one robot.** Members come in six skin tones, chosen apart from the person.
+  The latest to join are The Maestra, The Virtuosa, The Conductor and The Impresario.
+- **Alive, quietly.** Members and the robot blink; the large portraits breathe and sway. All of it stops with reduced motion.
+- **Never two faces for one person.** Until someone is ready there is a silhouette, not another drawing of them, and
+  nobody changes during a match.
+- **Nothing to download.** The device draws the people itself, once, starting with the player and the next rival.
+
 ## 4. Sources
 
 Mobile pool and competitive casual: Miniclip support centre (basic controls, spin, Pool Pass, leagues, XP, minigames,

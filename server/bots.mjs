@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 // same seed, so a bot keeps its name, face, personality and ID across restarts and deploys.
 
 export const botCount = 1000;
-// Mirrors src/avatar-art.ts: portraits are "member-<1..20>-tone-<1..6>".
-const memberCount = 20;
+// Mirrors src/avatar-art.ts: portraits are "member-<1..24>-tone-<1..6>". The first twenty members were there when the
+// house players got their faces; every sixth player wears one of those who joined later, and nobody else changed.
+const firstMembers = 20, memberCount = 24;
 const toneCount = 6;
 
 const firstNames = [
@@ -109,7 +110,8 @@ export function createRoster(count = botCount, seed = 0xC0E8) {
     used.add(name.toLowerCase());
     const skill = skillFor(random);
     const style = pick(random, styleIds);
-    const member = Math.floor(random() * memberCount) + 1;
+    const place = bots.length, usual = Math.floor(random() * firstMembers) + 1;
+    const member = place % 6 === 5 ? firstMembers + 1 + Math.floor(place / 6) % (memberCount - firstMembers) : usual;
     const tone = Math.floor(random() * toneCount) + 1;
     const id = createHash('sha256').update('cue-master-house-player-' + seed + '-' + index).digest('hex').slice(0, 12).toUpperCase();
     bots.push({
