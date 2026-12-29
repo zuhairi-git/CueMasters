@@ -1867,6 +1867,7 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
   .av-eyes { animation: av-blink 5.2s var(--av-delay, 0s) infinite; }
   .person-lids { animation: person-blink 5.2s var(--av-delay, 0s) infinite; }
   .person > svg { animation: person-leave .35s ease-out forwards; }
+  .poster-person { animation: person-arrive .35s ease-out; }
   .av-glow { animation: av-glow 2.4s var(--av-delay, 0s) ease-in-out infinite; }
   .av-glint { animation: av-glint 4.6s var(--av-delay, 0s) ease-in-out infinite; }
   /* Larger portraits breathe and sway; the small scoreboard ones only blink. A picker shows two dozen at once, some seventy
@@ -1890,6 +1891,7 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 @keyframes person-blink { 0%, 93.5%, 97%, 100% { opacity: 0; } 94%, 96.5% { opacity: 1; } }
 @keyframes person-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
 @keyframes person-leave { to { opacity: 0; } }
+@keyframes person-arrive { from { opacity: 0; } }
 /* Per cent of the picture: its hundred units in a drawing, its box in a sculpture. */
 @keyframes av-sway { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg) translateY(-.6%); } }
 @keyframes av-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2%); } }

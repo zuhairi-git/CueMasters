@@ -65,6 +65,28 @@ describe('the cast', { concurrency: true }, () => {
     }));
   });
 
+  test('the rivals of a poster are whole figures without a wall, and their cues meet in the light of the clash', async () => {
+    const { bouts, clash, cues, figure } = await loadSource('people/poster'), width = 60, high = 50, scale = width / figure.width;
+    assert.equal(high, width * figure.height / figure.width);
+    await Promise.all(['premium', 'arena', 'neon'].flatMap(world => bouts[world].map(async (seat, side) => {
+      const key = world + '-' + seat, [{ body, face, blink, region }, portrait] = await draw([key, 'poster', 'quick', width], [key, 'portrait']);
+      assert.deepEqual([body.width, body.height, body.data.length], [width, high, width * high * 4], key);
+      assert.ok(body.data.every(value => value >= 0 && value <= 255), key + ': a broken number');
+      assert.deepEqual([face.width, face.height, blink.width, blink.height, ...region], [1, 1, 1, 1, 0, 0, 1, 1], key + ': nothing of it moves');
+      assert.equal(face.data[3] + blink.data[3], 0);
+      /** How solid the picture is round a place on the poster. */
+      const at = ([x, y]) => Math.max(...[-1, 0, 1].map(step => body.data[(Math.floor(y * scale) * width + Math.floor((x - figure.left[side]) * scale) + step) * 4 + 3] ?? 0));
+      const [foot, tip] = cues[side], along = share => foot.map((from, i) => from + (tip[i] - from) * share);
+      for (const place of [along(.55), clash, along(.9)]) assert.ok(at(place) > 120, `${key}: the cue passes ${place}`);
+      const share = alphas(body).filter(alpha => alpha > 250).length / (width * high);
+      assert.ok(share > .3 && share < .7, key + ': a cut-out');
+      for (let x = 0; x < width; x++) assert.equal(body.data[x * 4 + 3], 0, key + ': the hair stays below the edge');
+      assert.ok(alphas(portrait.body).every(alpha => alpha === 255), key + ': and the portrait after it is a portrait');
+    })));
+    await assert.rejects(draw(['premium-0', 'poster']), /No sculpture of premium-0/);
+    await assert.rejects(draw(['robot', 'poster']), /No sculpture of robot/);
+  });
+
   test('the same person is the same picture every time, whoever was drawn in between', async () => {
     const fresh = await draw(['member-12-tone-5', 'avatar'], ['member-12-tone-5', 'face']);
     // The second tone wears the shape of the first; the second face is made after somebody else.

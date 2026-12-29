@@ -83,6 +83,8 @@ export interface Member {
   frame?: string;
   /** A herringbone jacket. */
   tweed?: true;
+  /** What they still wear in Toon Town. */
+  toon?: Partial<Member>;
 }
 
 const brown = '#4a2f1c';
@@ -94,7 +96,7 @@ const dark = '#241a1c';
 /** Saved choices point at a member by position ("member-1" is the first), so only ever add to the end. */
 export const members: readonly Member[] = [
   { name: 'The Regular', bg: ['#17594f', '#2c9482'], hair: '#3b2a21', style: 'crop', eyes: brown, outfit: 'shirt', cloth: '#e7b54a', trim: '#fff6dc', accent: '#7a4b00', mouth: 'smile', ball: 1, tilt: -1.5, face: { cheek: 19.4, jaw: 16.4, chin: 6.4, brows: 1.1 } },
-  { name: 'The Champion', bg: ['#6e1f33', '#ad4159'], hair: '#1d1a23', style: 'long', eyes: hazel, outfit: 'jacket', cloth: '#1f2433', trim: '#f4f1ea', accent: '#d9a94a', mouth: 'grin', ball: 8, extras: ['earrings', 'bow'], woman: true, lips: '#b02a42', tilt: 2.5, face: { cheek: 18.8, jaw: 13.4, chin: 3.4, foot: 63.6, nose: 3.4, eyes: 1.12 } },
+  { name: 'The Champion', bg: ['#6e1f33', '#ad4159'], hair: '#1d1a23', style: 'long', eyes: hazel, outfit: 'jacket', cloth: '#1f2433', trim: '#f4f1ea', accent: '#d9a94a', mouth: 'grin', ball: 8, extras: ['earrings', 'bow'], woman: true, lips: '#b02a42', tilt: 2.5, face: { cheek: 18.8, jaw: 13.4, chin: 3.4, foot: 63.6, nose: 3.4, eyes: 1.12 }, toon: { outfit: 'waistcoat' } },
   { name: 'The Professor', bg: ['#243c66', '#4a6fae'], hair: '#a7afb8', brow: '#7d848e', style: 'side', eyes: blue, outfit: 'jacket', cloth: '#5a4632', trim: '#e9eef6', accent: '#8a2b3a', mouth: 'smile', ball: 3, extras: ['glasses', 'moustache', 'tie'], age: 2, frame: '#4a2c18', tweed: true, face: { cheek: 18.4, jaw: 14.8, chin: 5, foot: 66.5, nose: 4.6, eyes: .9 } },
   { name: 'The Rookie', bg: ['#2b6e3a', '#5cab68'], hair: '#c4552c', style: 'cap', eyes: green, outfit: 'hoodie', cloth: '#3567d6', trim: '#cfe0ff', accent: '#ffffff', hat: '#d63d3d', mouth: 'grin', ball: 9, extras: ['freckles'], tilt: -3, face: { cheek: 18.8, jaw: 14.6, chin: 4.8, foot: 64.4, nose: 3.9, eyes: 1.12, brows: .75 } },
   { name: 'The Shark', bg: ['#1b2a45', '#375688'], hair: '#15131a', style: 'fedora', eyes: dark, outfit: 'jacket', cloth: '#22262f', trim: '#f4f1ea', accent: '#c2253b', hat: '#2b303b', mouth: 'smirk', ball: 5, extras: ['shades', 'tie', 'stubble'], age: 1, tilt: 1.5, face: { cheek: 19.6, jaw: 17.4, chin: 7.6, foot: 66, brows: 1.2 } },
@@ -149,7 +151,7 @@ export function avatarArt(id: string, world: Experience = experience) {
   const { member, tone } = parseAvatar(id) ?? { member: 0, tone: defaultTone };
   const isRobot = id === robotAvatar, key = isRobot ? 'avr' : 'av' + member + 'abcdef'[tone];
   const art = world === 'cartoon'
-    ? isRobot ? toonRobot() : toonMember(members[member], skinTones[tone])
+    ? isRobot ? toonRobot() : toonMember({ ...members[member], ...members[member].toon }, skinTones[tone])
     : isRobot ? paintedRobot(key) : paintedMember(members[member], skinTones[tone], key);
   // Offset each portrait's idle loop so a row of them never blinks in unison.
   const delay = isRobot ? 1.3 : (member * 1.37 + tone * .61) % 5;

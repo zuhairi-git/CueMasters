@@ -2,17 +2,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadSource, sourceUrl } from './load-source.mjs';
 
-const { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } = await loadSource('showdown-art');
+const { bossFace, bossPortrait, posterRival, powerIcon, showdownKeyArt, specialIcon } = await loadSource('showdown-art');
+const { bouts } = await loadSource('people/poster');
 const worlds = ['premium', 'cartoon', 'neon', 'arena'];
 const seats = [0, 1, 2, 3, 4];
 const powers = ['thunder', 'magnet', 'shockwave'];
 const specials = ['gold', 'heart', 'bomb'];
 
+const groups = /<g data-person="([^"]+)" data-use="poster">.*?<\/g><\/g><\/g>/g;
+/** The poster as a device without sculptures shows it: the painted rivals in the groups of their shadows. */
+const fullPoster = (world, uid) => showdownKeyArt(world, uid).replace(groups, (_, key) => `<g>${posterRival(key, uid)}</g>`);
 /** Every drawing there is, by name, all under one uid. */
 const gallery = uid => [
   ...worlds.flatMap(world => [
     ...seats.flatMap(boss => [[`${world} ${boss} portrait`, bossPortrait(world, boss, uid + world), '0 0 240 280'], [`${world} ${boss} face`, bossFace(world, boss, uid + world), '0 0 100 100']]),
     [world + ' key art', showdownKeyArt(world, uid + world), '0 0 640 300'],
+    ...world === 'cartoon' ? [] : [[world + ' key art, painted', fullPoster(world, uid + world + 'p'), '0 0 640 300']],
   ]),
   ...powers.map(power => [power, powerIcon(power, uid), '0 0 48 48']),
   ...specials.map(kind => [kind, specialIcon(kind, uid), '0 0 48 48']),
@@ -58,6 +63,19 @@ test('Twenty champions, twenty faces', () => {
   for (const svg of portraits) assert.ok(svg.length < 40000, 'light enough to put five on a page');
 });
 
+test('Two shadows wait on the poster for the rivals of their world, and only where they are needed are the painted ones made', () => {
+  for (const world of worlds) {
+    const svg = showdownKeyArt(world, 'x'), found = [...svg.matchAll(groups)].map(([, key]) => key);
+    assert.deepEqual(found, world === 'cartoon' ? [] : bouts[world].map(seat => world + '-' + seat));
+    if (world === 'cartoon') { assert.doesNotMatch(svg, /data-person/); continue; }
+    assert.ok(svg.length < 25000, world + ': the scene alone is light, so the lobby does not wait for it');
+    assert.ok(svg.lastIndexOf('data-person') < svg.indexOf('M176 300 236 232H606L666 300Z'), 'they stand behind the table');
+    const painted = found.map(key => posterRival(key, 'x'));
+    assert.notEqual(painted[0], painted[1]);
+    assert.equal(posterRival(found[1], 'y'), painted[1].replaceAll('x-r1', 'y-r1'));
+  }
+});
+
 test('An unknown world, boss, power or ball still gets a picture', () => {
   assert.equal(bossPortrait('atlantis', 1, 'x'), bossPortrait('premium', 1, 'x'));
   assert.equal(showdownKeyArt('toString', 'x'), showdownKeyArt('premium', 'x'));
@@ -70,7 +88,7 @@ test('An unknown world, boss, power or ball still gets a picture', () => {
 });
 
 test('The arcade keeps its promise: no pure black or white, nothing fully saturated', () => {
-  for (const svg of [...seats.map(boss => bossPortrait('neon', boss, 'x')), showdownKeyArt('neon', 'x')]) {
+  for (const svg of [...seats.map(boss => bossPortrait('neon', boss, 'x')), showdownKeyArt('neon', 'x'), fullPoster('neon', 'x')]) {
     for (const [, short, long] of svg.matchAll(/="#(?:([0-9a-f]{3})|([0-9a-f]{6}))"/g)) {
       const hex = long ?? [...short].map(digit => digit + digit).join('');
       const channels = [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16)), max = Math.max(...channels), min = Math.min(...channels);
@@ -90,7 +108,7 @@ test('The painted cast is drawn in code and stays cheap: few blurs, kept to thei
       assert.ok(filtered <= (world === 'cartoon' ? 0 : most), `${name} has ${filtered} filtered groups`);
       assert.doesNotMatch(svg, /<image|data:|https?:(?!\/\/www\.w3\.org)/, name + ' borrows no picture');
     }
-    assert.ok([...showdownKeyArt(world, 'x').matchAll(/ filter="url/g)].length <= (world === 'cartoon' ? 0 : 10), world + ' poster');
+    for (const svg of [showdownKeyArt(world, 'x'), fullPoster(world, 'x')]) assert.ok([...svg.matchAll(/ filter="url/g)].length <= (world === 'cartoon' ? 0 : 10), world + ' poster');
   }
   for (const [name, svg] of gallery('b')) {
     for (const [filter] of svg.matchAll(/<filter [^>]*>/g)) assert.match(filter, /filterUnits="userSpaceOnUse" x="[-\d.]+" y="[-\d.]+" width="[\d.]+" height="[\d.]+"/, name + ' says how far a filter reaches');

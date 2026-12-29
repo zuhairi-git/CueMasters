@@ -145,7 +145,7 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   function seat(mark: Mark<L>) {
     const { key } = mark, place = seats.get(key);
     const wear = (art: Partial<Record<Use, L>>, one: Mark<L>) => {
-      const layers = art[one.use] ?? (one.use === 'portrait' ? undefined : art.avatar ?? art.face);
+      const layers = art[one.use] ?? (one.use === 'portrait' || one.use === 'poster' ? undefined : art.avatar ?? art.face);
       if (layers) dress(one, layers, false); else paint(one);
     };
     if (place?.settled) { wear(place.art, mark); return; }
@@ -275,7 +275,7 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   return {
     /** A drawing of a person has come onto the page. */
     seen(mark: Mark<L>) {
-      if (refused || !parts.has(mark.key)) return;
+      if (refused || !parts.has(mark.key)) { mark.wait(false); return; }
       marks.add(mark);
       if (playing) {
         // The scoreboard is built anew with every shot: what is gone must not pile up until the match is over.
@@ -298,8 +298,10 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
       match++;
       seats.clear();
       watch();
-      // What is carried into a match is settled as well: a silhouette would stay one until the end.
+      // What is carried into a match is settled as well: a silhouette would stay one until the end. Only the poster hangs in
+      // the lobby, where nobody sees it then.
       if (live) for (const mark of [...marks]) {
+        if (mark.use === 'poster') continue;
         const layers = recall(mark);
         if (layers) dress(mark, layers, false);
         else if (painted.has(mark) && mark.visible()) seat(mark);

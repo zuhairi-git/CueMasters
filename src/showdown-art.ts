@@ -5,7 +5,8 @@
 // A portrait is 240 x 280. Heads are drawn around their own origin, between the eyes, and placed afterwards.
 import type { Experience } from './experience';
 import type { Use } from './people/contract';
-import { marked, rivalKey } from './people/roster';
+import { clash, cues, poster, sideOf, bouts as pairs } from './people/poster';
+import { drawn, marked, rivalKey } from './people/roster';
 import type { Spell } from './magic';
 import type { ShotPower, Special } from './showdown';
 
@@ -1255,10 +1256,12 @@ function character(k: Paints, world: Experience, boss: number) {
 }
 const bare = (who: Champion): Champion => ({ ...who, back: undefined, front: undefined });
 
-/** The finished picture. The arcade has no pure white or black in it, not even in an eye. */
+/** The arcade has no pure white or black in it, not even in an eye. */
+const softened = (world: Experience, svg: string) => world === 'neon' ? svg.replace(/#fff(fff)?(?=")/g, '#eef2f8').replace(/#000(000)?(?=")/g, '#0b0d18') : svg;
+/** The finished picture. */
 const frame = (k: Paints, world: Experience, box: string, body: string, attributes = '') => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${attributes} fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k.defs()}${body}</svg>`;
-  return world === 'neon' ? svg.replace(/#fff(fff)?(?=")/g, '#eef2f8').replace(/#000(000)?(?=")/g, '#0b0d18') : svg;
+  return softened(world, svg);
 };
 
 /** Modelling a head takes a moment, so each picture is made once; after that only the ids are new. */
@@ -1271,49 +1274,44 @@ function once(name: string, uid: string, make: () => string) {
 /** A champion's portrait: a bust on its own backdrop, for the ladder and the introduction. */
 export function bossPortrait(world: Experience, boss: number, uid: string): string {
   const w = worldOf(world), b = seat(boss);
-  return marked(once(`${w} ${b}`, `${uid}-p${b}`, () => {
+  return once(`${w} ${b}`, `${uid}-p${b}`, () => {
     const k = paints('~');
     return frame(k, w, '0 0 240 280', character(k, w, b) + (w === 'cartoon' ? '' : fill('M0 190H240V280H0Z', k.line([[0, '#0a0810', 0], [1, '#0a0810', .6]], 0, 0, 0, 1))));
-  }), rivalKey(w, b), 'portrait');
+  });
 }
 
-/** The same champion cropped to the head, for the scoreboard. A large circle asks for the sculpture made for it. */
-export function bossFace(world: Experience, boss: number, uid: string, use: Use = 'face'): string {
+/** The same champion cropped to the head, for the scoreboard. */
+export function bossFace(world: Experience, boss: number, uid: string): string {
   const w = worldOf(world), b = seat(boss);
-  return marked(once(`${w} ${b} face`, `${uid}-f${b}`, () => {
+  return once(`${w} ${b} face`, `${uid}-f${b}`, () => {
     const k = paints('~', 'small'), [x, y, size] = w === 'cartoon' ? [[40, 38, 160], [14, 24, 204], [22, 8, 196], [36, 36, 168], [18, 10, 204]][b] : [48, 32, 144];
     return frame(k, w, '0 0 100 100', `<g transform="scale(${(100 / size).toFixed(4)}) translate(${-x} ${-y})">${character(k, w, b)}</g>`);
-  }), rivalKey(w, b), use);
-}
-
-/** A jagged line from one point to another; the teeth are the same every time. */
-function bolt(from: number[], to: number[], jag: number) {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]], reach = Math.hypot(dx, dy);
-  return 'M' + [0, .8, -.6, 1, -.9, .5, 0].map((side, i) => `${n(from[0] + dx * i / 6 - dy / reach * side * jag)} ${n(from[1] + dy * i / 6 + dx / reach * side * jag)}`).join('L');
-}
-/** Lightning: every stretch breaks in two, a little less each time, and now and then throws off a branch. */
-function lightning(from: number[], to: number[], stray: number, seed: number) {
-  const roll = dice(seed);
-  let points = [from, to], branches = '';
-  for (let round = 0, wide = stray; round < 5; round++, wide *= .54) points = points.flatMap((point, i) => {
-    if (!i) return [point];
-    const [ax, ay] = points[i - 1], [bx, by] = point, reach = Math.hypot(bx - ax, by - ay) || 1, off = (roll() - .5) * 2 * wide, mid = [(ax + bx) / 2 - (by - ay) / reach * off, (ay + by) / 2 + (bx - ax) / reach * off];
-    if (round === 3 && roll() > .5) branches += `M${run(...mid)}l${run((bx - ax) * .9 - (by - ay) * (roll() - .5) * 2.4, (by - ay) * .9 + (bx - ax) * (roll() - .5) * 2.4)}l${run((bx - ax) * .6, (by - ay) * .8)}`;
-    return [mid, point];
   });
-  return [`M${points.map(([x, y]) => run(x, y)).join('L')}`, branches];
+}
+const bossArt = (use: Use) => use === 'portrait' ? bossPortrait : bossFace;
+
+/** Where a champion hangs on the page. Modelling a head takes a phone a good moment, so whoever comes as a sculpture has
+    an empty frame here, until the page puts them there (people/page.ts) or, without sculptures, `rivalArt`. */
+export function rivalFrame(world: Experience, boss: number, uid: string, use: Use): string {
+  const key = rivalKey(worldOf(world), seat(boss)), box = use === 'portrait' ? '0 0 240 280' : '0 0 100 100';
+  return drawn(key) ? marked(`<svg data-empty viewBox="${box}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>`, key, use) : bossArt(use)(world, boss, uid);
+}
+/** The drawing that belongs in the empty frame of the rival `key`. */
+export function rivalArt(key: string, use: Use, uid: string): string {
+  const [world, boss] = key.split('-'), svg = bossArt(use)(world as Experience, +boss, uid);
+  return svg.slice(svg.indexOf('>') + 1, -'</svg>'.length);
 }
 
-/** Who meets on each world's poster, the light on either side, the cloth, the rail and the colours of the balls. */
-interface Bout { pair: [number, number]; sleeves: [string, string]; dark: string; sides: [string, string]; spark: string; cloth: string; rail: string; balls: string[] }
+/** The light on either side of each world's poster, the cloth, the rail and the colours of the balls. Who meets there is in people/poster.ts. */
+interface Bout { sleeves: [string, string]; dark: string; sides: [string, string]; spark: string; cloth: string; rail: string; balls: string[] }
 const bouts: Record<Experience, Bout> = {
-  premium: { pair: [1, 4], sleeves: ['#25222e', '#681830'], dark: '#120a0c', sides: ['#1f5a78', '#c4702a'], spark: '#ffe9b0', cloth: '#1f6f5c', rail: '#5a3420', balls: ['#d8a832', '#a02a34', '#24548c', '#5c3478', '#c06426'] },
-  cartoon: { pair: [2, 4], sleeves: ['#8c4a2f', '#ff9233'], dark: '#33298a', sides: ['#f0568c', '#8a63f5'], spark: '#ffe066', cloth: '#37b264', rail: '#f59e2e', balls: ['#ffd23f', '#ff4d5e', '#3b8cf0', '#9a5cf0', '#ff9233'] },
-  neon: { pair: [0, 3], sleeves: ['#2f3560', '#322b5e'], dark: '#0d0f1c', sides: ['#9a4a82', '#3a7f96'], spark: '#d8ecf6', cloth: '#1f5560', rail: '#1b2036', balls: ['#e8c45c', '#e0606c', '#5b8fe0', '#9a78d8', '#e8955a'] },
-  arena: { pair: [1, 4], sleeves: ['#1d5fa8', '#26242e'], dark: '#070b14', sides: ['#1f6fc4', '#6a4fd0'], spark: '#eaf6ff', cloth: '#1873be', rail: '#1c222c', balls: ['#e8b810', '#c02828', '#1c7a42', '#5f2a90', '#d86c18'] },
+  premium: { sleeves: ['#25222e', '#681830'], dark: '#120a0c', sides: ['#1f5a78', '#c4702a'], spark: '#ffe9b0', cloth: '#1f6f5c', rail: '#5a3420', balls: ['#d8a832', '#a02a34', '#24548c', '#5c3478', '#c06426'] },
+  cartoon: { sleeves: ['#8c4a2f', '#ff9233'], dark: '#33298a', sides: ['#f0568c', '#8a63f5'], spark: '#ffe066', cloth: '#37b264', rail: '#f59e2e', balls: ['#ffd23f', '#ff4d5e', '#3b8cf0', '#9a5cf0', '#ff9233'] },
+  neon: { sleeves: ['#2f3560', '#322b5e'], dark: '#0d0f1c', sides: ['#9a4a82', '#3a7f96'], spark: '#d8ecf6', cloth: '#1f5560', rail: '#1b2036', balls: ['#e8c45c', '#e0606c', '#5b8fe0', '#9a78d8', '#e8955a'] },
+  arena: { sleeves: ['#1d5fa8', '#26242e'], dark: '#070b14', sides: ['#1f6fc4', '#6a4fd0'], spark: '#eaf6ff', cloth: '#1873be', rail: '#1c222c', balls: ['#e8b810', '#c02828', '#1c7a42', '#5f2a90', '#d86c18'] },
 };
-/** Where the two cues meet, the balls the clash throws up (x, y, size, colour) and those still on the cloth. */
-const clash = [420, 128], airborne = [[352, 34, 11, 0], [398, 20, 9, 1], [452, 30, 12, 2], [488, 58, 8, 3], [366, 78, 8, 4]], resting = [[300, 264, 12, 0], [336, 276, 13, 1], [506, 262, 12, 2], [548, 278, 14, 3], [470, 284, 14, 4], [404, 268, 13, -1]];
+/** The balls the clash throws up (x, y, size, colour) and those still on the cloth. */
+const airborne = [[352, 34, 11, 0], [398, 20, 9, 1], [452, 30, 12, 2], [467, 82, 7.5, 3], [366, 78, 8, 4]], resting = [[300, 264, 12, 0], [336, 276, 13, 1], [506, 262, 12, 2], [548, 278, 14, 3], [470, 284, 14, 4], [404, 268, 13, -1]];
 const rays18 = Array.from({ length: 18 }, (_, i) => { const [x, y] = clash, a = i * Math.PI / 9 + .1, far = 260; return `M${x} ${y}L${n(x + Math.cos(a) * far)} ${n(y + Math.sin(a) * far)} ${n(x + Math.cos(a + .11) * far)} ${n(y + Math.sin(a + .11) * far)}Z`; }).join('');
 const rails = 'M176 300 236 232H606L666 300Z', bed = 'M214 300 252 242H590L628 300Z';
 const across = (bx: number, by: number, r: number, colour: string) => `<path d="M${n(bx - r * .86)} ${n(by + r * .16)}L${n(bx + r * .86)} ${n(by - r * .16)}" stroke="${colour}" stroke-width="${n(r * .85)}" stroke-linecap="butt"/>`;
@@ -1321,28 +1319,30 @@ const rival = (body: string, at: number, turn: number) => `<g transform="transla
 
 /** Toon Town's poster, in ink. */
 function toonPoster(k: Paints): string {
-  const { pair, dark, sides, spark, cloth, rail, balls } = bouts.cartoon, [x, y] = clash;
+  const { dark, sides, cloth, rail, balls } = bouts.cartoon, pair = pairs.cartoon, [x, y] = clash;
   const ball = (bx: number, by: number, r: number, c: number) => inked(dot(bx, by, r, c % 2 === 1 ? '#f6f1e4' : balls[c] ?? '#f8f4ea'), 3.4) + (c % 2 === 1 ? across(bx, by, r, balls[c]) : '') + dot(bx - r * .35, by - r * .4, r * .24, '#fff');
-  const strike = (d: string, width: number) => ink(d, line, width + 7) + ink(d, spark, width);
-  const flying = airborne.map(([bx, by, r, c]) => ink(`M${n(bx + (x - bx) * .5)} ${n(by + (y - by) * .5)}L${n(bx + (x - bx) * .16)} ${n(by + (y - by) * .16)}`, balls[c], r * .5, .9) + ball(bx, by, r, c)).join('');
+  // The violet ball flies further out here: the sculptures of the other posters have a face there.
+  const flying = airborne.map(one => one[3] === 3 ? [488, 58, 8, 3] : one).map(([bx, by, r, c]) => ink(`M${n(bx + (x - bx) * .5)} ${n(by + (y - by) * .5)}L${n(bx + (x - bx) * .16)} ${n(by + (y - by) * .16)}`, balls[c], r * .5, .9) + ball(bx, by, r, c)).join('');
   const flash = inked(fill(Array.from({ length: 20 }, (_, i) => { const a = i * Math.PI / 10, r = i % 2 ? 15 : 34 + i % 3 * 5; return (i ? 'L' : 'M') + n(x + Math.cos(a) * r) + ' ' + n(y + Math.sin(a) * r); }).join('') + 'Z', '#fff8d8'));
   return fill('M0 0H640V300H0Z', sides[1]) + fill('M0 0H452L404 300H0Z', sides[0]) + faint(.4, fill(rays18, '#fff3b0')) + fill('M0 0H640V300H0Z', k.line([[0, dark, .8], [.36, dark, .25], [.5, dark, 0]]))
     + rival(inked(toons[pair[0]](k)[0]), 208, 5) + rival(inked(toons[pair[1]](k)[0]), 424, -5) + inked(fill(rails, rail) + fill(bed, cloth))
     + resting.map(([bx, by, r, c]) => fill(`M${bx - r} ${by + r}Q${bx} ${by + r * 1.6} ${bx + r * 1.4} ${by + r}Q${bx} ${by + r * .4} ${bx - r} ${by + r}Z`, '#000', .3) + ball(bx, by, r, c)).join('')
-    + strike(bolt([x + 22, -8], [x, y], 11), 4) + strike(bolt([x, y], [x - 12, 238], 9), 3.4) + strike(bolt([x, y], [x - 66, 60], 7), 2) + strike(bolt([x, y], [x + 70, 70], 7), 2)
     + inked(candy([318, 296], [474, 28], '#ffd98a', '#e0314b')) + inked(candy([522, 296], [366, 28], '#9df3ff', '#7453e6')) + flash + flying + inked(mitt(350, 236, '#c98a4a', 30)) + inked(mitt(490, 236, '#ff9233', -30));
 }
 
-/** The poster of the painted worlds: the same meeting, with real light on it. */
+/** Somebody, seen from afar: who stands on the poster until their sculpture is there. */
+const someone = 'M117 26C89 26 70 48 70 84C70 118 80 142 97 155V172C97 180 90 184 78 187C42 194 16 204 10 232L4 300H236L230 232C224 204 198 194 160 187C148 184 141 180 141 172V155C156 142 166 118 166 84C166 48 146 26 117 26Z';
+const stands: [at: number, turn: number][] = [[208, 5], [424, -5]];
+
+/** The poster of the painted worlds: the same meeting, with real light on it. The two rivals stand in groups of their own,
+    between the hall and the table: shadows here, until the page puts a sculpture there (people/page.ts) or `posterRival`. */
 function paintedPoster(k: Paints, w: Exclude<Experience, 'cartoon'>): string {
-  const { pair, sleeves, dark, sides, spark, cloth, rail, balls } = bouts[w], { cast, lights } = painted[w], [x, y] = clash;
+  const { dark, sides, spark, cloth, rail, balls } = bouts[w], [x, y] = clash;
   const ball = (bx: number, by: number, r: number, c: number) => {
     const colour = c < 0 ? '#e9e2d2' : balls[c], striped = c % 2 === 1;
     return solids(k, bx, by, r, striped ? '#e9e2d2' : colour) + (striped ? `<g clip-path="${k.clip(`M${bx - r} ${by}A${r} ${r} 0 1 1 ${bx + r} ${by}A${r} ${r} 0 1 1 ${bx - r} ${by}Z`)}">${across(bx, by, r * 1.1, colour)}${dot(bx, by, r, k.glow([[.4, '#050308', 0], [1, '#050308', .75]], .36, .3, .78))}</g>` : '')
       + oval(bx - r * .34, by - r * .42, r * .26, r * .17, '#fff', -34);
   };
-  const grip = (at: number[], turn: number, i: 0 | 1) => place(at[0], at[1], fist(k, 0, 0, w === 'neon' && i ? glove('#363c66') : cast[pair[i]].face.skin, sleeves[i], lights[pair[i]], turn, i ? 1 : -1, '', w === 'neon' && i === 1), .86);
-  const stick = (from: number[], to: number[], wood: string, wrap: string, tubes: string) => w === 'neon' ? lightCue(k, from, to, tubes) : cue(k, from, to, wood, wrap, '#4f7fb8', 5);
   const crowd = w === 'arena' ? Array.from({ length: 50 }, (_, i) => dot((i * 97) % 640, 120 + (i * 31) % 100, 2.6 + i % 3 * 1.2, [sides[0], '#dfe9ff', '#a898ff'][i % 3], .14 + i % 4 * .08)).join('') + [250, 280, 310, 540, 570, 600].map(lx => dot(lx, 12, 8, '#fff')).join('') : '';
   const floor = w === 'neon' ? ink('M0 214H640M0 232H640M0 262H640M320 214-60 300M320 214 90 300M320 214 220 300M320 214 420 300', '#3a4478', 1.4, .8) + tube('M250 214V120H282V214M282 150H312V214M566 214V96H600V214M600 140H632V214', violet, 1.6, .6) : '';
   const shades = w === 'premium' ? [286, 420, 554].map(lx => ink(`M${lx} 0V14`, '#8a6a34', 2) + fill(`M${lx - 26} 30Q${lx - 20} 12 ${lx} 12T${lx + 26} 30Z`, k.line([[0, '#123a2a'], [.3, '#4a9a78'], [.5, '#1d5a42'], [1, '#081c14']])) + ink(`M${lx - 25} 30H${lx + 25}`, '#fff0c0', 2.4, .9)).join('') : '';
@@ -1350,22 +1350,33 @@ function paintedPoster(k: Paints, w: Exclude<Experience, 'cartoon'>): string {
   const wall = fill('M0 0H640V300H0Z', dark) + fill('M0 0H640V300H0Z', k.glow([[0, sides[1], .8], [1, sides[1], 0]], .84, .4, .42)) + fill('M0 0H640V300H0Z', k.glow([[0, sides[0], .8], [1, sides[0], 0]], .46, .4, .36))
     + k.soft(floor + crowd + shades, 2.2, [160, -8, 488, 316]) + cones + fill(rays18, k.glow([[0, spark, .26], [1, spark, 0]], .5, .5, .4));
   const table = fill(rails, k.line([[0, lit(rail, 1.7)], [.2, rail], [1, lit(rail, .3)]], 0, 0, 0, 1)) + ink('M236 232.6H606', lit(rail, 2.4), 1, .7) + fill('M248 238H594L590 243H252Z', '#050308', .5) + fill(bed, k.glow([[0, lit(cloth, 1.45)], [.45, lit(cloth, .9)], [1, lit(cloth, .28)]], .5, .1, .75));
-  const strokes = [lightning([x + 22, -8], [x, y], 20, 3), lightning([x, y], [x - 12, 238], 18, 8), lightning([x, y], [x - 70, 56], 14, 5), lightning([x, y], [x + 74, 66], 14, 12)], arcs = strokes.map(([d]) => d).join(''), forks = strokes.map(([, d]) => d).join('');
-  const air = k.soft(ink(arcs, sides[1], 9, .55) + ink(arcs + forks, mix(spark, sides[1], .3), 3.4, .7), 2.6, [326, -12, 192, 264]) + ink(forks, spark, .6, .8) + ink(arcs, spark, 1.7) + ink(arcs, '#fff', .7);
   const flying = airborne.map(([bx, by, r, c]) => ink(`M${run(bx + (x - bx) * .46, by + (y - by) * .46)}L${run(bx, by)}`, k.across([[0, balls[c], 0], [1, balls[c], .5]], bx + (x - bx) * .46, by + (y - by) * .46, bx, by), r * 1.3) + ball(bx, by, r, c)).join('');
-  return wall + rival(figure(k, bare(cast[pair[0]]), lights[pair[0]]), 208, 5) + rival(figure(k, bare(cast[pair[1]]), lights[pair[1]]), 424, -5) + fill('M0 214H640V300H0Z', k.line([[0, dark, 0], [.5, dark]], 0, 0, 0, 1)) + table
+  // A little further out than the painted ones: that is where the sculptures have their heads.
+  const shadow = (i: number) => `<g data-person="${rivalKey(w, pairs[w][i])}" data-use="poster">${k.soft(rival(fill(someone, dark, .7), i ? 436 : 184, i ? -5 : 5), 3, [168, -8, 480, 316])}</g>`;
+  return wall + shadow(0) + shadow(1) + fill('M0 214H640V300H0Z', k.line([[0, dark, 0], [.5, dark]], 0, 0, 0, 1)) + table
     + resting.map(([bx, by, r, c]) => oval(bx + r * .5, by + r * .86, r * 1.35, r * .42, k.glow([[.2, '#050308', .75], [1, '#050308', 0]])) + ball(bx, by, r, c)).join('')
-    + air + stick([318, 296], [474, 28], '#cda468', '#4a121c', pink) + stick([522, 296], [366, 28], '#a86c3a', '#17141c', cyan)
-    + dot(x, y, 64, k.glow([[0, '#fff', .95], [.1, spark, .85], [.4, sides[1], .28], [1, sides[1], 0]])) + flying + grip([350, 236], 30, 0) + grip([490, 236], -30, 1)
+    + dot(x, y, 64, k.glow([[0, '#fff', .95], [.1, spark, .85], [.4, sides[1], .28], [1, sides[1], 0]])) + flying
     + fill('M0 0H640V300H0Z', k.line([[0, dark, .95], [.26, dark, .7], [.44, dark, 0]])) + fill('M0 210H640V300H0Z', k.line([[0, dark, 0], [1, dark, .55]], 0, 0, 0, 1));
 }
 
-/** The poster: two rivals over one table, their cues crossed and the air between them alight. Quiet on the left, for words. */
+/** What fills the group of the rival `key` where there are no sculptures: the painted champion, holding a cue. */
+export function posterRival(key: string, uid: string): string {
+  const w = worldOf(key.split('-')[0] as Experience) as Exclude<Experience, 'cartoon'>, i = sideOf(key);
+  return once(`${w} ${i} rival`, `${uid}-r${i}`, () => {
+    const k = paints('~', 'poster'), { cast, lights } = painted[w], b = pairs[w][i], who = cast[b], gloved = w === 'neon' && i === 1, [from, to] = cues[i];
+    const stick = w === 'neon' ? lightCue(k, from, to, i ? cyan : pink) : cue(k, from, to, i ? '#a86c3a' : '#cda468', i ? '#17141c' : '#4a121c', '#4f7fb8', 5);
+    const hand = place(i ? 473 : 367, 208, fist(k, 0, 0, gloved ? glove('#363c66') : who.face.skin, bouts[w].sleeves[i], lights[b], i ? -30 : 30, i ? 1 : -1, '', gloved), .86);
+    const body = rival(figure(k, bare(who), lights[b]), ...stands[i]) + stick + hand;
+    return softened(w, k.defs() + body);
+  });
+}
+
+/** The poster: two rivals over one table, their cues crossed and a warm light where they meet. Quiet on the left, for words. */
 export function showdownKeyArt(world: Experience, uid: string): string {
   const w = worldOf(world);
   return once(`${w} poster`, `${uid}-k`, () => {
     const k = paints('~', 'poster');
-    return frame(k, w, '0 0 640 300', w === 'cartoon' ? toonPoster(k) : paintedPoster(k, w), ' preserveAspectRatio="xMidYMid slice"');
+    return frame(k, w, `0 0 ${poster.width} ${poster.height}`, w === 'cartoon' ? toonPoster(k) : paintedPoster(k, w), ' preserveAspectRatio="xMidYMid slice"');
   });
 }
 

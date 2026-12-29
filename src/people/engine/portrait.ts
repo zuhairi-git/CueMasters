@@ -1,5 +1,5 @@
 // A person as pictures: sculpted and lit once, then shown in every use and every skin tone.
-import type { Picture, Preset, Use } from '../contract';
+import type { Picture, Preset, Sculpture, Use } from '../contract';
 import type { Backdrop, Frame, Item, Items, Look, Made, Mesh, Person, Point } from '../types';
 import type { Tape, View } from './clay';
 import type { Light, Shot } from './render';
@@ -176,9 +176,14 @@ export function layers({ S, items }: Shown, level: Level, width: number, height:
   return { body, face, blink, region, ms: t.slice(1).map((e, i) => e - t[i]) };
 }
 
-/** The game's three uses of a person. */
-export function show(c: Clay, use: Use, width: number) {
+const clear = (): Picture => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) });
+/** Every use the game makes of a person. */
+export function show(c: Clay, use: Use, width: number): Sculpture & { ms: number[] } {
   const { S, level } = c, { tall = 1, back } = S;
+  if (use === 'poster') {
+    const height = Math.round(width * 5 / 6), { cx, cy, side } = S.view, t = performance.now();
+    return { body: draw(c.items, lampsOf(S), { ...level, width, height, scale: width / side, cx, cy }), face: clear(), blink: clear(), region: [0, 0, 1, 1], ms: [performance.now() - t] };
+  }
   if (use === 'portrait') {
     const height = Math.round(width * 7 / 6);
     return layers(c, level, width, height, tallView(S), tall > 1 ? back : (x, y, o) => back(x, y * 7 / 6, o));

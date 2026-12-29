@@ -271,15 +271,18 @@ export class OnlineGame {
     const faces = [...search.querySelectorAll<HTMLElement>('.search-face')];
     search.querySelector<HTMLElement>('.search-me')!.innerHTML = avatarMarkup(playerAvatar(0));
     const detail = search.querySelector<HTMLElement>('#matchSearchDetail')!;
+    // The same few come round again: on the first round some may still be silhouettes (src/people).
+    const first = Math.floor(Math.random() * members.length);
+    const club = Array.from({ length: 6 }, (_, i) => avatarId((first + i * 7) % members.length, Math.floor(Math.random() * skinTones.length)));
     let tick = 0;
     const update = () => {
       const seconds = Math.floor((performance.now() - started) / 1000);
       const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
       detail.textContent = (this.cityName ? t(this.cityName) + ' · ' : '') + t('Searching {time}', { time: clock });
-      // Every other second a different face lights up on the radar, in a new portrait.
+      // Every other second a different face lights up on the radar, and someone else in it.
       if (tick++ % 2 === 0) {
         const face = faces[(tick >> 1) % faces.length];
-        face.innerHTML = avatarMarkup(avatarId(Math.floor(Math.random() * members.length), Math.floor(Math.random() * skinTones.length)), 'face');
+        face.innerHTML = avatarMarkup(club[(tick >> 1) % club.length], 'face');
         face.classList.remove('is-blip');
         void face.offsetWidth;
         face.classList.add('is-blip');

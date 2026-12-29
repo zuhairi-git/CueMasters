@@ -41,6 +41,15 @@ test('everyone in Toon Town stays flat: nobody waits for a sculpture, the robot 
   }
 });
 
+test('the sculptures of the other worlds change nobody in Toon Town, and its poster lost only the lightning', async () => {
+  const { avatarArt, robotAvatar } = await loadSource('avatar-art'), { showdownKeyArt } = await loadSource('showdown-art'), { createHash } = await import('node:crypto');
+  const drawings = [...Array.from({ length: 20 }, (_, member) => `member-${member + 1}-tone-3`), robotAvatar].map(id => avatarArt(id, 'cartoon'));
+  assert.equal(createHash('md5').update(drawings.join('')).digest('hex'), '345c424e83cf58eefc321481a3f12a4d', 'the first twenty and the robot are drawn as ever');
+  const poster = showdownKeyArt('cartoon', 'x');
+  assert.match(poster, /cx="488" cy="58" r="8"/, 'the violet ball flies where it flew');
+  assert.doesNotMatch(poster, /stroke="#ffe066"/, 'no bolts');
+});
+
 test('Toon Town starts from nothing and never touches the club\'s progress', () => {
   assert.equal(experience, 'cartoon');
   assert.equal(world.paint.style, 'flat');

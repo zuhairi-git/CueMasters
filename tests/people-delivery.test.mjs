@@ -29,7 +29,7 @@ function studio({ low = false, verdict, shelf = memoryShelf(), hire, has = key =
   const errands = [], timers = new Map(), idle = [], workers = [], verdicts = [];
   let last = 0, worker;
   const people = createPeople({
-    quality: { widths: { portrait: 480, avatar: 240, face: 128 }, preset: 'quick', low }, has, shelf,
+    quality: { widths: { portrait: 480, avatar: 240, face: 128, poster: 600 }, preset: 'quick', low }, has, shelf,
     hire: hire ?? (() => {
       worker = { gone: false, postMessage(errand) { errands.push(errand); }, terminate() { this.gone = true; } };
       workers.push(worker);
@@ -167,6 +167,22 @@ test('a seat without a sculpture is drawn for the whole match, and changes only 
   assert.equal(header.shows, 'peer');
 });
 
+test('the poster hangs in the lobby: a match neither paints it nor seats anyone in its picture', async () => {
+  const room = studio(), poster = room.mark('premium-1', { use: 'poster' }), face = room.mark('premium-1');
+  await calm();
+  assert.deepEqual(room.asked(), ['premium-1 poster']);
+  room.people.play(true);
+  assert.equal(poster.shows, 'nobody', 'nobody sees it now, so nobody paints it');
+  assert.equal(face.shows, 'drawing');
+  await room.reply();
+  assert.equal(room.mark('premium-1', { use: 'face' }).wears, undefined, 'a figure with a cue is no portrait');
+  room.people.play(false);
+  await calm();
+  assert.equal(poster.wears, 'premium-1');
+  const old = studio({ verdict: 'unable' });
+  assert.equal(old.mark('premium-1', { use: 'poster' }).shows, 'drawing', 'a device that cannot sculpt is told to paint them at once');
+});
+
 test('on a TV or on Low only the people in sight are drawn', async () => {
   const room = studio({ low: true });
   room.people.expect([{ key: 'me', use: 'avatar' }], [{ key: 'premium-2', use: 'avatar' }]);
@@ -178,10 +194,10 @@ test('on a TV or on Low only the people in sight are drawn', async () => {
   await calm();
   assert.deepEqual(room.asked(), ['below avatar']);
   const phone = { dpr: 3, mobile: true }, desk = { dpr: 1, mobile: false };
-  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128 }, preset: 'quick', low: false });
-  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96 }, preset: 'fine', low: false });
+  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128, poster: 600 }, preset: 'quick', low: false });
+  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96, poster: 400 }, preset: 'fine', low: false });
   assert.deepEqual(peopleQuality('Ultra', desk, true), peopleQuality('Low', phone, false));
-  assert.equal(peopleQuality('Low', phone, false).low, true);
+  assert.deepEqual(peopleQuality('Low', phone, false), { widths: { portrait: 240, avatar: 120, face: 96, poster: 300 }, preset: 'quick', low: true });
 });
 
 test('people who have left the page are not drawn', async () => {
@@ -492,14 +508,20 @@ function fakePage(run) {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = undefined; }
     replaceWith(node) { const { parent } = this; node.remove(); parent.children[parent.children.indexOf(this)] = node; node.parent = parent; this.parent = undefined; }
     setAttribute(name, value) { this.attributes[name] = value; }
-    removeAttribute(name) { if (name === 'data-person') delete this.dataset.person; }
+    removeAttribute(name) { delete this.attributes[name]; if (name === 'data-person') delete this.dataset.person; }
     matches() { return 'person' in this.dataset; }
     querySelectorAll() { return this.children.flatMap(child => [...child.matches() ? [child] : [], ...child.querySelectorAll()]); }
+    get innerHTML() { return this.markup ?? ''; }
+    set innerHTML(markup) { this.markup = markup; this.children = []; }
+    closest(tag) { return this.tag === tag ? this : this.parent?.closest(tag); }
+    get parentElement() { return this.parent; }
+    addEventListener(name, act) { this['on' + name] = act; }
+    toBlob(done) { page.blob = done; }
     getContext() { return { drawImage: (...args) => this.log.push(args), putImageData: (...args) => this.log.push(args) }; }
   }
   const body = new Element('body'), page = { body, Element, add: undefined, sight: undefined };
   const fakes = {
-    Element, document: { createElement: tag => new Element(tag) },
+    Element, document: { createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag) },
     MutationObserver: class { constructor(changed) { page.add = (parent, node) => { parent.append(node); changed([{ addedNodes: [node] }]); }; } observe() {} },
     IntersectionObserver: class { constructor(changed) { page.sight = (target, isIntersecting) => changed([{ target, isIntersecting }]); } observe() {} unobserve() {} },
   };
@@ -547,6 +569,21 @@ test('every drawing of a person is found, early or late, and replaced in its own
   assert.equal(circle.children.at(-1).children.length, 2, 'with reduced motion it is simply there');
 }));
 
+test('a rival is drawn only when it is certain that no sculpture comes, and then once', () => fakePage(({ body, Element }) => {
+  const seen = [], frames = ['portrait', 'face'].map(use => new Element('svg', { person: 'premium-2', use, empty: '' }));
+  body.append(...frames);
+  watchPage({ seen: mark => seen.push(mark), moved() {} }, body, () => true);
+  for (const mark of seen) mark.wait(true);
+  assert.deepEqual(frames.map(frame => frame.innerHTML), ['', ''], 'behind the silhouette there is nothing');
+  for (const mark of seen) mark.wait(false);
+  const [portrait, face] = frames.map(frame => frame.innerHTML);
+  assert.match(portrait, /^<defs>.*id="drawn0-p2/);
+  assert.match(face, /^<defs>.*id="drawn1-f2/, 'with ids of its own');
+  frames[0].innerHTML = 'kept';
+  seen[0].wait(true); seen[0].wait(false);
+  assert.equal(frames[0].innerHTML, 'kept');
+}));
+
 test('an element that arrives later or comes into sight is told of', () => fakePage(page => {
   const seen = [];
   let moved = 0;
@@ -564,6 +601,52 @@ test('an element that arrives later or comes into sight is told of', () => fakeP
   assert.equal(seen[1], seen[0], 'the same place is the same mark');
   svg.remove();
   assert.equal(seen[0].onPage(), false);
+}));
+
+test('the rivals of the poster stay in their groups inside its drawing: shadows, then pictures, or painted where there are none', t => fakePage(page => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { body, Element } = page, urls = [], { createObjectURL, revokeObjectURL } = URL;
+  URL.createObjectURL = () => { urls.push('blob:' + urls.length); return urls.at(-1); };
+  URL.revokeObjectURL = url => { urls.splice(urls.indexOf(url), 1); };
+  try {
+    const seen = [], art = new Element('span'), svg = new Element('svg');
+    const groups = ['premium-1', 'premium-4'].map(key => { const group = new Element('g', { person: key, use: 'poster' }); group.innerHTML = '<path/>'; group.append(new Element('path')); return group; });
+    art.append(svg); svg.append(new Element('hall'), ...groups, new Element('table')); body.append(art);
+    let still = false;
+    watchPage({ seen: mark => seen.push(mark), moved() {} }, body, () => still);
+    page.sight(art, true);
+    assert.deepEqual(seen.map(mark => [mark.key, mark.use, mark.visible()]), [['premium-1', 'poster', true], ['premium-4', 'poster', true]], 'in sight with the frame they hang in');
+    const [left, right] = groups, sheet = new Element('canvas'), pictures = { ...sheets, body: sheet };
+    seen[0].dress(pictures, true);
+    page.blob({});
+    const [shadow, image] = left.children;
+    assert.deepEqual([shadow.tag, image.tag, image.attributes.x, image.attributes.y, image.attributes.width, image.attributes.height, image.attributes.opacity], ['path', 'image', '180', '0', '300', '250', '0'], 'unseen until it is there');
+    image.onload();
+    assert.deepEqual([image.attributes.class, image.attributes.opacity, urls.length], ['poster-person', undefined, 0], 'it fades in, and its address is given back');
+    assert.equal(left.children.length, 2);
+    t.mock.timers.tick(400);
+    assert.deepEqual(left.children, [image], 'the shadow is gone');
+    assert.deepEqual(svg.children.map(({ tag }) => tag), ['hall', 'g', 'g', 'table'], 'between the hall and the table as before');
+    still = true;
+    seen[1].dress(pictures, true);
+    page.blob({});
+    right.children[1].onload();
+    t.mock.timers.tick(0);
+    assert.deepEqual(right.children.map(({ attributes }) => [attributes.x, attributes.class]), [['348', '']], 'with reduced motion it is simply there');
+
+    seen[0].wait(false);
+    assert.match(left.innerHTML, /^<defs>.*<\/g>$/, 'the painted champion');
+    seen[0].wait(true);
+    assert.equal(left.innerHTML, '<path/>', 'or nobody in particular');
+    seen[1].dress(pictures, false);
+    page.blob(null);
+    assert.match(right.innerHTML, /^<defs>/, 'a browser that cannot hand out the picture paints as well');
+    seen[1].dress(pictures, false);
+    page.blob({});
+    right.children.at(-1).onerror();
+    assert.match(right.innerHTML, /^<defs>/);
+    assert.equal(urls.length, 0);
+  } finally { Object.assign(URL, { createObjectURL, revokeObjectURL }); }
 }));
 
 test('a sculpture is a body, a head and, for those who blink, the shut eyes where the eyes are', () => fakePage(() => {
@@ -615,12 +698,13 @@ test('the movements of the drawings carry over to the layers, in per cent and on
   const lively = skin.slice(skin.indexOf('@media (prefers-reduced-motion: no-preference) {\n  .av-eyes'), skin.indexOf('@keyframes av-blink'));
   for (const animated of skin.matchAll(/animation: person-[\w-]+/g)) assert.ok(lively.includes(animated[0]), animated[0]);
   assert.match(skin, /\.person-lids \{ position: absolute; opacity: 0; \}/);
+  assert.equal(skin.match(/animation: person-arrive (\S+)/)[1], skin.match(/animation: person-leave (\S+)/)[1], 'the poster takes as long');
   const [, fade] = skin.match(/animation: person-leave \.(\d+)s/), [, time] = (await read('people/page.ts')).match(/fadeTime = (\d+);/);
   assert.ok(+time >= fade * 10, 'the drawing is gone only once it has faded');
 });
 
 test('only people of the roster are marked, by name and use, and everyone else is exactly as before', async () => {
-  const { avatarMarkup } = await loadSource('player-avatars'), { bossFace, bossPortrait } = await loadSource('showdown-art');
+  const { avatarMarkup } = await loadSource('player-avatars'), { bossFace, bossPortrait, rivalArt, rivalFrame } = await loadSource('showdown-art');
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><svg /></svg>', has = key => inRoster(['member-7', 'member-8-tone-2', 'arena-0'], key);
   assert.equal(marked(svg, 'member-7-tone-3', 'face', has), svg.replace('<svg ', '<svg data-person="member-7-tone-3" data-use="face" '));
   assert.equal(marked(svg, 'member-8-tone-3', 'face', has), svg);
@@ -629,11 +713,18 @@ test('only people of the roster are marked, by name and use, and everyone else i
   const before = globalThis.document, element = () => ({ style: {}, setAttribute() {}, append() {} });
   globalThis.document = { createElement: element, querySelector: element };
   try {
-    for (const [key, markup] of [['member-7-tone-2', avatarMarkup('member-7-tone-2')], ['robot', avatarMarkup('robot')], ['premium-1', bossPortrait('premium', 1, 'x')], ['neon-4', bossFace('neon', 4, 'x')], ['cartoon-1', bossFace('cartoon', 1, 'x')]]) {
+    for (const [key, markup] of [['member-7-tone-2', avatarMarkup('member-7-tone-2')], ['robot', avatarMarkup('robot')], ['premium-1', rivalFrame('premium', 1, 'x', 'portrait')], ['neon-4', rivalFrame('neon', 4, 'x', 'face')], ['cartoon-1', rivalFrame('cartoon', 1, 'x', 'face')]]) {
       assert.equal(/data-person/.test(markup), drawn(key), key);
       if (drawn(key)) assert.ok(markup.includes(`data-person="${key}"`));
     }
   } finally { globalThis.document = before; }
+  for (const [use, art] of [['portrait', bossPortrait], ['avatar', bossFace], ['face', bossFace]]) {
+    assert.equal(rivalFrame('cartoon', 3, 'x', use), art('cartoon', 3, 'x'), 'Toon Town is drawn at once');
+    const frame = rivalFrame('arena', 3, 'x', use), whole = art('arena', 3, 'x');
+    assert.match(frame, / data-empty [^>]*><\/svg>$/, 'the others wait in an empty frame');
+    const filled = frame.replace(/ data-[\w-]+(="[^"]*")?/g, '').replace('></svg>', '>' + rivalArt('arena-3', use, 'x') + '</svg>');
+    assert.equal(filled, whole.replace(' xmlns="http://www.w3.org/2000/svg"', ''), 'and, filled, are the drawing');
+  }
   assert.ok(roster.every(key => !/^cartoon/.test(key)), 'Toon Town keeps its flat people (the robot too: world-cartoon.test.mjs)');
 });
 
@@ -684,6 +775,19 @@ test('the match says when it is on, and its seats ask for the picture that fits 
   assert.ok(start.indexOf('await chooseGame(') < start.indexOf('peopleAtTable(true);') && start.indexOf('peopleAtTable(true);') < start.indexOf("import('./main')"), 'and nobody is begun while the table is built');
   assert.ok(main.indexOf('peopleAtTable(true);') < main.indexOf('syncModalAvatars();'), 'before the first portrait is hung');
   assert.match(main, /const use = place === 'plate' \|\| place === 'details' \? 'face' : 'avatar';/);
+});
+
+test('a champion has one face: in a duel and in the final of their city', async () => {
+  const main = await read('main.ts'), { cities } = await loadSource('circuit'), { careerStage, careerStages } = await loadSource('career');
+  const [source] = main.match(/\nfunction seatBoss\([\s\S]*?\n\}/), boss = new Function('mode', 'cities', 'careerStage', source + '\nreturn seatBoss();');
+  const last = careerStages.length - 1, at = mode => boss(mode, cities, careerStage);
+  cities.forEach((city, seat) => {
+    for (const game of ['pool', 'snooker', 'nineball']) assert.equal(at({ kind: 'computer', game, city: { ...city }, stage: last }), seat, city.id);
+    assert.equal(at({ kind: 'computer', game: 'pool', city, stage: last - 1 }), -1, 'before it one plays the robot');
+    assert.equal(at({ kind: 'showdown', boss: seat }), seat);
+  });
+  assert.equal(at({ kind: 'training' }), -1);
+  assert.match(main, /const boss = seat \? seatBoss\(\) : -1, key = place \+ boss;\n  if \(boss < 0\) return avatarMarkup\(seatAvatar\(seat\), use\);/);
 });
 
 /** The worker itself, with a cast of two. */

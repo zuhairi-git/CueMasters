@@ -13,7 +13,7 @@ import { careerTable, challengeTable, cityFinishes, type CareerTable } from './t
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
-import { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } from './showdown-art';
+import { powerIcon, rivalFrame, showdownKeyArt, specialIcon } from './showdown-art';
 import { expectRival } from './people/page';
 import { modeArt, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
@@ -192,7 +192,7 @@ function rivalRow() {
   const next = ladder.stars.indexOf(0);
   return panel('trophy-row rival-row', bossSpecs.map((_, boss) => {
     const open = bossOpen(ladder, boss);
-    return `<li${open ? '' : ' data-locked'}${boss === next ? ' data-next' : ''}><span class="rival-face" aria-hidden="true">${bossFace(experience, boss, 'rival-' + boss, 'avatar')}</span>
+    return `<li${open ? '' : ' data-locked'}${boss === next ? ' data-next' : ''}><span class="rival-face" aria-hidden="true">${rivalFrame(experience, boss, 'rival-' + boss, 'avatar')}</span>
       <span class="row-name">${champion(boss)}</span>
       ${open ? starRow(ladder.stars[boss]) : `<span class="rival-lock">${icon('lock')}<span class="lobby-sr">${t('Locked')}</span></span>`}</li>`;
   }).join(''), 'ul');
@@ -481,8 +481,8 @@ export async function chooseGame(drawn: () => void) {
       // The rivals stand at the right of the art with their heads near the top, so a tight frame crops the left and the table.
       keyArt.firstElementChild?.setAttribute('preserveAspectRatio', 'xMaxYMin slice');
     };
-    // The poster takes longer to draw than the rest of the lobby together, so it waits until the lobby has been painted
-    // and it is about to be seen. Its frame has its size from the start: nothing moves when it arrives.
+    // The poster, and the rivals who come onto it (people/page.ts), wait until the lobby has been painted and it is about
+    // to be seen. Its frame has its size from the start: nothing moves when it arrives.
     if ('IntersectionObserver' in window) {
       const sight = new IntersectionObserver(entries => {
         if (!entries.some(entry => entry.isIntersecting)) return;
@@ -569,7 +569,7 @@ export async function chooseGame(drawn: () => void) {
       const duel = unfinishedDuel();
       const next = stars.indexOf(0);
       const boss = duel?.boss ?? (next < 0 ? bossSpecs.length - 1 : next);
-      document.querySelector<HTMLElement>('#showdownFace')!.innerHTML = bossFace(experience, boss, 'hero-face', 'avatar');
+      document.querySelector<HTMLElement>('#showdownFace')!.innerHTML = rivalFrame(experience, boss, 'hero-face', 'avatar');
       expectRival(boss);
       document.querySelector<HTMLElement>('#showdownBoss')!.textContent = champion(boss);
       document.querySelector<HTMLElement>('#showdownProgress')!.textContent = next < 0 && !duel
@@ -613,7 +613,7 @@ export async function chooseGame(drawn: () => void) {
           // The gilt frame marks the one to press: the duel left in the middle, or else the boss to beat.
           final: duel ? resumes : boss === next,
           status: !open ? 'Locked' : boss === next ? 'Unlocked' : 'Completed', badge: boss === next ? t('Next') : undefined,
-          artwork: bossPortrait(experience, boss, 'boss-' + boss), stars: open ? ladder.stars[boss] : undefined,
+          artwork: rivalFrame(experience, boss, 'boss-' + boss, 'portrait'), stars: open ? ladder.stars[boss] : undefined,
           detail: `<span class="boss-health">${t('{health} health', { health: spec.health })}${lobbyBar(spec.health / toughest)}</span>
             <span class="boss-power">${powerIcon(spec.signature, 'boss-power-' + boss)}<span><small>${t('Favourite power')}</small><strong>${powerName(spec.signature)}</strong></span></span>
             ${open ? boss === next ? `<span class="boss-note">${t('First win: {coins} coins', { coins: showdownCoins(boss, true) })}</span>` : ''

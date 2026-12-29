@@ -241,6 +241,8 @@ Why: a duel or a ladder is only as good as the faces in it, and a player keeps a
 - **Fifteen rivals, twenty-four members, one robot.** Members come in six skin tones, chosen apart from the person.
   The latest to join are The Maestra, The Virtuosa, The Conductor and The Impresario.
 - **Alive, quietly.** Members and the robot blink; the large portraits breathe and sway. All of it stops with reduced motion.
+- **The same people on the poster.** Two rivals of the world lean in over the table, eye to eye, cues crossed, the clash on
+  their faces. The left third stays dark for the words.
 - **Never two faces for one person.** Until someone is ready there is a silhouette, not another drawing of them, and
   nobody changes during a match.
 - **Nothing to download.** The device draws the people itself, once, starting with the player and the next rival.

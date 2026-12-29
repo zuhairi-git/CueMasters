@@ -13,6 +13,7 @@ import { arena } from './arena';
 import { neon } from './neon';
 import { members, worn } from './club';
 import { robot } from './robot';
+import { facing } from './duel';
 
 stock(clothes);
 stock({ hair, beard });
@@ -30,14 +31,14 @@ function find(key: string) {
 export const has = (key: string): boolean => !!find(key);
 
 /** The one person last made: another use of them is cheap, and another tone too when the engine can lend it the shape (the third argument of `sculpt`). */
-let last: (Clay & { who: string; key: string }) | undefined;
+let last: (Clay & { who: string; key: string; posed: boolean }) | undefined;
 export const portrait: DrawPerson = (key, width, preset, { use }) => {
-  const found = find(key); if (!found) throw new Error('No sculpture of ' + key);
-  const { who, S } = found, level = presets[preset], t = performance.now();
-  if (!last || last.key !== key || last.level !== level) {
-    const like = last && last.who === who && last.level === level ? last : undefined;
+  const found = find(key), S = found && use === 'poster' ? facing(found.S, key) : found?.S; if (!found || !S) throw new Error('No sculpture of ' + key);
+  const { who } = found, level = presets[preset], t = performance.now(), posed = use === 'poster';
+  if (!last || last.key !== key || last.level !== level || last.posed !== posed) {
+    const like = last && last.who === who && last.posed === posed && last.level === level ? last : undefined;
     last = undefined;
-    last = Object.assign(sculpt(S, level, like), { who, key });
+    last = Object.assign(sculpt(S, level, like), { who, key, posed });
   }
   const made = performance.now() - t, { body, face, blink, region, ms } = show(last, use, width);
   return { body, face, blink, region, ms: [Math.round(made), ...ms] };

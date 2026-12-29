@@ -46,7 +46,7 @@ import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePool
 import { validGame, type SavedGame } from './saved-game';
 import { armPower, bombBlast, bossHand, bossOpen, bossRules, bossSpecs, canArm, createShowdown, fullEnergy, heatMultiplier, lastStand, playShowdownShot, potDamage, powerEffect, readLadder, recordShowdown, showdownBalls, showdownCoins, showdownStars, shotPowers, specialOn, type ShotPower, type ShowdownState } from './showdown';
 import { ballWorth, createPowerBar, createSpecialMarks, healthBar, lastStandMark, powerNames, quietWorld, specialMark, specialNames, specialText, specialsLeft } from './showdown-hud';
-import { bossFace } from './showdown-art';
+import { rivalFrame } from './showdown-art';
 import { peopleAtTable } from './people/page';
 import { createRush, rushLives, scorePlace, scoreShot, type RushState } from './pocket-rush';
 import { constrainOrbit } from './camera-bounds';
@@ -1007,7 +1007,7 @@ function playerName(seat: number) {
   return onlineMode ? seat === online.seat ? online.name : online.peerName : seat === 0 ? offlinePlayerOneName || online.name : versusComputer ? t('Computer') : offlinePlayerTwoName;
 }
 const colourNames = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
-/** The portrait shown for a seat: the player's pick, the robot, a named rival, or a stand-in for an online peer. */
+/** The portrait shown for a seat: the player's pick, the robot, or a stand-in for an online peer. */
 function seatAvatar(seat: number) {
   const local = playerAvatar(0);
   if (onlineMode) {
@@ -1015,22 +1015,24 @@ function seatAvatar(seat: number) {
     const peer = online.peerAvatar && online.peerAvatar !== local ? online.peerAvatar : rivalAvatar(online.peerName || 'Player', local);
     return seat === (online.seat === 0 ? 0 : 1) ? local : peer;
   }
-  if (seat === 1 && versusComputer) {
-    const champion = mode.kind === 'computer' ? careerStage(mode.city, mode.stage, mode.game).champion : undefined;
-    return champion ? rivalAvatar(champion, local) : robotAvatar;
-  }
-  return playerAvatar(seat);
+  return seat === 1 && versusComputer ? robotAvatar : playerAvatar(seat);
 }
 
 // Both seats keep the art they sit down in until the match is over (src/people).
 peopleAtTable(true);
 const bossFaces = new Map<string, string>();
-/** The portrait drawn for a seat; a boss brings a face of their own. `place` keeps the ids of two drawings apart. */
+/** The champion in the second seat, by city: one face, in a duel and in the final of their career city. */
+function seatBoss() {
+  if (mode.kind === 'showdown') return mode.boss;
+  const city = mode.kind === 'computer' && careerStage(mode.city, mode.stage, mode.game).champion ? mode.city.id : undefined;
+  return cities.findIndex(({ id }) => id === city);
+}
+/** The portrait drawn for a seat; a champion brings a face of their own. `place` keeps the ids of two drawings apart. */
 function seatMarkup(seat: number, place: 'plate' | 'details' | 'intro' | 'result') {
   const use = place === 'plate' || place === 'details' ? 'face' : 'avatar';
-  if (seat !== 1 || mode.kind !== 'showdown') return avatarMarkup(seatAvatar(seat), use);
-  const key = place + mode.boss;
-  if (!bossFaces.has(key)) bossFaces.set(key, '<span class="avatar-illustration boss-face">' + bossFace(experience, mode.boss, place, use) + '</span>');
+  const boss = seat ? seatBoss() : -1, key = place + boss;
+  if (boss < 0) return avatarMarkup(seatAvatar(seat), use);
+  if (!bossFaces.has(key)) bossFaces.set(key, '<span class="avatar-illustration boss-face">' + rivalFrame(experience, boss, place, use) + '</span>');
   return bossFaces.get(key)!;
 }
 
