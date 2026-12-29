@@ -13,6 +13,7 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import com.google.android.gms.common.api.ApiException
@@ -20,6 +21,8 @@ import com.google.android.gms.common.images.ImageManager
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
+import com.google.android.gms.games.achievement.Achievement
+import com.google.android.gms.games.playergameevent.PlayerGameEvent
 import com.google.android.gms.games.snapshot.Snapshot
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
 import com.google.android.gms.tasks.Task
@@ -43,6 +46,18 @@ class SaveArgs {
 @InvokeArg
 class LoadArgs {
     var name: String = DEFAULT_SNAPSHOT
+}
+
+@InvokeArg
+class AwardArgs {
+    var id: String = ""
+    var steps: Int? = null
+}
+
+@InvokeArg
+class RecordArgs {
+    var result: Map<String, Long> = emptyMap()
+    var progress: Long = 0
 }
 
 /**
@@ -158,6 +173,57 @@ class PlayGamesPlugin(private val activity: Activity) : Plugin(activity) {
             if (task.isSuccessful && task.result.isAuthenticated) then()
             else invoke.reject("Not signed in to Play Games", "not-signed-in")
         }
+    }
+
+    /** { list: [{ id, name, incremental, steps, unlocked }] }: the achievements as they stand in the player's account. */
+    @Command
+    fun achievements(invoke: Invoke) {
+        signedIn(invoke) {
+            PlayGames.getAchievementsClient(activity).load(false).addOnCompleteListener { task ->
+                val found = (if (task.isSuccessful) task.result.get() else null)
+                    ?: return@addOnCompleteListener failure(invoke, "achievements-failed", task.exception)
+                val list = JSArray()
+                for (a in found) {
+                    val incremental = a.type == Achievement.TYPE_INCREMENTAL
+                    val item = JSObject()
+                    item.put("id", a.achievementId)
+                    item.put("name", a.name)
+                    item.put("incremental", incremental)
+                    item.put("steps", if (incremental) a.currentSteps else 0)
+                    item.put("unlocked", a.state == Achievement.STATE_UNLOCKED)
+                    list.put(item)
+                }
+                found.release()
+                val result = JSObject()
+                result.put("list", list)
+                invoke.resolve(result)
+            }
+        }
+    }
+
+    /** Takes an achievement to `steps`, or without steps unlocks it. */
+    @Command
+    fun award(invoke: Invoke) {
+        val args = invoke.parseArgs(AwardArgs::class.java)
+        val steps = args.steps
+        val client = PlayGames.getAchievementsClient(activity)
+        if (steps == null) client.unlock(args.id) else if (steps > 0) client.setSteps(args.id, steps)
+        invoke.resolve()
+    }
+
+    /** What is new since the last time as a playResult event, and how far the player is. */
+    @Command
+    fun record(invoke: Invoke) {
+        val args = invoke.parseArgs(RecordArgs::class.java)
+        val stats = PlayGames.getGameStatsClient(activity)
+        if (args.result.isNotEmpty()) {
+            val event = PlayerGameEvent.Builder("playResult")
+            for ((name, value) in args.result) event.addProperty(name, value)
+            stats.recordEvent(event.build())
+        }
+        stats.recordEvent(PlayerGameEvent.Builder("progressUpdate").addProperty("currentProgress", args.progress).build())
+        stats.requestEventsUpload()
+        invoke.resolve()
     }
 
     @Command

@@ -4,6 +4,7 @@
 // back at launch when the snapshot in the player's Google account is newer than this device's copy.
 // The native side is src-tauri/plugins/play-games; on the web and on other platforms this does nothing.
 
+import { forgetAwards, reportAwards } from './awards';
 import { t } from './i18n';
 import { openOnline, wantsOnline, wishOnline } from './open-online';
 import { isNative } from './platform';
@@ -201,7 +202,7 @@ let pending = 0;
 export function requestCloudSave(delay = 2000) {
   if (!cloudSaveAvailable()) return;
   window.clearTimeout(pending);
-  pending = window.setTimeout(() => { void saveNow(); }, delay);
+  pending = window.setTimeout(() => { void saveNow(); void reportAwards(); }, delay);
 }
 
 /** restore: take the cloud copy; keep: this device's progress becomes the cloud save; later (closed): change nothing. */
@@ -238,6 +239,7 @@ export async function syncOnLaunch() {
   if (!listening) {
     listening = true;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void saveNow(); });
+    window.setTimeout(() => { void reportAwards(); }, 4000);
   }
   if (signedOutHere() || launchState()) return;
   // After a failed check, page loads in the next minute start without waiting on Play Games again.
@@ -272,6 +274,7 @@ export async function syncOnLaunch() {
     }
     applyEntries(localStorage, remote!.entries);
     markSynced(remote!.savedAt, remote!.entries);
+    forgetAwards();
     location.reload();
     await new Promise(() => {}); // Hold the launch until the reload takes over.
   } catch (error) {
