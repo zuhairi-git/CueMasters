@@ -1,4 +1,4 @@
-import { DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
 import { cornerOpening, length, pocketMouthRadius, pockets, sideOpening, width } from './physics';
 import { outlineDistance, pocketOutline, type Point } from './pocket-outline';
 
@@ -9,25 +9,25 @@ export const railTop = 0.063;
 export const railBase = -0.143;
 export const railBevel = 0.006;
 
-export function railGrain(scene: Scene) {
-  const texture = new DynamicTexture('satin rail grain', { width: 1024, height: 256 }, scene, true);
-  const ctx = texture.getContext();
-  ctx.fillStyle = '#eee8e4';
-  ctx.fillRect(0, 0, 1024, 256);
-  for (let y = -6; y < 262; y += 1.3) {
-    const strength = Math.sin(y * 2.37) * Math.cos(y * 0.13);
-    ctx.strokeStyle = strength > 0 ? `rgba(68,42,26,${strength * 0.24})` : `rgba(255,255,255,${-strength * 0.56})`;
-    ctx.beginPath();
-    for (let x = 0; x <= 1024; x += 8) {
-      const grain = y + 2.4 * Math.sin(x / 103 + y / 27) + 0.8 * Math.sin(x / 31 - y / 17);
-      if (x === 0) ctx.moveTo(x, grain);
-      else ctx.lineTo(x, grain);
-    }
-    ctx.stroke();
+/** The rail's wood starts here, behind the cloth of the cushion. */
+export const cushionBack = 0.049;
+/** Metres of board in one repeat of the wood texture, along and across the grain. */
+export const boardScale: [number, number] = [1.2, 0.3];
+
+/**
+ * Lays a texture over a mesh of flat faces at its real size, as if cut from one block: `scale` is the metres one repeat
+ * covers, first along the grain and then across it. `slide` moves the cut, so that pieces side by side differ.
+ */
+export function surfaceUVs(mesh: Mesh, [along, across]: [number, number], grain: 'x' | 'y' | 'z', slide = 0) {
+  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, normals = mesh.getVerticesData(VertexBuffer.NormalKind)!;
+  const uvs: number[] = [], run = 'xyz'.indexOf(grain);
+  for (let i = 0; i < positions.length; i += 3) {
+    const facing = [0, 1, 2].reduce((most, axis) => Math.abs(normals[i + axis]) > Math.abs(normals[i + most]) ? axis : most, 0);
+    // On a sawn end the grain has nowhere to run: take the level direction instead.
+    const u = facing !== run ? run : facing === 0 ? 2 : 0, v = 3 - facing - u;
+    uvs.push(positions[i + u] / along + slide, positions[i + v] / across + slide);
   }
-  texture.anisotropicFilteringLevel = 8;
-  texture.update();
-  return texture;
+  mesh.setVerticesData(VertexBuffer.UVKind, uvs);
 }
 
 function finish(mesh: Mesh, material: StandardMaterial) {
@@ -48,15 +48,17 @@ export function buildStraightRail(scene: Scene, material: StandardMaterial, side
       ? new Vector3(facing * (edge + out), y, along)
       : new Vector3(along, y, facing * (edge + out));
     return [
-      at(0, railBase), at(0, railTop), at(railDepth - railBevel, railTop),
-      at(railDepth, railTop - railBevel), at(railDepth, railBase + railBevel),
+      at(cushionBack, railBase), at(cushionBack, railTop), at(railDepth - railBevel, railTop),
+      at(railDepth - railBevel * 0.3, railTop - railBevel * 0.3), at(railDepth, railTop - railBevel), at(railDepth, railBase + railBevel),
       at(railDepth - railBevel, railBase),
     ];
   };
   const mesh = MeshBuilder.CreateRibbon(alongSide ? 'side rail' : 'end rail', {
-    pathArray: [profile(start), profile(stop)], closePath: true, invertUV: true, sideOrientation: Mesh.DOUBLESIDE,
+    pathArray: [profile(start), profile(stop)], closePath: true, sideOrientation: Mesh.DOUBLESIDE,
   }, scene);
-  return finish(mesh.convertToFlatShadedMesh(), material);
+  mesh.convertToFlatShadedMesh();
+  surfaceUVs(mesh, boardScale, alongSide ? 'z' : 'x', side * 0.31 + end * 0.17);
+  return finish(mesh, material);
 }
 
 export function buildPocket(scene: Scene, pocket: Pocket, wood: StandardMaterial, plate: StandardMaterial, leather: StandardMaterial, liner: StandardMaterial) {
@@ -101,11 +103,17 @@ export function buildPocket(scene: Scene, pocket: Pocket, wood: StandardMaterial
     }, scene), material);
   }
   const surround = wrap('solid pocket surround', outerPaths, wood).convertToFlatShadedMesh();
-  // A thin metal plate caps the surround, like the pocket plates on the overhead table.
-  const cap = [ring(railTop + 0.0008, 0, true), ring(railTop + 0.0008, railBevel)];
-  for (let i = 0; i < rays.length; i++) {
-    if (rays[i].distance < radius + 0.006) cap[1][i].copyFrom(cap[0][i]);
-  }
+  surfaceUVs(surround, boardScale, middle ? 'z' : 'x', pockets.indexOf(pocket as typeof pockets[number]) * 0.23);
+  // A cast metal plate caps the surround, its edges rounded over so that they catch the lamp.
+  const inner = ring(railTop, 0, true), outer = ring(railTop, railBevel * 0.4);
+  const cap = [[0, 0.0002], [0.03, 0.0016], [0.1, 0.0024], [0.88, 0.0024], [0.96, 0.0016], [1, 0.0002]].map(([share, lift]) =>
+    inner.map((point, i) => {
+      // Nothing is built where the mouth cuts through the inner edge of the surround.
+      if (rays[i].distance < radius + 0.006) return point;
+      const at = Vector3.Lerp(point, outer[i], share);
+      at.y += lift;
+      return at;
+    }));
   wrap('pocket plate', cap, plate);
   const lip = (r: number, offset: number) => rays.map(({ direction: [dx, dz], distance }) => {
     const support = Math.max(0, Math.min(1, (distance - radius + 0.004) / 0.016));

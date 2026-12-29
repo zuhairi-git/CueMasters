@@ -167,6 +167,94 @@ test('every member in every skin tone is a distinct, well-formed drawing with pa
   }
 });
 
+test('nobody at the club wears dark parted hair with a moustache, in either drawing', () => {
+  const bright = colour => [1, 3, 5].reduce((sum, start, index) => sum + parseInt(colour.slice(start, start + 2), 16) * [.3, .59, .11][index], 0) / 255;
+  for (const { name, hair, style, extras = [], mouth } of members) {
+    if (style === 'side') assert.ok(bright(hair) > .5, name + ' has a side parting, so it is silver');
+    // Bare-chinned moustaches belong to silver or warm hair, and to people who smile.
+    if (extras.includes('moustache') || extras.includes('handlebar')) {
+      const [red, , blue] = [1, 3, 5].map(start => parseInt(hair.slice(start, start + 2), 16));
+      assert.ok(bright(hair) > .5 || red - blue > 80, name + ' has dark hair');
+      assert.notEqual(mouth, 'smirk', name);
+    }
+  }
+  const maestro = members[6];
+  assert.deepEqual([maestro.name, maestro.style, maestro.mouth], ['The Maestro', 'swept', 'grin']);
+  assert.ok(maestro.extras.includes('handlebar'));
+  for (const world of ['premium', 'cartoon']) assert.ok(avatarArt(avatarId(6, 0), world).includes(maestro.temples), 'grey at the temples in ' + world);
+});
+
+test('portraits are painted people with paint of their own, and stay flat cartoons in Toon Town', () => {
+  const owners = new Map();
+  const ids = [...members.flatMap((_, member) => skinTones.map((_, tone) => avatarId(member, tone))), robotAvatar];
+  for (const id of ids) {
+    const svg = avatarArt(id, 'premium');
+    assert.equal(avatarArt(id, 'premium'), svg, 'the same portrait is drawn the same way twice');
+    assert.doesNotMatch(svg, /<filter|filter=|<image|<text/, 'softness comes from gradients: twenty of these share a picker');
+    assert.ok(svg.length < 32000, id + ' is ' + svg.length + ' characters');
+    const made = [...svg.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+    const used = new Set([...svg.matchAll(/url\(#([^)]+)\)/g)].map(match => match[1]));
+    assert.deepEqual([...used].sort(), [...new Set(made)].sort(), 'all paint is used, and all used paint exists');
+    for (const name of made) {
+      assert.ok(!owners.has(name), name + ' belongs to ' + owners.get(name) + ' and ' + id);
+      owners.set(name, id);
+    }
+    // The whole defs block is lifted out as one piece (player-avatars.ts).
+    assert.equal(svg.match(/<defs>/g).length, 1);
+    assert.doesNotMatch(svg.replace(/<defs>.*?<\/defs>/s, ''), /<(linearGradient|radialGradient|clipPath|pattern)/);
+    const toon = avatarArt(id, 'cartoon');
+    assert.doesNotMatch(toon, /url\(|<defs|Gradient/, 'a cartoon is flat layers');
+    assert.notEqual(toon, svg);
+  }
+});
+
+test('the paint of a portrait is kept once for the page, outside the portraits that use it', async () => {
+  let added = '';
+  const element = () => ({ style: {}, setAttribute() {}, append(child) { added += child.innerHTML ?? ''; } });
+  const before = globalThis.document;
+  globalThis.document = { createElement: element, querySelector: element };
+  try {
+    const { avatarMarkup } = await loadSource('player-avatars');
+    const first = avatarMarkup('member-3-tone-2');
+    assert.doesNotMatch(first, /<defs|Gradient|<clipPath/);
+    for (const [, name] of first.matchAll(/url\(#([^)]+)\)/g)) assert.ok(added.includes(` id="${name}"`), name);
+    // Paint in a hidden svg would be no paint at all.
+    assert.match(added, /^<svg width="0" height="0"/);
+    assert.doesNotMatch(added, /display:|hidden/);
+    const once = added.length;
+    // Callers hang one string in two places, so the same face must keep giving the same markup.
+    assert.equal(avatarMarkup('member-3-tone-2'), first);
+    assert.equal(added.length, once, 'and pours no second coat');
+    avatarMarkup('member-3-tone-3');
+    assert.ok(added.length > once);
+  } finally { globalThis.document = before; }
+});
+
+test('a picker draws its twenty faces when it shows, not while its dialog is shut', async () => {
+  const element = () => ({ style: { setProperty() {} }, children: [], innerHTML: '', setAttribute(name, value) { this[name] = value; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; }, before() {} });
+  const before = globalThis.document;
+  let show;
+  globalThis.document = { createElement: element, querySelector: element };
+  globalThis.IntersectionObserver = class { constructor(seen) { show = isIntersecting => seen([{ isIntersecting }]); } observe() {} };
+  try {
+    const { renderAvatarChoices, setPlayerTone, playerTone } = await loadSource('player-avatars');
+    const container = element(), drawn = () => container.children.filter(button => button.innerHTML).length;
+    renderAvatarChoices(container, () => 0);
+    assert.equal(container.children.length, members.length, 'the buttons are there from the start');
+    assert.ok(container.children.every(button => button['aria-label']), 'and say who they are');
+    show(false);
+    assert.equal(drawn(), 0);
+    show(true);
+    assert.equal(drawn(), members.length);
+    const [first] = container.children, face = first.innerHTML, tone = (playerTone(0) + 1) % skinTones.length;
+    show(false);
+    setPlayerTone(0, tone);
+    assert.equal(first.innerHTML, face, 'a tone picked elsewhere waits as well');
+    show(true);
+    assert.notEqual(first.innerHTML, face);
+  } finally { globalThis.document = before; delete globalThis.IntersectionObserver; }
+});
+
 test('skin tone is chosen apart from the member, and recolours only the skin', () => {
   assert.deepEqual(parseAvatar('member-3-tone-5'), { member: 2, tone: 4 });
   assert.deepEqual(parseAvatar(avatarId(19, 5)), { member: 19, tone: 5 });

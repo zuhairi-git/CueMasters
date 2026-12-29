@@ -1,5 +1,8 @@
 import { avatarArt, avatarId, members, parseAvatar, skinTones } from './avatar-art';
+import { experience } from './experience';
 import { t } from './i18n';
+import type { Use } from './people/contract';
+import { marked } from './people/roster';
 
 export { rivalAvatar, robotAvatar } from './avatar-art';
 
@@ -86,10 +89,11 @@ export function renderAvatarChoices(container: HTMLElement, getSeat: () => numbe
     button.onclick = () => setPlayerAvatar(getSeat(), 'member-' + (member + 1));
     return button;
   });
-  let drawnTone = -1;
+  // Twenty painted faces are real work, and most pickers sit in dialogs that stay shut: one is drawn when it shows.
+  let drawnTone = -1, onShow = !('IntersectionObserver' in globalThis);
   function syncPressed() {
     const current = selections[getSeat()] ?? selections[0];
-    if (drawnTone !== current.tone) {
+    if (onShow && drawnTone !== current.tone) {
       drawnTone = current.tone;
       buttons.forEach((button, member) => { button.innerHTML = avatarMarkup(avatarId(member, drawnTone)); });
     }
@@ -114,6 +118,7 @@ export function renderAvatarChoices(container: HTMLElement, getSeat: () => numbe
   container.replaceChildren(...buttons);
   container.before(toneRow);
   onAvatarChange(syncPressed);
+  if (!onShow) new IntersectionObserver(entries => { onShow = entries[entries.length - 1].isIntersecting; syncPressed(); }).observe(container);
   syncPressed();
   translateLabels();
   return { syncPressed, translateLabels };
@@ -129,7 +134,32 @@ export function installAvatarPicker(onPrimaryAvatarChange: () => void) {
   return translateLabels;
 }
 
-/** An animated portrait. The wrapper clips it to a circle and is hidden from assistive tech. */
-export function avatarMarkup(id: string) {
-  return `<span class="avatar-illustration" aria-hidden="true">${avatarArt(id)}</span>`;
+let paints: HTMLElement | undefined;
+/**
+ * Moves a portrait's gradients to a corner of the page of no size. The same face hangs in several places,
+ * some of them closed dialogs, and a gradient inside a hidden svg paints nothing anywhere else: kept here
+ * they always work, are held once, and the same id still gives the same markup.
+ */
+function pourPaint(art: string) {
+  return art.replace(/<defs>.*?<\/defs>/s, defs => {
+    if (!paints) {
+      paints = document.createElement('div');
+      paints.setAttribute('aria-hidden', 'true');
+      paints.style.position = 'absolute';
+      document.querySelector('body')!.append(paints);
+    }
+    const pot = document.createElement('div');
+    pot.innerHTML = `<svg width="0" height="0" focusable="false" style="position:absolute">${defs}</svg>`;
+    paints.append(pot);
+    return '';
+  });
+}
+
+const hung = new Map<string, string>();
+/** An animated portrait; a small one asks for the 'face'. The wrapper clips it to a circle and is hidden from assistive tech. */
+export function avatarMarkup(id: string, use: Use = 'avatar') {
+  let markup = hung.get(id);
+  if (!markup) hung.set(id, markup = `<span class="avatar-illustration" aria-hidden="true">${pourPaint(avatarArt(id))}</span>`);
+  const who = experience === 'cartoon' ? undefined : parseAvatar(id);
+  return who ? marked(markup, avatarId(who.member, who.tone), use) : markup;
 }

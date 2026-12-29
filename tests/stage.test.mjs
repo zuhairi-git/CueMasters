@@ -5,7 +5,7 @@ import { fakeCanvas } from './fake-canvas.mjs';
 const { careerTable, challengeTable, championshipInlays, railSights } = await loadSource('table-finishes');
 const { StageTable } = await loadSource('stage');
 const { useSurfaces } = await loadSource('stage-canvas');
-const { paintTable } = await loadSource('stage-table');
+const { lampRow, paintTable } = await loadSource('stage-table');
 const { guidePlan } = await loadSource('stage-guides');
 const { StageEffects, readImpacts } = await loadSource('stage-fx');
 const { glyphSize, rgb, shadeBall } = await loadSource('stage-ball');
@@ -162,6 +162,59 @@ test('a ball is shaded with its colours where its rotation puts them', () => {
     const half = ballPixels(stripe, light, [Math.sin(Math.PI / 8), 0, 0, Math.cos(Math.PI / 8)]);
     assert.ok([-.6, -.4, -.2, .2, .4, .6].some(y => isBlue(half(.55, y))));
   }
+});
+test('a polished ball is lit like resin: ivory stays white, the number stays clear and the rim mirrors the cloth', () => {
+  const cream = rgb('#fff6e2'), glyph = new Uint8Array(glyphSize * glyphSize), light = ([r, g, b]) => (r + g + b) / 3;
+  for (const style of ['lamps', 'panel']) for (const size of [30, 64, 144]) {
+    const lit = { style, lamp: [255, 241, 207], cloth: [30, 140, 110], line: [0, 0, 0], outline: 0 };
+    const cue = ballPixels({ base: rgb('#fbf4e4') }, lit, undefined, size);
+    assert.ok(light(cue(0, 0)) > 235 && light(cue(.45, .45)) > 190, 'the cue ball is white, not grey');
+    const black = ballPixels({ base: rgb('#11151c'), disc: cream, glyph, numeral: [0, 0, 0] }, lit, undefined, size);
+    let brightest = 0;
+    for (let x = -.9; x < 0; x += .02) for (let y = -.9; y < 0; y += .02) if (Math.hypot(x, y) > .52) brightest = Math.max(brightest, light(black(x, y)));
+    assert.ok(brightest > 150, 'the lamps show in the polish');
+    // The face the number is printed on keeps one even tone: no reflection crosses it.
+    const face = [];
+    for (let x = -.3; x <= .3; x += .05) for (let y = -.3; y <= .3; y += .05) if (Math.hypot(x, y) < .34) face.push(light(black(x, y)));
+    assert.ok(Math.max(...face) - Math.min(...face) < 40);
+    // Nor does one touch the disc round it, whichever way the table lies.
+    for (const landscape of [true, false]) {
+      const out = new Uint8ClampedArray(size * size * 4), dark = [];
+      shadeBall(out, size, { base: rgb('#11151c') }, lit, undefined, landscape);
+      for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
+        const at = (row * size + column) * 4;
+        if (Math.hypot((column + .5) * 2 / size - 1, (row + .5) * 2 / size - 1) < .45) dark.push(light(out.slice(at, at + 3)));
+      }
+      assert.ok(Math.max(...dark) < 110, 'the reflection keeps off the number disc');
+    }
+    // Glancing light finds the green cloth beside the ball.
+    const [r, g] = black(.62, .62), [, middle] = black(.42, .42);
+    assert.ok(g > r + 8 && g > middle);
+  }
+});
+
+test('every lamp throws a shadow, and a slow device is spared the extra ones', () => {
+  const fills = (quality, balls) => {
+    const canvas = fakeCanvas(), table = new StageTable(canvas);
+    table.clock = () => 1;
+    table.setQuality(quality);
+    table.resize(1280, 720, 60, 660);
+    table.draw(state({ balls: rack().map(ball => ({ ...ball, pocketed: true })), rolling: true }));
+    canvas.log.length = 0;
+    table.draw(state({ balls, rolling: true }));
+    return countOf(canvas.log, 'createRadialGradient');
+  };
+  const lone = [{ x: .2, z: .4, pocketed: false }], close = [...lone, { x: .2 + 2 * radius, z: .4, pocketed: false }], apart = [...lone, { x: -.3, z: .4, pocketed: false }];
+  // A television has a slow chip as well, and its level never steps down.
+  for (const quality of ['Low', 'TV']) {
+    assert.equal(fills(quality, lone), 2, quality);
+    assert.equal(fills(quality, close), fills(quality, apart), quality);
+    assert.equal(fills(quality, rack()), 2 * rack().length, quality);
+  }
+  assert.equal(fills('High', lone), lampRow.length + 1);
+  // Two that touch darken the gap between them; two that do not, do not.
+  assert.equal(fills('High', close), fills('High', apart) + 1);
+  assert.ok(fills('High', rack()) / rack().length < 7);
 });
 
 const snapshot = balls => balls.map(({ x, z, vx, vz, pocketed }) => ({ x, z, vx, vz, pocketed }));

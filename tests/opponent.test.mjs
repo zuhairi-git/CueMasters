@@ -4,7 +4,7 @@ import { loadSource } from './load-source.mjs';
 
 const { chooseShot } = await loadSource('opponent');
 const { difficulties } = await loadSource('difficulty');
-const { isMoving, nineBallRack, shotSpeed, step, strikeBall } = await loadSource('physics');
+const { isMoving, nineBallRack, pocketTargets, radius, shotSpeed, step, strikeBall } = await loadSource('physics');
 const { powerEffect } = await loadSource('showdown');
 
 /** A table with only the balls given, by number. */
@@ -65,6 +65,69 @@ test('of two easy balls a computer of some skill takes the one that is worth mor
     const balls = table(layout);
     const shot = chooseShot(balls, left(balls), difficulty, steady, false, { anyBall: true, prize: ball => ball === gold ? 1.4 : 1 });
     assert.equal(play(balls, shot), gold, difficulty);
+  }
+});
+
+test('the ball that wins the game comes first, even when another is easier or worth more', () => {
+  const layout = { 0: [0, 0], 3: [0.43, -0.3], 5: [-0.5, -1.05] };
+  for (const difficulty of ['Medium', 'Hard', 'Expert']) {
+    const rules = { anyBall: true, prize: ball => ball === 5 ? 1.4 : 1 };
+    const free = table(layout);
+    assert.equal(play(free, chooseShot(free, left(free), difficulty, steady, false, rules)), 5, difficulty);
+    const balls = table(layout);
+    assert.equal(play(balls, chooseShot(balls, left(balls), difficulty, steady, false, { ...rules, wins: potted => potted.includes(3) })), 3, difficulty);
+    assert.equal(balls[3].pocketed, true, difficulty);
+  }
+});
+
+test('a long shot at the win does not beat a sure pot that keeps the visit going', () => {
+  for (const difficulty of ['Medium', 'Hard', 'Expert']) {
+    // Ball 1 would win, but it is far away and drops one time in ten from a hand like this.
+    const balls = table({ 0: [0.16, -0.07], 1: [0, 0.82], 2: [0.39, -0.06] });
+    const shot = chooseShot(balls, left(balls), difficulty, steady, false, { anyBall: true, unsteady: 0.03, wins: potted => potted.includes(1) });
+    assert.equal(play(balls, shot), 2, difficulty);
+    assert.equal(balls[2].pocketed, true, difficulty);
+  }
+});
+
+/** The easiest direct pot on a table: the straightest and shortest way in, or nothing at all. */
+function easiestPot(balls) {
+  const open = (a, b, skip) => left(balls).every(index => {
+    if (skip === index) return true;
+    const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((balls[index].x - a.x) * dx + (balls[index].z - a.z) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(balls[index].x - a.x - t * dx, balls[index].z - a.z - t * dz) > 2 * radius;
+  });
+  return Math.max(0, ...left(balls).flatMap(index => pocketTargets.map(pocket => {
+    const ball = balls[index], away = Math.hypot(pocket.x - ball.x, pocket.z - ball.z);
+    const ghost = { x: ball.x - (pocket.x - ball.x) / away * 2 * radius, z: ball.z - (pocket.z - ball.z) / away * 2 * radius };
+    const reach = Math.hypot(ghost.x - balls[0].x, ghost.z - balls[0].z);
+    const cut = ((ghost.x - balls[0].x) * (pocket.x - ball.x) + (ghost.z - balls[0].z) * (pocket.z - ball.z)) / (reach * away);
+    return cut > 0.22 && open(balls[0], ghost, index) && open(ball, pocket, index) ? cut / (reach * away) : 0;
+  })));
+}
+
+test('with no pot on, a boss of some skill plays safe and leaves less than the plain nearest hit', () => {
+  const layouts = [
+    { 0: [-0.2, -0.13], 1: [-0.47, -0.08], 2: [-0.38, -0.15] },
+    { 0: [0.37, -0.13], 1: [-0.5, -0.73], 2: [-0.37, -0.57] },
+    { 0: [0.28, -0.98], 1: [0.44, -0.79], 2: [0.46, -0.64] },
+    { 0: [-0.08, 0.33], 1: [0.34, -0.74], 2: [0.44, -1.04] },
+    { 0: [-0.24, -0.8], 1: [-0.04, -0.16], 2: [-0.07, -0.24] },
+  ];
+  for (const difficulty of ['Medium', 'Hard', 'Expert']) {
+    let safe = 0, plain = 0;
+    for (const layout of layouts) {
+      const balls = table(layout), hit = table(layout);
+      assert.equal(easiestPot(balls), 0, 'nothing is on');
+      const contact = play(balls, chooseShot(balls, left(balls), difficulty, steady, false, anyBall));
+      assert.notEqual(contact, undefined, difficulty + ' hits a ball');
+      assert.equal(balls[0].pocketed, false);
+      const near = left(hit).sort((a, b) => Math.hypot(hit[a].x - hit[0].x, hit[a].z - hit[0].z) - Math.hypot(hit[b].x - hit[0].x, hit[b].z - hit[0].z))[0];
+      play(hit, { angle: Math.atan2(hit[near].x - hit[0].x, hit[near].z - hit[0].z), power: 0.45 });
+      safe += easiestPot(balls);
+      plain += easiestPot(hit);
+    }
+    assert.ok(safe < plain / 2, difficulty + ': ' + safe + ' against ' + plain);
   }
 });
 

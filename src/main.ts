@@ -1,4 +1,4 @@
-import { hideCueLoader, showCueLoader } from './loading-screen';
+import { hideCueLoader, holdLoader, showCueLoader } from './loading-screen';
 import { t } from './i18n';
 import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalAvatar, robotAvatar } from './player-avatars';
 import { celebrate, stopCelebration } from './celebration';
@@ -44,17 +44,20 @@ import { canEaseUp, easedDifficulty, recordStageResult, stageKey, stageLosses } 
 import { showProgression, type Progression } from './result-card';
 import { groupOf, nineBallTargets, poolTargets, resolveNineBallShot, resolvePoolShot, snookerRemainingPoints, type Groups } from './pool-rules';
 import { validGame, type SavedGame } from './saved-game';
-import { armPower, bombBlast, bossOpen, bossSpecs, ballPrize, canArm, createShowdown, fullEnergy, heatMultiplier, playShowdownShot, potDamage, powerEffect, readLadder, recordShowdown, showdownBalls, showdownCoins, showdownStars, shotPowers, specialOn, type ShotPower, type ShowdownState } from './showdown';
-import { ballWorth, createPowerBar, createSpecialMarks, healthBar, powerNames, quietWorld, specialMark, specialNames, specialText, specialsLeft } from './showdown-hud';
+import { armPower, bombBlast, bossHand, bossOpen, bossRules, bossSpecs, canArm, createShowdown, fullEnergy, heatMultiplier, lastStand, playShowdownShot, potDamage, powerEffect, readLadder, recordShowdown, showdownBalls, showdownCoins, showdownStars, shotPowers, specialOn, type ShotPower, type ShowdownState } from './showdown';
+import { ballWorth, createPowerBar, createSpecialMarks, healthBar, lastStandMark, powerNames, quietWorld, specialMark, specialNames, specialText, specialsLeft } from './showdown-hud';
 import { bossFace } from './showdown-art';
+import { peopleAtTable } from './people/page';
 import { createRush, rushLives, scorePlace, scoreShot, type RushState } from './pocket-rush';
 import { constrainOrbit } from './camera-bounds';
 import {
-  ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine, NullEngine,
-  HemisphericLight, ShadowGenerator, Matrix, Mesh, VertexData, MeshBuilder, Quaternion, Scene, StandardMaterial, Vector3,
+  ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine, FresnelParameters, NullEngine,
+  HemisphericLight, ImageProcessingConfiguration, ShadowGenerator, Matrix, Mesh, VertexData, MeshBuilder, Quaternion, Scene, StandardMaterial, Texture, Vector3, VertexBuffer,
 } from '@babylonjs/core';
-import { furnishRoom, tableReflections } from './room';
-import { buildPocket, buildStraightRail, railBase, railDepth, railGrain, railTop } from './table-trim';
+import { furnishRoom, mirror, tableReflections, tile, type TableReflections } from './room';
+import { paintContact } from './room-light';
+import { paintBrushed, paintLeather, paintWeave, paintWood } from './surface-texture';
+import { boardScale, buildPocket, buildStraightRail, railBase, railDepth, railTop, surfaceUVs } from './table-trim';
 import { paintCloth } from './cloth-texture';
 import { cushionOutline } from './pocket-outline';
 import { pocketDropDuration, pocketDropImpact, pocketDropPose, startPocketDrop } from './pocket-drop';
@@ -94,7 +97,7 @@ document.getElementById('dismissShotHighlight')!.onclick = () => clearShotHighli
 const quality = document.querySelector<HTMLSelectElement>('#quality')!;
 // On Auto the level starts from what the device looks capable of and follows the frame rate from there.
 let graphicsLevel = resolveGraphics(quality.value);
-const frameGovernor = quality.value === 'Auto' ? createFrameGovernor(graphicsLevel) : undefined;
+let frameGovernor = quality.value === 'Auto' ? createFrameGovernor(graphicsLevel) : undefined;
 setGraphicsFeel(graphicsLevel);
 const mobileMenu = document.querySelector<HTMLButtonElement>('#mobileMenu')!;
 const tableActions = document.querySelector<HTMLElement>('#tableActions')!;
@@ -332,20 +335,44 @@ camera.upperRadiusLimit = 6;
 camera.wheelDeltaPercentage = 0.035;
 
 
+// The two flat worlds are drawings: they keep plain paint, without grain, relief or a film's response to light.
+const { paint } = world;
+const lifelike = paint.style === 'realistic';
+if (lifelike) {
+  // Highlights roll off instead of clipping and darks keep their depth. The exposure is set so that a cloth of middling
+  // brightness comes out as bright as it went in (see room-light.test.mjs).
+  const film = scene.imageProcessingConfiguration;
+  film.toneMappingEnabled = true;
+  film.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  film.exposure = 1.5;
+  film.vignetteEnabled = true;
+  film.vignetteWeight = 1.1;
+  // The dim walls fade over many pixels, which would show as steps.
+  film.ditheringEnabled = true;
+}
 const ambient = new HemisphericLight('room fill', Vector3.Up(), scene);
 ambient.intensity = 0.60;
 ambient.diffuse = Color3.FromHexString('#e8f0ff');
 ambient.groundColor = Color3.FromHexString('#848086');
-const lamp = new DirectionalLight('table light', new Vector3(-0.18, -1, 0.14), scene);
-lamp.intensity = 0.86;
-lamp.position.set(0.47, 2.62, -0.37);
+const lamp = new DirectionalLight('table light', new Vector3(-0.16, -1, 0), scene);
+lamp.intensity = 0.62;
+lamp.position.set(0.42, 2.62, 0);
 lamp.diffuse = Color3.FromHexString('#fff1dd');
+// The shadow map covers the table and nothing else, in height too: over the camera's whole range the depths
+// of a ball and the cloth under it are the same number, and the table falls into its own shadow.
+lamp.autoUpdateExtends = false;
+lamp.shadowOrthoScale = 0;
+lamp.orthoLeft = -1.44;
+lamp.orthoRight = 1.44;
+lamp.orthoBottom = -0.84;
+lamp.orthoTop = 0.84;
+lamp.shadowMinZ = 2.1;
+lamp.shadowMaxZ = 2.95;
 const shadows = new ShadowGenerator(1024, lamp);
-shadows.useBlurExponentialShadowMap = true;
-shadows.useKernelBlur = true;
-shadows.blurKernel = 10;
+// Soft-edged at any map size, and Babylon itself falls back to scattered samples where WebGL 1 lacks the filter.
+shadows.usePercentageCloserFiltering = true;
 shadows.darkness = 0.22;
-shadows.bias = 0.0003;
+shadows.bias = 0.002;
 shadows.normalBias = 0.002;
 
 function material(name: string, hex: string, shine = 0.03) {
@@ -358,7 +385,7 @@ function material(name: string, hex: string, shine = 0.03) {
 const wood = material('graphite satin rails', '#182b43', 0.34);
 wood.specularPower = 48;
 const cloth = material('azure tournament cloth', '#258bd0', 0);
-const rubber = material('cushion', '#125283', 0.015);
+const rubber = material('cushion', '#125283', 0);
 const leather = material('pocket leather', '#353037', 0.14);
 leather.specularPower = 36;
 const dark = material('pocket liner', '#0c1016', 0.015);
@@ -371,7 +398,6 @@ pocketCallMaterial.disableLighting = true;
 pocketCallMaterial.emissiveColor = Color3.FromHexString('#e8bd72');
 const pearl = material('mother of pearl sights', '#e8dfc9', 0.4);
 const trim = material('frame accents', '#0a1220', 0.3);
-const floor = material('room floor', '#0b1427');
 
 function box(name: string, x: number, y: number, z: number, w: number, h: number, d: number, m: StandardMaterial) {
   const mesh = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
@@ -392,13 +418,19 @@ function weave() {
   texture.update();
   return texture;
 }
-if (!headlessGraphics) {
-  wood.diffuseTexture = railGrain(scene);
-  furnishRoom(scene, material('room walnut', '#63452e', 0.34), brass);
+/** What the polished parts mirror, once dressScene has painted it. */
+let reflections: TableReflections | undefined;
+const grey = (value: number) => new Color3(value, value, value);
+/** Metal has little colour of its own: it tints what it mirrors. The flat worlds paint it, a shade down so that the lamp does not bleach it. */
+function gild(metal: StandardMaterial, hex: string) {
+  const tint = Color3.FromHexString(hex), shine = metal.reflectionFresnelParameters;
+  metal.diffuseColor = tint.scale(shine ? 0.62 : 0.8);
+  if (!shine) return;
+  shine.rightColor = tint.scale(0.8);
+  shine.leftColor = Color3.Lerp(tint, Color3.White(), 0.35);
 }
-box('floor', 0, -0.79, 0, 15, 0.04, 15, floor);
 const cabinetTop = railBase + 0.001;
-box('cabinet', 0, (cabinetTop - 0.30) / 2, 0, width + 0.24, cabinetTop + 0.30, length + 0.24, wood);
+surfaceUVs(box('cabinet', 0, (cabinetTop - 0.30) / 2, 0, width + 0.24, cabinetTop + 0.30, length + 0.24, wood), boardScale, 'z', 0.4);
 box('lower frame', 0, -0.305, 0, width + 0.20, 0.035, length + 0.18, trim);
 for (const side of [-1, 1]) {
   box('apron brass inlay', side * (width / 2 + 0.122), -0.16, 0, 0.003, 0.007, length + 0.12, brass);
@@ -410,6 +442,8 @@ for (const x of [-0.54, 0.54]) {
     const leg = MeshBuilder.CreateCylinder('leg', { height: 0.43, diameterTop: 0.24, diameterBottom: 0.16, tessellation: 4 }, scene);
     leg.position.set(x, -0.53, z);
     leg.rotation.y = Math.PI / 4;
+    leg.convertToFlatShadedMesh();
+    surfaceUVs(leg, boardScale, 'y', x + z);
     leg.material = wood;
     leg.isPickable = false;
     shadows.addShadowCaster(leg);
@@ -495,7 +529,7 @@ calledPocketMaterial.emissiveColor = Color3.FromHexString(calledPocketColor);
 calledPocketRing.material = calledPocketMaterial;
 calledPocketRing.isPickable = false;
 calledPocketRing.isVisible = false;
-const shadowCasterNames = ['cabinet', 'leg', 'side rail', 'end rail', 'solid pocket surround', 'continuous beveled cushion'];
+const shadowCasterNames = ['cabinet', 'leg', 'side rail', 'end rail', 'solid pocket surround', 'continuous beveled cushion', 'cue'];
 function syncShadowList() {
   shadows.getShadowMap()!.renderList = scene.meshes.filter(mesh => mesh.name.startsWith('ball ') || shadowCasterNames.includes(mesh.name));
 }
@@ -533,6 +567,8 @@ function buildTableGeometry() {
   }
   const data = new VertexData();
   data.positions = positions; data.indices = indices; data.normals = normals;
+  // The same threads run on from the bed.
+  data.uvs = positions.flatMap((value, i) => i % 3 === 1 ? [] : i % 3 ? [value / length + 0.5] : [value / width + 0.5]);
   const mesh = new Mesh('continuous beveled cushion', scene);
   data.applyToMesh(mesh);
   mesh.material = rubber;
@@ -541,7 +577,8 @@ function buildTableGeometry() {
   shadows.addShadowCaster(mesh);
  }
  tableGeometry = scene.meshes.filter(mesh => !existing.has(mesh)) as Mesh[];
- if (!headlessGraphics) {
+ // The cut-outs in the cloth follow the pockets.
+ if (reflections) {
   cloth.diffuseTexture?.dispose();
   cloth.diffuseTexture = weave();
  }
@@ -551,11 +588,11 @@ buildTableGeometry();
 rubber.backFaceCulling = false;
 
 const palette = ['#ffcb24', '#246fe5', '#ed354e', '#9552d8', '#ff8624', '#20ac77', '#a53657', '#101522'];
-const reflections = headlessGraphics ? null : tableReflections(scene);
+const resins: StandardMaterial[] = [];
 function resin(name: string, color: string) {
-  const finish = material(name, color, 0.32);
-  finish.specularPower = 128;
-  finish.reflectionTexture = reflections;
+  const finish = material(name, color, 0.24);
+  finish.specularPower = 200;
+  resins.push(finish);
   return finish;
 }
 const ballTextureRotation = Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2);
@@ -567,33 +604,7 @@ const ballMeshes = rack(true).map((_, index) => {
   mesh.rotationQuaternion = ballTextureRotation.clone();
   mesh.isVisible = index < 16;
   if (index > 15) return mesh;
-  const finish = resin('polished resin ' + index, '#ffffff');
-  mesh.material = finish;
-  if (headlessGraphics) return mesh;
-  const texture = new DynamicTexture('ball markings ' + index, { width: 1024, height: 512 }, scene, true);
-  const ctx = texture.getContext() as CanvasRenderingContext2D;
-  ctx.scale(2, 2);
-  ctx.fillStyle = index === 0 || index > 8 ? '#f6eedc' : palette[(index - 1) % 8];
-  ctx.fillRect(0, 0, 512, 256);
-  if (index > 8) {
-    ctx.fillStyle = palette[(index - 1) % 8];
-    ctx.fillRect(0, 67, 512, 122);
-  }
-  for (const x of [128, 384]) {
-    ctx.beginPath();
-    ctx.arc(x, 128, index === 0 ? 6 : 40, 0, Math.PI * 2);
-    ctx.fillStyle = index === 0 ? '#a6342c' : '#f6eedc';
-    ctx.fill();
-    if (index) {
-      ctx.fillStyle = '#131719';
-      ctx.font = 'bold 43px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(index), x, 130);
-    }
-  }
-  texture.update();
-  finish.diffuseTexture = texture;
+  mesh.material = resin('polished resin ' + index, '#ffffff');
   return mesh;
 });
 const poolFinishes = ballMeshes.map(mesh => mesh.material);
@@ -601,24 +612,12 @@ const redFinish = resin("snooker red", "#ef3348");
 const colourFinishes = ["#e5bb25", "#26754d", "#754735", "#275d9e", "#e885a3", "#18191c"]
   .map((hex, index) => resin("snooker colour " + index, hex));
 
-const contact = new DynamicTexture('soft contact', 64, scene, true);
-const ctx = contact.getContext();
-const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
-gradient.addColorStop(0, '#020918b8');
-gradient.addColorStop(0.30, '#02091880');
-gradient.addColorStop(0.62, '#02091824');
-gradient.addColorStop(1, '#00000000');
-ctx.fillStyle = gradient;
-ctx.fillRect(0, 0, 64, 64);
-contact.hasAlpha = true;
-contact.update();
+// The soft shade under each ball, out to this many radii.
+const contactReach = 2.8;
 const shadow = material('contact shadow', '#ffffff', 0);
 shadow.disableLighting = true;
-
-shadow.diffuseTexture = contact;
-shadow.useAlphaFromDiffuseTexture = true;
 const contacts = ballMeshes.map(() => {
-  const mesh = MeshBuilder.CreateGround('contact', { width: radius * 3, height: radius * 3 }, scene);
+  const mesh = MeshBuilder.CreateGround('contact', { width: radius * contactReach * 2, height: radius * contactReach * 2 }, scene);
   mesh.material = shadow;
   mesh.isVisible = false;
   mesh.isPickable = false;
@@ -1023,12 +1022,15 @@ function seatAvatar(seat: number) {
   return playerAvatar(seat);
 }
 
+// Both seats keep the art they sit down in until the match is over (src/people).
+peopleAtTable(true);
 const bossFaces = new Map<string, string>();
 /** The portrait drawn for a seat; a boss brings a face of their own. `place` keeps the ids of two drawings apart. */
-function seatMarkup(seat: number, place: string) {
-  if (seat !== 1 || mode.kind !== 'showdown') return avatarMarkup(seatAvatar(seat));
+function seatMarkup(seat: number, place: 'plate' | 'details' | 'intro' | 'result') {
+  const use = place === 'plate' || place === 'details' ? 'face' : 'avatar';
+  if (seat !== 1 || mode.kind !== 'showdown') return avatarMarkup(seatAvatar(seat), use);
   const key = place + mode.boss;
-  if (!bossFaces.has(key)) bossFaces.set(key, '<span class="avatar-illustration boss-face">' + bossFace(experience, mode.boss, place) + '</span>');
+  if (!bossFaces.has(key)) bossFaces.set(key, '<span class="avatar-illustration boss-face">' + bossFace(experience, mode.boss, place, use) + '</span>');
   return bossFaces.get(key)!;
 }
 
@@ -1062,7 +1064,7 @@ renderAvatarChoices(document.getElementById('onlineAvatarChoices')!, () => 0);
 const gameMenuAvatar = document.getElementById('gameMenuAvatar');
 const onlineHeaderAvatar = document.getElementById('onlineHeaderAvatar');
 function syncModalAvatars() {
-  const primary = avatarMarkup(playerAvatar(0));
+  const primary = avatarMarkup(playerAvatar(0), 'face');
   if (gameMenuAvatar) gameMenuAvatar.innerHTML = primary;
   if (onlineHeaderAvatar) onlineHeaderAvatar.innerHTML = primary;
   if (playerDetails.open) document.getElementById('playerDetailsAvatar')!.innerHTML = seatMarkup(detailsSeat, 'details');
@@ -1091,7 +1093,7 @@ function renderPlayerDetails() {
   offlinePlayerNameInput.value = playerName(detailsSeat);
   const current = finished ? winner === detailsSeat ? t('Winner') : t('Game finished') : turn === detailsSeat ? t('At the table now') : t('Waiting for their turn');
   const group = groups[detailsSeat];
-  let summaryText = current + ' · ' + (duel ? t('{health} health', { health: duel.health[detailsSeat] }) + ' · ' + t('Energy {percent}%', { percent: duel.energy[detailsSeat] }) + ' · ' + t('Every ball counts for both players.')
+  let summaryText = current + ' · ' + (duel ? t('{health} health', { health: duel.health[detailsSeat] }) + ' · ' + t('Energy {percent}%', { percent: duel.energy[detailsSeat] }) + ' · ' + (detailsSeat === 1 && !finished && lastStand(duel) ? t('Last stand') + ' · ' : '') + t('Every ball counts for both players.')
     : snooker ? t('Score: {score}. Balls below are shared table totals.', { score: scores[detailsSeat] })
     : nineBall ? t('Nine-ball · Balls potted: {count}', { count: scores[detailsSeat] })
     : group ? t('{group} group', { group: t(group) }) : t('Open table · Groups unassigned. Showing all object balls.'));
@@ -1522,6 +1524,8 @@ function showScore() {
     ring.className = 'player-ring';
     ring.setAttribute('aria-hidden', 'true');
     ring.append(avatar);
+    const standing = Boolean(duel) && seat === 1 && !finished && lastStand(duel!);
+    if (standing) ring.append(lastStandMark());
     name.append(ring, nameLabel);
     const detail = document.createElement('span');
     detail.className = 'player-group';
@@ -1580,7 +1584,7 @@ function showScore() {
       }
     }
     // The button's name replaces its content, so it speaks the plate's score, best and run as well.
-    const plate = [playerName(seat), detail.textContent, rush ? tray.textContent : '', duel ? tray.textContent : '',
+    const plate = [playerName(seat), detail.textContent, rush ? tray.textContent : '', duel ? tray.textContent : '', standing ? t('Last stand') : '',
       ...[...run?.children ?? []].map(part => part.textContent)].filter(Boolean).join(' · ');
     item.setAttribute('aria-label', t('{player}, view player details', { player: plate }));
     return item;
@@ -1933,7 +1937,7 @@ function showPlateBlow(seat: number, amount: number, heals = false) {
 function finishDuelShot(state: ShowdownState, potted: number[], scratch: boolean) {
   const shooter = turn === 1 ? 1 : 0, rival = shooter ? 0 : 1;
   const kind = recognizeShot(scratch ? [] : potted, !scratch);
-  const charged = state.energy[0] >= fullEnergy;
+  const charged = state.energy[0] >= fullEnergy, stood = lastStand(state);
   const result = playShowdownShot(state, { seat: shooter, potted, firstContact, scratch, highlight: kind, cleared: !legalTargets().length });
   const missedAll = result.events.some(event => event.kind === 'miss-all');
   recordSettledShot(shooter, { potted: scratch ? [] : potted, foul: scratch || missedAll, highlight: kind, visitContinues: result.nextSeat === shooter && result.winner === undefined });
@@ -1967,9 +1971,12 @@ function finishDuelShot(state: ShowdownState, potted: number[], scratch: boolean
     if (result.dealt && rival === 0 || result.taken && shooter === 0) { sound.fx('hurt', Math.max(result.dealt, result.taken) / 40); haptic('foul'); }
     if (gold) sound.fx('gold');
     if (healed) sound.fx('heal');
-    if (!charged && state.energy[0] >= fullEnergy) sound.fx('charge');
-    const own = shooter === 0;
-    if (scratch) showCallout(t('Scratch! −{damage} health', { damage: result.taken }), own ? 'warn' : 'good');
+    const own = shooter === 0, digsIn = !stood && lastStand(state);
+    if (digsIn || !charged && state.energy[0] >= fullEnergy) sound.fx('charge');
+    if (digsIn) {
+      // Said once each time the boss drops below the line; the blow itself is on the plate.
+      showCallout(t('{player} makes a last stand!', { player: bossName() }), 'warn');
+    } else if (scratch) showCallout(t('Scratch! −{damage} health', { damage: result.taken }), own ? 'warn' : 'good');
     else if (missedAll) showCallout(t('No ball hit! −{damage} health', { damage: result.taken }), own ? 'warn' : 'good');
     else if (result.newRack) showCallout(t('Rack cleared! {damage} damage', { damage: result.dealt }), own ? 'great' : 'warn');
     else if (gold && own) showCallout(t('Golden hit! {damage} damage', { damage: result.dealt }), 'great');
@@ -2290,12 +2297,19 @@ cue.material = material('cue maple', '#cb9358', 0.26);
 cue.isPickable = false;
 const cueButt = material('cue butt', '#673925', 0.28);
 if (!headlessGraphics) {
+  /** Runs the grain along a turned piece that starts this far up the cue. */
+  function turnGrain(mesh: Mesh, from: number, to: number) {
+    const uvs = mesh.getVerticesData(VertexBuffer.UVKind)!;
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs.map((_, i) => i % 2 ? uvs[i - 1] : (from + (to - from) * uvs[i + 1]) / boardScale[0]));
+  }
+  turnGrain(cue, 0, cueLength);
   // Coordinates run from the bumper to the tip along the cue's local Y axis.
   function cueSection(name: string, from: number, to: number, finish: StandardMaterial, thickness = 0.00035) {
     const diameter = (at: number) => 0.027 - 0.016 * at / cueLength + thickness * 2;
     const segment = MeshBuilder.CreateCylinder(name, {
       height: to - from, diameterTop: diameter(to), diameterBottom: diameter(from), tessellation: 32,
     }, scene);
+    turnGrain(segment, from, to);
     segment.parent = cue;
     segment.position.y = (from + to - cueLength) / 2;
     segment.material = finish;
@@ -2307,6 +2321,132 @@ if (!headlessGraphics) {
   cueSection('joint collar', 0.286, 0.294, brass, 0.00055);
   cueSection('ivory ferrule', cueLength - 0.021, cueLength - 0.005, pearl);
   cueSection('chalked leather tip', cueLength - 0.005, cueLength, material('chalked tip', '#436785'));
+}
+/** A round spot as it lies on a sphere, in degrees from its middle: it widens in the flat map away from the equator. */
+function ballSpot(ctx: CanvasRenderingContext2D, degrees: number, color: string) {
+  const reach = degrees * Math.PI / 180, unit = 256 / Math.PI;
+  ctx.beginPath();
+  for (let i = 0; i < 72; i++) {
+    const turn = i * Math.PI / 36;
+    ctx.lineTo(128 + Math.atan2(Math.sin(reach) * Math.cos(turn), Math.cos(reach)) * unit, 128 + Math.asin(Math.sin(reach) * Math.sin(turn)) * unit);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+/** Half the turn of a ball: a number shows on both sides, so the other half repeats it. `size` is in pixels. */
+function ballMarkings(index: number, size: number) {
+  const texture = new DynamicTexture('ball markings ' + index, size, scene, true);
+  const ctx = texture.getContext() as CanvasRenderingContext2D;
+  ctx.scale(size / 256, size / 256);
+  ctx.fillStyle = index === 0 || index > 8 ? '#f6eedc' : palette[(index - 1) % 8];
+  ctx.fillRect(0, 0, 256, 256);
+  if (index > 8) {
+    ctx.fillStyle = palette[(index - 1) % 8];
+    ctx.fillRect(0, 67, 256, 122);
+  }
+  if (index === 0) ballSpot(ctx, 4.2, '#a6342c');
+  else {
+    ballSpot(ctx, 27.4, '#00000026');
+    ballSpot(ctx, 27, '#f6eedc');
+    ctx.fillStyle = '#131719';
+    ctx.font = 'bold 43px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(index), 128, 130);
+    // Rolled over, a six reads as a nine.
+    if (index === 6 || index === 9) ctx.fillRect(117, 149, 22, 3);
+  }
+  texture.update();
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.uScale = 2;
+  texture.anisotropicFilteringLevel = 4;
+  return texture;
+}
+/** Paints the relief of every surface, once a graphics level asks for it. */
+let addRelief: (() => void) | undefined;
+/** On Auto the level can drop during a match: relief is the first thing a slow device can do without. */
+function showRelief() {
+  const shown = lifelike && graphicsLevel !== 'Low';
+  if (shown) addRelief?.();
+  StandardMaterial.BumpTextureEnabled = cloth.detailMap.isEnabled = rubber.detailMap.isEnabled = shown;
+}
+/**
+ * Paints everything only the 3D view shows: the room, what the table mirrors, wood, cloth and the balls' markings.
+ * It takes a phone a while and most matches are played from above, so it waits until that view is first opened.
+ */
+function dressScene() {
+  /** Phones paint every surface at half the size: that keeps the wait short, and their screens show no more. */
+  const large = graphicsLevel === 'Ultra' || graphicsLevel === 'High' && !window.matchMedia('(pointer: coarse)').matches;
+  const { gloss, satin } = reflections = tableReflections(scene, large ? 512 : 256);
+  const board = large ? paintWood() : paintWood(512, 128);
+  const hardwood = tile(scene, 'hardwood grain', board.color, board.width, board.height);
+  const room = furnishRoom(scene, { board, grain: hardwood, brass, reflections }, large ? 1 : 0.5);
+  // The lamp's shade keeps its light on the table. The room has its own, painted.
+  lamp.excludedMeshes = room.meshes.filter(mesh => mesh.name !== 'chalk');
+  cloth.diffuseTexture = weave();
+  poolFinishes.forEach((finish, index) => { if (finish) (finish as StandardMaterial).diffuseTexture = ballMarkings(index, large ? 1024 : 512); });
+  // Polished resin mirrors little face on and everything at its edge. The flat worlds have an even gloss.
+  for (const finish of resins) mirror(finish, gloss, grey(lifelike ? 0.45 : 0.3), grey(lifelike ? 0.95 : 0.4));
+  const contact = tile(scene, 'soft contact', paintContact(64, contactReach), 64, 64);
+  contact.wrapU = contact.wrapV = Texture.CLAMP_ADDRESSMODE;
+  contact.hasAlpha = true;
+  shadow.diffuseTexture = contact;
+  shadow.useAlphaFromDiffuseTexture = true;
+  if (lifelike) {
+    if (paint.grain) wood.diffuseTexture = hardwood;
+    mirror(wood, satin, grey(0.14), grey(0.7));
+    mirror(trim, satin, grey(0.12), grey(0.5));
+    mirror(leather, satin, grey(0.05), grey(0.3));
+    mirror(pearl, satin, grey(0.3), grey(0.8));
+    for (const wool of [cloth, rubber]) {
+      // The nap scatters a little plain light whatever its dye, more of it seen from low down.
+      wool.emissiveColor = grey(0.035);
+      wool.diffuseFresnelParameters = new FresnelParameters({ leftColor: grey(1.2), rightColor: grey(1), bias: 0, power: 1 });
+    }
+    for (const metal of [brass, railAccent, championshipGold]) mirror(metal, satin, grey(0.5), grey(1), 1);
+    gild(championshipGold, '#f3ca75');
+    // Maple is far closer grained than the oak and walnut of the room.
+    const pale = paintWood(512, 64), maple = tile(scene, 'cue grain', pale.color.map(value => 255 - (255 - value) * 0.4), pale.width, pale.height);
+    for (const finish of [cue.material as StandardMaterial, cueButt]) {
+      finish.diffuseTexture = maple;
+      mirror(finish, satin, grey(0.1), grey(0.7));
+    }
+    addRelief = () => {
+      addRelief = undefined;
+      const pores = paintLeather(), brushed = paintBrushed(), yarns = 48, threads = paintWeave(256, yarns);
+      leather.bumpTexture = Object.assign(tile(scene, 'pocket hide', pores.normal!, pores.width, pores.height), { uScale: 6, vScale: 1.5 });
+      room.refine(leather.bumpTexture as Texture);
+      if (wood.diffuseTexture) wood.bumpTexture = tile(scene, 'rail pores', board.normal, board.width, board.height);
+      brass.bumpTexture = tile(scene, 'brushed metal', brushed.normal!, brushed.width, brushed.height);
+      // Twelve threads to a centimetre. A smaller piece would save phones little and repeat visibly over the bed.
+      const woven = Object.assign(tile(scene, 'cloth threads', threads.color!, threads.width, threads.height), { uScale: width * 1200 / yarns, vScale: length * 1200 / yarns });
+      for (const wool of [cloth, rubber]) {
+        wool.detailMap.texture = woven;
+        wool.detailMap.diffuseBlendLevel = 0.35;
+        wool.detailMap.bumpLevel = 0.5;
+      }
+    };
+  }
+  showRelief();
+  tintMetal();
+}
+/** Frames since the 3D view was first opened, whether the loading screen hides the table meanwhile, and what ends the wait. */
+let dressing = 0, tableCovered = false, uncoverScene = () => {};
+/** Whether the 3D view can be drawn. The first time it is opened, the loading screen covers the wait while it is painted. */
+function sceneDressed() {
+  if (reflections) return true;
+  if (!dressing++) {
+    const lift = holdLoader();
+    tableCovered = true;
+    uncoverScene = () => { tableCovered = false; lift(); };
+    // Whatever goes wrong, the table comes back.
+    window.setTimeout(uncoverScene, 8000);
+  }
+  if (dressing < 3) return false;
+  try { dressScene(); }
+  finally { void scene.whenReadyAsync().then(() => requestAnimationFrame(uncoverScene)); }
+  return true;
 }
 let strike = 0;
 let placement: "break" | "foul" | undefined = "break";
@@ -3195,6 +3335,7 @@ function resetMatch(continueCareer = false) {
   // Pocket Rush's next rack carries on the run as well, so its visit stays open.
   if (continueCareer) { if (!rush && !duel) closeVisit(matchStats); }
   else {
+    peopleAtTable(true);
     matchId = mintMatchId();
     matchStats = createMatchStats(currentGame());
     if (rushMode()) rush = createRush();
@@ -3710,6 +3851,12 @@ function updateCueStyle() {
 select('cueStyle').onchange = updateCueStyle;
 if (equippedCareerCue) select('cueStyle').value = equippedCareerCue.id;
 updateCueStyle();
+/** The metal in the venue's colours, and its cloth in every ball's reflection. */
+function tintMetal() {
+  gild(brass, venue?.trim ?? '#dfc48d');
+  gild(railAccent, venue?.accent ?? '#dfc48d');
+  reflections?.wear(cloth.diffuseColor);
+}
 function applyTableFinish() {
   if (tableGame !== tableKind()) {
     configureTable(tableKind());
@@ -3721,9 +3868,7 @@ function applyTableFinish() {
     : mode.kind === 'showdown' ? careerTable(duelCity().id, careerStages.length - 1, false)
     : challenge ? challengeTable(challenge.tier, Boolean(challenge.timeLimit), snooker) : undefined;
   buildSights(venue?.motif);
-  brass.diffuseColor = Color3.FromHexString(venue?.trim ?? '#dfc48d');
   const [felt, cushion, rail] = tableFinish(select('tableStyle').value, snooker, venue);
-  railAccent.diffuseColor = Color3.FromHexString(venue?.accent ?? '#dfc48d');
   pearl.diffuseColor = Color3.FromHexString(venue?.accent ?? '#e8dfc9');
   championshipTrim.forEach(mesh => mesh.setEnabled(Boolean(venue?.championship)));
   document.body.classList.toggle('snooker-game', snooker);
@@ -3735,6 +3880,7 @@ function applyTableFinish() {
   cloth.diffuseColor = Color3.FromHexString(felt);
   rubber.diffuseColor = Color3.FromHexString(mix(felt, cushion, 0.45));
   wood.diffuseColor = Color3.FromHexString(rail);
+  tintMetal();
   requestAnimationFrame(fitOverheadCamera);
 }
 function refreshCityFinishes() {
@@ -4148,9 +4294,21 @@ function applyGraphicsPreset() {
     const { shadowSize } = graphicsPresets[graphicsLevel];
     scene.shadowsEnabled = shadowSize > 0;
     if (shadowSize) shadows.mapSize = Math.min(shadowSize, engine.getCaps().maxTextureSize);
+    shadows.filteringQuality = graphicsLevel === 'Medium' ? ShadowGenerator.QUALITY_MEDIUM : ShadowGenerator.QUALITY_HIGH;
+    // Without shadow maps the painted shade under the balls does all the work.
+    shadow.alpha = shadowSize ? 0.78 : 1;
+    showRelief();
   }
   resize();
 }
+/** A level picked in Settings during a match shows at once. */
+function pickGraphics() {
+  graphicsLevel = resolveGraphics(quality.value);
+  frameGovernor = quality.value === 'Auto' ? createFrameGovernor(graphicsLevel) : undefined;
+  applyGraphicsPreset();
+}
+quality.addEventListener('change', pickGraphics);
+document.querySelector('#appSettingsReset')!.addEventListener('click', pickGraphics);
 window.addEventListener('resize', resize);
 // Phones report the new size a beat after they finish turning, and when the browser bars slide away.
 window.addEventListener('orientationchange', () => { window.setTimeout(resize, 250); });
@@ -4653,6 +4811,7 @@ function updateRushPockets(hidden: boolean) {
   });
 }
 runMatchLoop(engine, (elapsed, graphics) => {
+  peopleAtTable(!finished || Boolean(shotReplay));
   if (spaceCharge !== undefined) {
     if (!canUseSpaceShot()) clearStroke();
     else if (typeof spaceCharge === 'number') updateSpaceCharge(spaceCharge);
@@ -4680,7 +4839,7 @@ runMatchLoop(engine, (elapsed, graphics) => {
   const timed = activeChallenge()?.timeLimit;
   clock.hidden = !onlineMode && !timed;
   if (timed && !onlineMode) {
-    if (challengeClockRunning && !finished && !shotReplay && !document.querySelector('dialog[open]') && !isWorldGateOpen()) challengeTime += dt;
+    if (challengeClockRunning && !finished && !shotReplay && !tableCovered && !document.querySelector('dialog[open]') && !isWorldGateOpen()) challengeTime += dt;
     const left = Math.max(0, timed - challengeTime);
     if (!left && !finished && !rolling && !strike) failTimedChallenge();
   }
@@ -4730,7 +4889,7 @@ runMatchLoop(engine, (elapsed, graphics) => {
   // Online against a house player, this device is the host and plays their shots for them.
   const autopilot = onlineMode && online.active && online.seat === 0 ? online.autopilot : undefined;
   const cpuTurn = (versusComputer && !onlineMode || autopilot) && turn === 1 && !finished && !rolling && !strike && !shotReplay
-    && (autopilot ? online.remainingMs() > 0 && matchIntro.hidden : !settings.open && !endGameDialog.open && !snookerConcessionDialog.open && !isWorldGateOpen() && matchIntro.hidden);
+    && (autopilot ? online.remainingMs() > 0 && matchIntro.hidden : !settings.open && !endGameDialog.open && !snookerConcessionDialog.open && !isWorldGateOpen() && matchIntro.hidden && !tableCovered);
   if (autopilot && !cpuTurn) autopilotWaiting = false;
   if (cpuTurn && autopilot && !autopilotWaiting) {
     // Each visit to the table starts with the player studying it for a moment, as long as their style does.
@@ -4748,14 +4907,14 @@ runMatchLoop(engine, (elapsed, graphics) => {
       const level = autopilot ? autopilot.difficulty as Difficulty : difficulty;
       const state = duel, table = balls.map(ball => ({ ...ball })), legal = legalTargets(), nine = nineBall;
       cpuPlan = thinkInSlices<PlannedShot | undefined>(pace => planShot(table, legal, level, Math.random, nine,
-        state ? { anyBall: true, prize: ball => ballPrize(state, 1, ball), effect: powerEffect(state.armed) } : undefined, pace), longestThought);
+        state && bossRules(state), pace), longestThought);
     }
     if (cpuPlan?.advance(thinkingTime(dt)) && cpuWait <= 0) {
-      const boss = duel ? bossSpecs[duel.boss] : undefined;
+      const boss = duel && bossHand(duel);
       let shot = cpuPlan.answer;
       cpuPlan = undefined;
       if (shot && boss) {
-        // Every boss has a hand of their own: how hard they hit and how steady they are.
+        // Every boss has a hand of their own: how hard they hit and how steady they are, steadier in a last stand.
         shot = { ...shot, angle: shot.angle + boss.wobble * (Math.random() * 2 - 1), power: Math.min(1, Math.max(minimumShotPower, shot.power * boss.pace)) };
       }
       if (shot && autopilot) {
@@ -4829,6 +4988,9 @@ runMatchLoop(engine, (elapsed, graphics) => {
   const displayBalls = displayFrame?.balls ?? balls;
   const displayRolling = rolling || Boolean(displayFrame);
   const dropPoses = displayFrame?.drops ?? pocketPoses();
+  if (!uses2dTable() && graphics) graphics = sceneDressed();
+  // Back in the top view before anything was painted: the next visit starts over.
+  else if (dressing && !reflections) { dressing = 0; uncoverScene(); }
   if (!uses2dTable() && graphics) {
     displayBalls.forEach((ball, index) => {
       const mesh = ballMeshes[index];

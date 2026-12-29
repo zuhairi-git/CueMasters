@@ -220,9 +220,29 @@ champions of the five cities, each with a portrait (`src/showdown-art.ts`), a fa
   Tap a key, press 1, 2 or 3, or use left and right on a TV remote while setting the power.
   On a phone held upright the keys appear on the table's side rail only while a power can be picked, so the table
   keeps the whole screen between the scoreboard and the shot controls.
+- The bosses play to win (`src/opponent.ts`): from the third up they allow for their own unsteady hand, look for the ball
+  that would end the duel, and leave you a hard table when no good pot is on.
+- At a third of its health a boss makes a **last stand**: a steadier hand and faster energy, mild for the first boss
+  and stronger up the ladder. A shield on its portrait shows it, and healing above the line ends it.
+- Played out on the real physics, a stand-in for an average player wins about 62, 47, 34, 24 and 16 of a hundred
+  duels, from the first boss to the last.
 - A scratch or hitting no ball costs health. One star for a win, more for health left and a long visit.
   The first win over a boss pays the most coins and opens the next one.
 - `src/showdown-hud.ts` draws the bars, the power row and the marks. A duel is saved with the match.
+
+## Sculpted people
+
+The rivals of the club, the arcade and the arena and the club's members can be small 3D sculptures, drawn by the
+game itself on the player's device; Toon Town keeps its flat people. `src/people/contract.ts` says what the art hands over,
+`cast.ts` holds the art, and `roster.ts` names everyone in it (the page reads only that list) and carries `artVersion`:
+**raise it whenever a picture changes**.
+
+- The SVG portraits are always there first. The page swaps in the layers when they are ready (`page.ts`), never during
+  a match: a seat keeps the art it sat down in.
+- `client.ts` decides who is drawn next, one person at a time in a worker (`people.worker.ts`), and nobody during a
+  match or behind a hidden page. TV mode and Low graphics draw only the people in sight, small.
+- Finished people are kept in IndexedDB (`shelf.ts`). A device that needs more than 20 seconds for its first person,
+  or cannot do it at all, keeps the SVG portraits until the next `artVersion`.
 
 ## Progress, daily play and Pocket Rush
 

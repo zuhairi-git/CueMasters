@@ -197,7 +197,10 @@ every visit a rising curve and every game an opponent with a face.
 - Balls 1 to 9, any ball in any order. Health instead of racks: damage per pot, times the heat of the visit.
 - Marked balls make the choice of shot matter; powers give a comeback and one big moment every few visits.
 - Losing is quick and cheap (no coins at stake), winning opens the next boss. No timers and nothing to buy.
-- Balance is measured by playing whole duels on the real physics; the target win rates are in `src/showdown.ts`.
+- The bosses get harder by playing better, never by bending the rules: they pick pots with room for error, look for
+  the finishing blow, play safe from the third boss up, and dig in for a last stand at a third of their health.
+- Balance is measured by playing whole duels on the real physics. A stand-in for an average player should win about
+  62, 47, 34, 24 and 16 of a hundred against the five bosses; the numbers behind it are in `src/showdown.ts`.
 
 ### 3.8 Phones in both orientations
 

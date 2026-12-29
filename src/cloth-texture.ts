@@ -1,28 +1,23 @@
 import { length, pocketMouthRadius, pockets, width } from './physics';
 
 /**
- * Paints the 3D bed's cloth once: woven fibres, the pool of light under the table lamp, the
+ * Paints the 3D bed's cloth once: its nap, the pool of light under the table lamp, the
  * shade the cushions and pocket drops leave on it, and the cut-outs for the six pockets.
  * The cloth colour is multiplied in by the material, so everything here is neutral.
  */
 export function paintCloth(ctx: CanvasRenderingContext2D, texWidth: number, texHeight: number) {
   ctx.fillStyle = '#dde1dc';
   ctx.fillRect(0, 0, texWidth, texHeight);
-  // Stagger the yarn highlights so the weave reads as fabric at close range.
-  ctx.fillStyle = '#4b574b14';
-  for (let y = 0; y < texHeight; y += 4) ctx.fillRect(0, y, texWidth, 1);
-  ctx.fillStyle = '#ffffff25';
-  for (let x = 0; x < texWidth; x += 4) {
-    for (let y = x % 8 / 2; y < texHeight; y += 4) ctx.fillRect(x, y, 1, 2);
-  }
+  // The nap: short fibres brushed along the table, too fine to count and just uneven enough to look like wool.
+  // The threads themselves are a detail of the material (see paintWeave), which shows only close up.
   let seed = 1427;
-  for (let i = 0; i < 48000; i++) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const x = (seed >>> 16) % texWidth;
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const y = (seed >>> 16) % texHeight;
-    ctx.fillStyle = i % 2 ? '#ffffff30' : '#00000021';
-    ctx.fillRect(x, y, 1, 2);
+  const next = (range: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 12) % range;
+  };
+  for (let i = 0; i < 30000; i++) {
+    ctx.fillStyle = i % 2 ? '#ffffff0b' : '#00000008';
+    ctx.fillRect(next(texWidth), next(texHeight), 1, 1 + i % 3);
   }
   // Lamp light: brightest under the fixture, falling away towards the rails. Matches the overhead table.
   ctx.save();

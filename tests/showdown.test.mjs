@@ -9,7 +9,8 @@ globalThis.localStorage = {
 };
 
 const {
-  armPower, ballPrize, bombBlast, bossOpen, bossSpecs, canArm, clearDamage, createShowdown, dealSpecials, heatMultiplier,
+  armPower, ballPrize, bombBlast, bossHand, bossOpen, bossRules, bossSpecs, canArm, clearDamage, createShowdown, dealSpecials, heatMultiplier,
+  knocksOut, lastStand,
   playShowdownShot, powerEffect, readLadder, recordShowdown, shotPowers, showdownCoins, showdownStars, specialOn,
   trickDamage, validShowdown,
 } = await loadSource('showdown');
@@ -32,9 +33,71 @@ test('the five bosses rise in health and skill, and each has a power of its own'
     if (!index) return;
     const before = bossSpecs[index - 1];
     assert.ok(boss.health > before.health, 'health rises');
+    assert.ok(boss.grit.energy > before.grit.energy && boss.grit.wobble < before.grit.wobble, 'so does the last stand');
     assert.ok(difficulties.indexOf(boss.difficulty) > difficulties.indexOf(before.difficulty), 'so does skill');
   });
   assert.equal(new Set(bossSpecs.map(boss => boss.signature)).size, 3, 'every power belongs to someone');
+  assert.ok(bossSpecs.every(boss => boss.health <= 500), 'a saved duel allows no more');
+  assert.ok(bossSpecs[0].grit.wobble >= 0.85 && bossSpecs[0].grit.energy <= 1.2, 'the first boss digs in only mildly');
+});
+
+test('a boss makes its last stand from a third of its health down, and healing above the line ends it', () => {
+  bossSpecs.forEach((spec, boss) => {
+    const state = createShowdown(boss, () => 0);
+    assert.equal(lastStand(state), false);
+    state.health[1] = Math.floor(spec.health / 3) + 1;
+    assert.equal(lastStand(state), false, 'just above the line');
+    assert.deepEqual(bossHand(state), { pace: spec.pace, wobble: spec.wobble });
+    state.health[1] = Math.floor(spec.health / 3);
+    assert.equal(lastStand(state), true);
+    assert.deepEqual(bossHand(state), { pace: spec.pace, wobble: spec.wobble * spec.grit.wobble });
+    assert.equal(validShowdown(JSON.parse(JSON.stringify(state))), true, 'nothing new is saved');
+    state.health[1] = 0;
+    assert.equal(lastStand(state), false, 'not once it is beaten');
+  });
+  const state = duel({ health: [100, 60] });
+  assert.equal(lastStand(state), true);
+  playShowdownShot(state, shot(1, [8]));
+  assert.equal(state.health[1], 75);
+  assert.equal(lastStand(state), false, 'the heart ball brings it back above the line');
+  // The line is the duel's own, so one saved with another full health goes on by that.
+  assert.equal(lastStand(duel({ health: [100, 100], full: [100, 300] })), true);
+});
+
+test('in a last stand energy comes faster, for the boss only, and still stops at 100', () => {
+  const { energy } = bossSpecs[2].grit;
+  const low = () => duel({ health: [100, 60] });
+  let state = low();
+  playShowdownShot(state, shot(1, [1]));
+  assert.equal(state.energy[1], Math.round(20 * energy));
+  state = low();
+  playShowdownShot(state, shot(1, []));
+  assert.equal(state.energy[1], Math.round(5 * energy));
+  state = low();
+  playShowdownShot(state, shot(0, [1, 2]));
+  assert.deepEqual(state.energy, [40, Math.round(15 * energy)], 'the player earns what a pot always gives');
+  state = duel({ health: [100, 60], energy: [0, 95] });
+  playShowdownShot(state, shot(1, [1]));
+  assert.equal(state.energy[1], 100);
+  // The blow that brings the boss down to the line still pays at the old rate.
+  state = duel({ health: [100, 70] });
+  playShowdownShot(state, shot(0, [1, 2]));
+  assert.deepEqual([lastStand(state), state.energy[1]], [true, 15]);
+});
+
+test('the boss knows its own hand and which balls would end the duel', () => {
+  const state = duel({ health: [25, 200], heat: 1 });
+  assert.equal(knocksOut(state, 1, [1]), false, '15 of 25');
+  assert.equal(knocksOut(state, 1, [7]), true, 'gold in second place takes 30');
+  assert.equal(knocksOut(state, 1, [1, 2]), true, '15 and then 20');
+  assert.equal(knocksOut(state, 0, [1, 2]), false);
+  const rules = bossRules(state);
+  assert.equal(rules.anyBall, true);
+  assert.equal(rules.unsteady, bossSpecs[2].wobble);
+  assert.deepEqual([rules.wins([1]), rules.wins([7])], [false, true]);
+  assert.equal(rules.prize(7), ballPrize(state, 1, 7));
+  // What it says matches what the shot then does.
+  assert.equal(playShowdownShot(state, shot(1, [7])).winner, 1);
 });
 
 test('a duel starts at full health with three marked balls', () => {

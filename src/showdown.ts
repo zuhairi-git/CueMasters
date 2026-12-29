@@ -8,6 +8,8 @@
 // - Hitting no ball at all costs the shooter 8 and the turn. A clean miss only passes the turn.
 // - Each legal pot does 10 damage times the heat of the visit, doubled on the gold ball; the heart also heals
 //   the shooter. A trick shot adds its own bonus, and clearing the rack 20 more and a new rack to break.
+// - A boss down to a third of its health makes a last stand, until it is healed above that line: a steadier hand
+//   and faster energy. Nothing is saved for it; it follows from the health.
 // - The first player without health loses.
 import { worldKey } from './experience';
 import type { Difficulty } from './difficulty';
@@ -28,16 +30,19 @@ export type BossSpec = {
   tempo: number;
   /** The power this boss always arms. */
   signature: ShotPower;
+  /** The last stand: what is left of the wobble, and how much faster the energy comes. */
+  grit: { wobble: number; energy: number };
 };
 // Tuned by playing whole duels on the real physics against a stand-in for an average player, who should
-// win about 80, 65, 50, 38 and 28 of a hundred. Bosses carry far more health than the player because they
-// miss far more: that is what makes a duel last. A soft pace keeps the first two from fluking a long visit.
+// win about 62, 47, 34, 24 and 16 of a hundred. Bosses carry far more health than the player because they
+// miss far more: that is what makes a duel last. A soft pace keeps the first two from fluking a long visit,
+// and from the third up a boss also plays safe when no good pot is on (opponent.ts).
 export const bossSpecs: readonly BossSpec[] = [
-  { health: 340, difficulty: 'Beginner', pace: 0.85, wobble: 0.047, tempo: 1.15, signature: 'shockwave' },
-  { health: 400, difficulty: 'Easy', pace: 0.87, wobble: 0.041, tempo: 1, signature: 'thunder' },
-  { health: 410, difficulty: 'Medium', pace: 0.88, wobble: 0.054, tempo: 0.95, signature: 'magnet' },
-  { health: 440, difficulty: 'Hard', pace: 0.95, wobble: 0.03, tempo: 1, signature: 'shockwave' },
-  { health: 470, difficulty: 'Expert', pace: 1, wobble: 0.026, tempo: 0.85, signature: 'thunder' },
+  { health: 385, difficulty: 'Beginner', pace: 0.88, wobble: 0.026, tempo: 1.15, signature: 'shockwave', grit: { wobble: 0.9, energy: 1.1 } },
+  { health: 405, difficulty: 'Easy', pace: 0.89, wobble: 0.025, tempo: 1, signature: 'thunder', grit: { wobble: 0.8, energy: 1.2 } },
+  { health: 410, difficulty: 'Medium', pace: 0.88, wobble: 0.054, tempo: 0.95, signature: 'magnet', grit: { wobble: 0.75, energy: 1.3 } },
+  { health: 440, difficulty: 'Hard', pace: 0.95, wobble: 0.03, tempo: 1, signature: 'shockwave', grit: { wobble: 0.7, energy: 1.4 } },
+  { health: 480, difficulty: 'Expert', pace: 1, wobble: 0.026, tempo: 0.85, signature: 'thunder', grit: { wobble: 0.65, energy: 1.5 } },
 ];
 
 export const showdownBalls = 9;
@@ -111,6 +116,23 @@ export function ballPrize(state: ShowdownState, seat: 0 | 1, ball: number) {
   return kind === 'heart' && state.health[seat] < state.full[seat] ? 1.3 : 1;
 }
 
+/** What the ball in this place of the visit, from 1, takes off the rival. */
+const ballDamage = (state: ShowdownState, ball: number, place: number) =>
+  potDamage * heatMultiplier(place) * (specialOn(state, ball) === 'gold' ? 2 : 1);
+
+/** Whether these balls, potted together by the player in this seat, would take the rival's last health. */
+export const knocksOut = (state: ShowdownState, seat: 0 | 1, potted: number[]) =>
+  potted.reduce((sum, ball, place) => sum + ballDamage(state, ball, state.heat + place + 1), 0) >= state.health[seat === 0 ? 1 : 0];
+
+/** Whether the boss is down to its last third and digs in. */
+export const lastStand = (state: ShowdownState) => state.health[1] > 0 && 3 * state.health[1] <= state.full[1];
+
+/** The boss's hand right now: how hard it hits and how far off its aim it may be. */
+export function bossHand(state: ShowdownState) {
+  const { pace, wobble, grit } = bossSpecs[state.boss];
+  return { pace, wobble: wobble * (lastStand(state) ? grit.wobble : 1) };
+}
+
 export const canArm = (state: ShowdownState, seat: 0 | 1) =>
   state.energy[seat] >= fullEnergy && state.health[0] > 0 && state.health[1] > 0;
 
@@ -138,6 +160,19 @@ export function powerEffect(power?: ShotPower): { speed: number; limit?: number;
   }
 }
 
+/**
+ * What the boss goes by when it picks a shot, for planShot(): what each ball is worth, how far off its aim may be, its
+ * armed power and what would end the duel. It is not told its own pace, so a soft hand leaves some balls short: the
+ * wins above were measured with that, and a third boss that allowed for it would beat the player several more times in a hundred.
+ */
+export const bossRules = (state: ShowdownState) => ({
+  anyBall: true,
+  prize: (ball: number) => ballPrize(state, 1, ball),
+  effect: powerEffect(state.armed),
+  unsteady: bossHand(state).wobble,
+  wins: (potted: number[]) => knocksOut(state, 1, potted),
+});
+
 /** Settles one shot. Changes `state` in place and returns what happened, in order, for the popups and callouts. */
 export function playShowdownShot(state: ShowdownState, shot: ShowdownShot, random: () => number = Math.random) {
   const { seat, scratch } = shot;
@@ -151,13 +186,17 @@ export function playShowdownShot(state: ShowdownState, shot: ShowdownShot, rando
   }
   if (state.armed && canArm(state, seat)) state.energy[seat] -= fullEnergy;
   delete state.armed;
-  const charge = (player: 0 | 1, amount: number) => { state.energy[player] = Math.min(fullEnergy, state.energy[player] + amount); };
+  // The last stand is the one the shot was played in, whatever the shot changes.
+  const haste = lastStand(state) ? bossSpecs[state.boss].grit.energy : 1;
+  const charge = (player: 0 | 1, amount: number) => {
+    state.energy[player] = Math.min(fullEnergy, state.energy[player] + (player ? Math.round(amount * haste) : amount));
+  };
 
   const potted = scratch ? [] : shot.potted.filter((ball, place) => ball >= 1 && ball <= showdownBalls && shot.potted.indexOf(ball) === place);
   for (const ball of potted) {
     const special = specialOn(state, ball);
     state.heat++;
-    const damage = potDamage * heatMultiplier(state.heat) * (special === 'gold' ? 2 : 1);
+    const damage = ballDamage(state, ball, state.heat);
     dealt += damage;
     charge(seat, energyGain.pot);
     events.push({ kind: 'hit', ball, damage, heat: state.heat, ...(special ? { special } : {}) });

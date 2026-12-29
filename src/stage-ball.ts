@@ -54,6 +54,12 @@ export function shadeBall(out: Uint8ClampedArray, size: number, look: BallLook, 
   const neon = light.style === 'neon';
   const { base, band, disc, glyph, numeral, dots } = look;
   const { lamp, cloth, line } = light;
+  const lamps = light.style === 'lamps';
+  const lampRed = 0.8 + 0.2 * lamp[0] / 255, lampGreen = 0.8 + 0.2 * lamp[1] / 255, lampBlue = 0.8 + 0.2 * lamp[2] / 255;
+  // How far out the lamps hang in the polish. A panel is broader than a shade, so it hangs further from the number.
+  const hang = lamps ? 0.52 : 0.58;
+  // Edge of a mirrored lamp: as sharp as the pixels allow.
+  const crisp = Math.min(0.008, 0.0015 + pixel * 0.1);
   for (let row = 0, at = 0; row < size; row++) {
     const sy = (row + 0.5) * pixel - 1;
     for (let column = 0; column < size; column++, at += 4) {
@@ -120,32 +126,36 @@ export function shadeBall(out: Uint8ClampedArray, size: number, look: BallLook, 
           shine *= 1 - ink;
         }
       } else {
-        const facing = Math.max(0, leanX * 0.38 * sx + leanY * 0.38 * sy + 0.93 * up);
-        const body = 0.2 + 0.86 * facing ** 0.8;
-        // Cloth light reaches the lower half; the last sliver before the edge falls into shade.
-        const skirt = (1 - up) * (1 - up);
-        const shade = body * (1 - 0.5 * step(0.8, 1, edge));
-        red = red * shade * (0.72 + 0.28 * lamp[0] / 255) + cloth[0] * skirt * 0.3;
-        green = green * shade * (0.72 + 0.28 * lamp[1] / 255) + cloth[1] * skirt * 0.3;
-        blue = blue * shade * (0.72 + 0.28 * lamp[2] / 255) + cloth[2] * skirt * 0.3;
-        // The polish mirrors what hangs above: three shaded lamps in a club, a light rig in an arena.
-        // They hang up and to the left, clear of the number, and drift as the ball crosses the table.
-        // Past 45 degrees the polish looks down at the cloth instead.
-        const below = up < 0.72 ? 1 : 0;
-        const mx = 2 * up * sx + 0.6 - leanX * 0.14 + below * 9, my = 2 * up * sy + 0.66 - leanY * 0.14;
-        const longways = landscape ? mx : my, sideways = landscape ? my : mx;
-        if (light.style === 'lamps') {
-          for (let k = -1; k <= 1; k++) {
-            const d = Math.sqrt(sideways * sideways * 1.15 + (longways - k * 0.24) ** 2);
-            shine = Math.max(shine, (1 - step(0.05, 0.13, d)) * 0.95 + (1 - step(0.05, 0.42, d)) * 0.22);
+        // A broad light softens the terminator, and phenolic resin lets some of it through: colours
+        // deepen where the light thins out instead of turning grey.
+        const wrapped = Math.max(0, (leanX * 0.38 * sx + leanY * 0.38 * sy + 0.93 * up + 0.3) / 1.3);
+        const body = 0.1 + 1.05 * wrapped, deep = Math.max(0, 1 - body) * 0.6 / 255;
+        // Lit cloth shines back up at the lower half, and more of it on the side of the lamps.
+        const low = 1 - up, side = 0.72 + 0.4 * (leanX * sx + leanY * sy), bounce = low * low * side * 0.42 / 255;
+        // The lacquer over it mirrors the dark room, then the lit cloth round the ball, which takes over at the rim.
+        const steep = low * low, fresnel = 0.05 + 0.85 * steep * low;
+        const inside = 1 - fresnel, mirrored = fresnel * side * 1.6 * step(0.2, 0.55, low) * (1 - 0.5 * steep);
+        red = red * (body * lampRed * (1 - (255 - red) * deep) + cloth[0] * bounce) * inside + cloth[0] * mirrored;
+        green = green * (body * lampGreen * (1 - (255 - green) * deep) + cloth[1] * bounce) * inside + cloth[1] * mirrored;
+        blue = blue * (body * lampBlue * (1 - (255 - blue) * deep) + cloth[2] * bounce) * inside + cloth[2] * mirrored;
+        // Overhead the polish finds the lamps themselves: three shades in a club, a rig of panels in an
+        // arena. They hang up and to the left, clear of the number, and drift as the ball crosses the table.
+        if (up > 0.3) {
+          const mx = sx / up + hang - leanX * 0.1, my = sy / up + hang + 0.05 - leanY * 0.1;
+          const longways = landscape ? mx : my, sideways = landscape ? my : mx, across = sideways * sideways;
+          if (lamps) {
+            for (let k = -1; k <= 1; k++) {
+              const along = longways - k * 0.25, away = across * 1.3 + along * along;
+              if (away < 0.05) shine = Math.max(shine, 0.97 * (1 - step(0.0125 - crisp, 0.0125 + crisp, away)) + 0.3 * (1 - away / 0.05) ** 2);
+            }
+          } else {
+            const pane = Math.max(Math.abs(sideways) / 0.145, Math.abs(Math.abs(longways) - 0.165) / 0.13);
+            shine = 0.94 * (1 - step(1 - crisp * 26, 1 + crisp * 26, pane));
           }
-        } else {
-          const frame = Math.max(Math.abs(sideways) / 0.17, Math.abs(longways) / 0.34);
-          shine = (1 - step(0.9, 1.12, frame)) * 0.9 + (1 - step(0.6, 2.2, frame)) * 0.18;
-          shine *= 1 - 0.75 * (1 - step(0.06, 0.12, Math.abs(longways)));
+          // The lacquer is not perfectly smooth: a faint bloom lies round the reflection.
+          const bloom = 1 / (1 + 2.2 * across + 1.3 * longways * longways);
+          shine = (shine + (1 - shine) * 0.26 * bloom * bloom * bloom) * (1 - print * 0.85);
         }
-        // Polish turns glancing light into a thin bright rim.
-        shine = shine * (1 - print * 0.85) + step(0.86, 0.985, edge) * 0.2;
       }
       out[at] = red + (lamp[0] - red) * Math.min(1, shine);
       out[at + 1] = green + (lamp[1] - green) * Math.min(1, shine);

@@ -2,7 +2,7 @@
 // the numbers that fly off a hit. The rules live in showdown.ts; this file only shows them.
 import { experience } from './experience';
 import { t } from './i18n';
-import { fullEnergy, heartHeal, specialOn, shotPowers, type ShotPower, type ShowdownState, type Special } from './showdown';
+import { fullEnergy, heartHeal, lastStand, specialOn, shotPowers, type ShotPower, type ShowdownState, type Special } from './showdown';
 import { powerIcon, specialIcon } from './showdown-art';
 
 export const powerNames: Record<ShotPower, string> = { thunder: 'Thunder', magnet: 'Magnet', shockwave: 'Shockwave' };
@@ -29,6 +29,13 @@ function mark(className: string, art: string) {
 /** The small picture that says what a marked ball does. */
 export const specialMark = (kind: Special, uid: string) => mark('duel-special', specialIcon(kind, uid));
 
+/** The boss's last stand: a shield on the corner of the portrait, so it takes no room. The plate's own label says it in words. */
+export function lastStandMark() {
+  const shield = mark('duel-stand', '<svg viewBox="0 0 16 16"><path d="M8 1.2 13.6 3v4.6c0 3.4-2.2 5.9-5.6 7.2-3.4-1.3-5.6-3.8-5.6-7.2V3Z" fill="currentColor"/></svg>');
+  shield.title = t('Last stand');
+  return shield;
+}
+
 /** Health and energy along the bottom of a plate. The plate's own label carries the same numbers as text. */
 export function healthBar(state: ShowdownState, seat: 0 | 1, shown: number) {
   const bars = document.createElement('span');
@@ -41,7 +48,13 @@ export function healthBar(state: ShowdownState, seat: 0 | 1, shown: number) {
   health.style.setProperty('--health', share(shown));
   health.style.setProperty('--lost', share(shown));
   if (shown !== state.health[seat]) requestAnimationFrame(() => health.style.setProperty('--health', share(state.health[seat])));
-  if (state.health[seat] <= state.full[seat] * .3) health.dataset.low = '';
+  if (seat ? lastStand(state) : state.health[seat] <= state.full[seat] * .3) health.dataset.low = '';
+  if (seat) {
+    // A notch where the boss's last stand begins.
+    const line = document.createElement('span');
+    line.className = 'duel-line';
+    health.append(line);
+  }
   const energy = document.createElement('i');
   energy.className = 'duel-energy';
   energy.style.setProperty('--energy', state.energy[seat] + '%');

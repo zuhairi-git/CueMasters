@@ -212,6 +212,7 @@ const pairs = [
   ...['--ink-soft', '--ink-gold'].map(ink => ({ where: 'Showdown energy label', themes: ['table'], ink, on: ['--pane-strong'], over: ['felt'], finish: 'flat' })),
   { where: 'Showdown energy figure on the active plate', themes: ['table'], ink: '--ink-gold', on: ['--pane-strong', '--pane-gold'], over: ['felt'] },
   ...['--ink-soft', '--ink'].map(ink => ({ where: 'Showdown power key', themes: ['table'], ink, on: ['--control'], over: ['none'], finish: 'flat' })),
+  { where: 'Showdown last-stand shield on the boss\'s portrait', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'flat', min: 3 },
   { where: 'Showdown power key, armed', themes: ['table'], ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'flat' },
   ...['--ink', '--ink-good', '--ink-danger', '--ink-gold'].map(ink => ({ where: 'Showdown health and energy bars', themes: ['table'], ink, on: ['--pane-strong', '--pane-gold', 'rgba(0, 0, 0, .5)'], over: ['felt'], min: 3 })),
   { where: 'near-miss callout', themes: ['table'], ink: '--ink', on: ['--pane-strong'], over: ['felt'] },
@@ -402,6 +403,171 @@ test('each overlay world states every token in every theme, so nothing of the cl
   for (const tokens of [...overlays.flatMap(overlay => Object.values(overlay.blocks)), ...Object.values(gateBlocks)]) {
     for (const [token, value] of Object.entries(tokens)) assert.doesNotThrow(() => parse(value), token + ' must be a hex or rgba() literal');
   }
+});
+
+test('a rule that letters in --ink-on-gold pours its own plate from the plate paint', () => {
+  // Only in the club is a plate the colour of the gold ink. Pro Arena letters its red plates in white, which is lost on its yellow ink.
+  const wrong = [];
+  for (const [name, source] of [['skin.css', css], ...overlays.map(overlay => [overlay.file, overlay.css]), ['gate.css', gateCss]]) {
+    for (const [, selector, body] of source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/(?:^|[;\s])color\s*:\s*var\(--ink-on-gold\)/.test(body)) continue;
+      const fill = /(?:^|[;\s])background(?:-color)?\s*:\s*([^;]+)/.exec(body)?.[1].trim();
+      if (fill && !/^var\(--plate(?:-fill)?\)$/.test(fill)) wrong.push(name + ': ' + selector.trim() + ' is painted ' + fill);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+/** The rules of a stylesheet in order, those for a pointer included and those for other screens left out. */
+function rulesOf(source) {
+  const rules = [], text = source.replace(/\/\*[\s\S]*?\*\//g, '');
+  const read = (from, to) => {
+    for (let at = from; at < to;) {
+      const open = text.indexOf('{', at);
+      if (open < 0 || open >= to) return;
+      let end = open + 1;
+      for (let depth = 1; depth; end++) depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
+      const head = text.slice(at, open).replace(/^[^{]*;/, '').trim();
+      if (/^@media \(hover: hover\)$/.test(head)) read(open + 1, end - 1);
+      else if (!head.startsWith('@')) {
+        const paint = split(text.slice(open + 1, end - 1), ';').map(line => /^\s*(--[\w-]+|color|background|background-color)\s*:\s*([\s\S]+?)\s*$/.exec(line)).filter(Boolean);
+        if (paint.length) rules.push({ selectors: split(head, ',').map(readSelector), paint });
+      }
+      at = end;
+    }
+  };
+  read(0, text.length);
+  return rules;
+}
+/** Splits on a character that stands outside brackets and quotes. */
+function split(text, mark) {
+  const parts = [''];
+  let depth = 0, quoted = false;
+  for (const letter of text) {
+    if (letter === '"') quoted = !quoted;
+    if (!quoted) depth += '(['.includes(letter) ? 1 : ')]'.includes(letter) ? -1 : 0;
+    if (letter === mark && !depth && !quoted) parts.push(''); else parts[parts.length - 1] += letter;
+  }
+  return parts;
+}
+/** A selector as compounds, last first: { parts, link } where link is the combinator before it. */
+function readSelector(text) {
+  const compounds = [];
+  let link = '';
+  for (const piece of split(text.trim().replace(/\s+/g, ' ').replace(/ ?([>+~]) ?(?![^[]*\])/g, ' $1 '), ' ').filter(Boolean)) {
+    if (/^[>+~]$/.test(piece)) { link = piece; continue; }
+    const parts = [...piece.matchAll(/::[\w-]+|:([\w-]+)(?:\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\))?|\[([\w-]+)(?:([\^~|*$]?=)"?([^"\]]*)"?)?\]|([.#]?)([\w-]+|\*)/g)].map(([whole, pseudo, inner, attribute, test, value, kind, name]) =>
+      whole.startsWith('::') ? { never: true } : pseudo ? { pseudo, args: inner === undefined ? undefined : split(inner, ',').map(readSelector) }
+        : attribute ? { attribute, test, value } : { kind, name });
+    compounds.unshift({ parts, link: compounds.length ? link || ' ' : '' });
+    link = '';
+  }
+  return compounds;
+}
+const weigh = selector => selector.flatMap(({ parts }) => parts).reduce(([a, b, c], { pseudo, args, attribute, kind, name }) => {
+  if (args) { const [x, y, z] = pseudo === 'where' ? [0, 0, 0] : args.map(weigh).sort((p, q) => q[0] - p[0] || q[1] - p[1] || q[2] - p[2])[0]; return [a + x, b + y, c + z]; }
+  return kind === '#' ? [a + 1, b, c] : pseudo || attribute || kind === '.' ? [a, b + 1, c] : name === '*' ? [a, b, c] : [a, b, c + 1];
+}, [0, 0, 0]);
+/** Whether the last element of a path, outermost first, is one the selector means. Siblings are not modelled: they never match. */
+function matches(selector, path) {
+  if (!path.length) return false;
+  const [{ parts, link }, ...rest] = selector, element = path[path.length - 1], outside = path.slice(0, -1);
+  const fits = parts.every(({ never, pseudo, args, attribute, test, value, kind, name }) => {
+    if (never) return false;
+    if (attribute) { const held = element.attributes[attribute]; return held !== undefined && (!test || (test === '^=' ? held.startsWith(value) : test === '=' && held === value)); }
+    if (pseudo) return args ? pseudo === 'not' ? !args.some(arg => matches(arg, path)) : /^(is|where)$/.test(pseudo) && args.some(arg => matches(arg, path)) : pseudo === 'root' ? !outside.length : element.states.includes(pseudo);
+    return kind === '.' ? element.classes.includes(name) : kind === '#' ? element.id === name : name === '*' || element.tag === name;
+  });
+  if (!fits || !rest.length) return fits;
+  if (link === '>') return matches(rest, outside);
+  return link === ' ' && outside.some((_, index) => matches(rest, outside.slice(0, index + 1)));
+}
+/** 'button#id.class[name=value]:state' as an element. */
+function element(text) {
+  const all = pattern => [...text.replace(/\[[^\]]*\]/g, '').matchAll(pattern)].map(match => match[1]);
+  return { tag: /^\w+/.exec(text)?.[0], id: all(/#([\w-]+)/g)[0], classes: all(/\.([\w-]+)/g), states: all(/:([\w-]+)/g), attributes: Object.fromEntries([...text.matchAll(/\[([\w-]+)=?([^\]]*)\]/g)].map(([, name, value]) => [name, value])) };
+}
+/** The lettering and the surface an element really gets when the stylesheets are laid over each other. */
+function painted(rules, path) {
+  const styles = path.map((_, depth) => {
+    const own = {};
+    rules.forEach(({ selectors, paint }, order) => {
+      const weight = selectors.filter(selector => matches(selector, path.slice(0, depth + 1))).map(weigh).sort((p, q) => q[0] - p[0] || q[1] - p[1] || q[2] - p[2])[0];
+      if (!weight) return;
+      for (const [, name, value] of paint) {
+        const property = name === 'background' ? 'background-color' : name, rank = [value.endsWith('!important') ? 1 : 0, ...weight, order];
+        const held = own[property]?.rank, by = held ? rank.map((part, at) => part - held[at]).find(Boolean) ?? 0 : 0;
+        if (by >= 0) own[property] = { rank, value: value.replace(/\s*!important$/, '') };
+      }
+    });
+    return own;
+  });
+  const look = (property, depth) => {
+    for (let at = depth; at >= 0; at--) {
+      const value = styles[at][property]?.value;
+      if (value !== undefined && value !== 'inherit') return resolve(value, at);
+      if (property === 'background-color') return undefined;
+    }
+  };
+  const resolve = (value, depth) => {
+    const token = /^var\((--[\w-]+)(?:,\s*([\s\S]+))?\)$/.exec(value);
+    return token ? look(token[1], depth) ?? (token[2] && resolve(token[2], depth)) : value;
+  };
+  const last = path.length - 1;
+  let surface = '#000000';
+  path.forEach((_, depth) => {
+    // A shorthand's colour is in its last layer; one with only an image, or 'none', lets what is behind show.
+    const fill = styles[depth]['background-color'] && split(styles[depth]['background-color'].value, ',').at(-1).trim();
+    const colour = fill && resolve(fill, depth);
+    if (colour && /^(#|rgba?\()/.test(colour)) surface = over(colour, surface);
+  });
+  return { ink: look('color', last), surface };
+}
+
+test('the plates as the stylesheets really paint them: at rest, switched on, armed, cast and under the pointer', async () => {
+  const base = (await Promise.all(['design-system.css', 'game.css', 'hud.css', 'city-picker.css', 'arcade.css'].map(sheet))).join('\n') + '\n' + css + '\n' + gateCss;
+  const plates = [
+    ['armed Showdown power', 'div.game-hud.duel-powers[data-ready] > button.ui-button.duel-power[aria-pressed=true]'],
+    ['spell that is cast', 'header.game-hud > div.magic-tray > button.ui-button.magic-spell[aria-pressed=true]'],
+    ['line on a spell that is cast', 'header.game-hud > div.magic-tray > button.ui-button.magic-spell[aria-pressed=true] > small'],
+    ['switched-on key over the table', 'header.game-hud > button.ui-button.hud-action[aria-pressed=true]'],
+    ['main key of a dialog', 'dialog.ui-dialog > button.ui-button.ui-button--primary'],
+    ['main key of the result card', 'section.game-notice > button.ui-button.ui-button--primary'],
+    ['switched-on key', 'dialog.ui-dialog > button.ui-button[aria-pressed=true]'],
+    ['chosen lobby background', 'dialog.ui-dialog > button.ui-button.background-option[aria-pressed=true]'],
+    ['name of the chosen lobby background', 'dialog.ui-dialog > button.ui-button.background-option[aria-pressed=true] > span.background-name'],
+    ['line on the chosen lobby background', 'dialog.ui-dialog > button.ui-button.background-option[aria-pressed=true] > small'],
+    ['switched-on row of the phone menu', 'dialog#mobileGameMenu.ui-dialog > button.ui-button.hud-action[aria-pressed=true]'],
+    ['final boss action', 'section#cityPicker.city-picker > button.selection-card.boss-card[data-final] > span.selection-action'],
+    ['stage number', 'section#cityPicker.city-picker > span.level-number'],
+    ['New tag on the daily table', 'section#cityPicker.city-picker > span.daily-new'],
+    ['Quick Play', 'section#cityPicker.city-picker > div#homeModes.screen > button#quickPlay.home-action.quick-play'],
+    ['line on Quick Play', 'section#cityPicker.city-picker > div#homeModes.screen > button#quickPlay.home-action.quick-play > span.quick-copy > small'],
+    ['chosen game', 'section#cityPicker.city-picker > div.home-games > button.home-back[aria-pressed=true]'],
+    ['Showdown Play plate', 'section#cityPicker.city-picker > button.mode-card.showdown-card > span.mode-cta'],
+    ['ribbon', 'section#cityPicker.city-picker > span.selection-ribbon'],
+    ['versus medallion', 'div.match-intro > span.intro-vs'],
+    ['great callout', 'div.shot-callout[data-tone=great]'],
+    ['level-up plate', 'section.game-notice > p.result-level-up'],
+  ];
+  const worlds = [
+    { rules: rulesOf(base), looks: pageThemes.map(theme => [theme, { 'data-experience': 'premium', 'data-theme': theme }]) },
+    ...overlays.map(({ id, css: own, world }) => ({ rules: rulesOf(base + '\n' + own), looks: [
+      ...world.themes.map(({ value }) => [id + ' ' + value, { 'data-experience': id, 'data-theme': value }]),
+      ...(world.seasons ?? []).map(season => [id + ' ' + season.id, { 'data-experience': id, 'data-theme': season.base, 'data-season': season.id }]),
+    ] })),
+  ];
+  const failures = [];
+  let seen = 0;
+  for (const { rules, looks } of worlds) for (const [name, attributes] of looks) for (const [where, path] of plates) for (const states of [':enabled', ':enabled:hover']) {
+    const root = { ...element('html'), attributes: { ...attributes, 'data-layout': 'wide', 'data-fx': 'high' } };
+    const { ink, surface } = painted(rules, [root, element('body'), ...path.split(' > ').map(part => element(part + (/button|small/.test(part) ? states : '')))]);
+    const contrast = ratio(ink, surface);
+    seen++;
+    if (contrast < AA) failures.push(`${name}: ${where}${states.includes('hover') ? ' under the pointer' : ''} is ${ink} on ${surface}, ${contrast.toFixed(2)}:1`);
+  }
+  assert.ok(seen > 300);
+  assert.deepEqual(failures, []);
 });
 
 test('every world mark stands 3:1 clear of what it sits on', () => {

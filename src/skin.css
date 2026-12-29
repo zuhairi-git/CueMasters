@@ -430,7 +430,7 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   .selection-card { animation-fill-mode: backwards; }
 }
 @keyframes screen-enter { from { opacity: 0; transform: translateY(12px); } }
-@keyframes scene-settle { from { transform: scale(1.12); } }
+@keyframes scene-settle { from { opacity: 0; transform: scale(1.12); } }
 @keyframes plaque-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
 
 /* ---------- Lobby header ---------- */
@@ -682,6 +682,8 @@ svg.art, .result-trophy svg { display: block; flex: none; fill: none; stroke: no
   color: var(--ink-on-gold);
   text-shadow: none;
 }
+/* design-system.css pours a plate under the pointer from --accent, a lettering colour that a world's own plates need not share. */
+.ui-button--primary:hover:enabled, .ui-button[aria-pressed="true"]:hover:enabled { background-color: var(--plate-fill); }
 .home-action { --btn: var(--ink-gold); color: var(--ink-on-gold); }
 .ui-button:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):active:enabled,
 .ui-button.is-pressed:where(:not(#stroke, #tip, #fineAim, #spinBall, .zoom-button)):enabled,
@@ -1135,6 +1137,8 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 @media (hover: hover) { .avatar-choice:hover { transform: translateY(-3px) scale(1.08); } }
 .background-option[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--control); background-image: none; box-shadow: inset 0 0 0 1px var(--ink-gold), var(--key-down); color: var(--ink); text-shadow: var(--engrave); }
 .background-option small { color: var(--ink-soft); }
+/* Chosen, it can turn into a plate: under the pointer, and in Toon Town always. */
+.ui-button.background-option[aria-pressed="true"] small { color: inherit; }
 /* Settings sheets: a tab rail in the dialog's own wood, the open tab inset with a brass edge. */
 .settings-world { border-bottom-color: var(--edge-soft); }
 .settings-tabs { border-color: var(--edge-soft); }
@@ -1286,7 +1290,7 @@ html:not([data-fx="low"]) .shot-bar.is-live:not(.is-cancel) #stroke { box-shadow
 .game-hud .magic-spell small { color: var(--ink-soft); }
 .game-hud .magic-spell:disabled { opacity: 1; color: var(--ink-soft); }
 .magic-spell:disabled:not([aria-pressed="true"]) .magic-icon { opacity: .55; filter: saturate(.4); }
-.game-hud .magic-spell[aria-pressed="true"], .game-hud .magic-spell[aria-pressed="true"] small { border-color: var(--ink-gold); background-color: var(--ink-gold); background-image: none; color: var(--ink-on-gold); }
+.game-hud .magic-spell[aria-pressed="true"], .game-hud .magic-spell[aria-pressed="true"] small { border-color: var(--ink-gold); background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); }
 .magic-note { color: var(--ink-soft); }
 footer.game-hud #tip { border: 2px solid var(--brass); outline: 1px solid var(--brass-lo); box-shadow: 0 2px 0 var(--drop), inset -3px -4px 8px rgba(70, 58, 34, .4); }
 /* Camera rail and fine aim */
@@ -1504,6 +1508,11 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 .duel-health::before { background: var(--ink); transform: translateX(calc(var(--lost) - 100%)); }
 .duel-health::after { background: var(--ink-good); transform: translateX(calc(var(--health) - 100%)); transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
 .duel-health[data-low]::after { background: var(--ink-danger); }
+.duel-line { position: absolute; z-index: 1; inset: 0 auto 0 33.3%; width: 2px; background: rgba(0, 0, 0, .7); }
+/* The last stand is a shield on the portrait's corner, over the ring: a phone's plate has no width to give. */
+.duel-plate .player-ring { position: relative; }
+.duel-stand { position: absolute; right: -1px; bottom: -1px; display: grid; place-items: center; width: 45%; height: 45%; border-radius: 50%; background: var(--plate-fill); color: var(--ink-on-gold); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.duel-stand svg { display: block; width: 76%; height: 76%; }
 .duel-energy { height: 3px; }
 .duel-energy::before { background: var(--ink-gold); transform: translateX(calc(var(--energy) - 100%)); }
 /* The boss's plate mirrors the player's, so the two bars empty away from each other. */
@@ -1560,7 +1569,7 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 }
 .game-hud .duel-power:disabled { opacity: 1; cursor: default; }
 .duel-powers[data-ready] .duel-power { border-color: var(--ink-gold); color: var(--ink); }
-.game-hud .duel-power[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--ink-gold); background-image: none; color: var(--ink-on-gold); }
+.game-hud .duel-power[aria-pressed="true"] { border-color: var(--ink-gold); background-color: var(--plate-fill); background-image: none; color: var(--ink-on-gold); }
 .duel-power-icon { flex: none; width: 28px; height: 28px; }
 .duel-power:disabled .duel-power-icon { opacity: .6; filter: saturate(.5); }
 .duel-power-icon svg, .duel-special svg { display: block; width: 100%; height: 100%; }
@@ -1573,7 +1582,7 @@ header.game-hud #score .duel-plate .duel-bars { margin: 0; }
 :root[data-layout="phone-portrait"] .duel-powers { top: var(--duel-rail, 66%); right: env(safe-area-inset-right, 0px); left: auto; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; transform: translateY(-50%); pointer-events: none; }
 :root[data-layout="phone-portrait"] .duel-powers .duel-power { width: 44px; height: 44px; padding: 0; overflow: visible; border: 0; background: none; box-shadow: none; pointer-events: auto; }
 :root[data-layout="phone-portrait"] .duel-powers .duel-power-icon { box-sizing: border-box; width: 40px; height: 40px; padding: 6px; border: 2px solid var(--ink-gold); border-radius: 50%; background: var(--control); box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
-:root[data-layout="phone-portrait"] .duel-powers .duel-power[aria-pressed="true"] .duel-power-icon { border-color: var(--ink); background: var(--ink-gold); }
+:root[data-layout="phone-portrait"] .duel-powers .duel-power[aria-pressed="true"] .duel-power-icon { border-color: var(--ink); background: var(--plate-fill); }
 /* Held sideways there is no height to spare: the keys stand between the plates, by their pictures. */
 :where(:root[data-layout="phone-landscape"]) .duel-powers { position: static; flex: none; gap: 4px; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; transform: none; }
 :where(:root[data-layout^="phone"]) .duel-gauge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -1838,27 +1847,50 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 .avatar-illustration > svg { display: block; width: 100%; height: 100%; }
 .av-eyes, .av-mouth, .av-glow { transform-box: fill-box; transform-origin: center; }
 .av-head { transform-box: view-box; transform-origin: 50px 70px; }
+.av-body { transform-box: view-box; }
+/* A sculpted person (src/people/page.ts) stands where the drawing stood: the same box, the same crop and the same
+   movements, on layers of canvas. The body brings its backdrop, so it breathes by stretching from the top edge. */
+.person { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; isolation: isolate; }
+.selection-card[data-status] .selection-scene > .person { position: absolute; inset: 0; }
+.person > *, .person-face { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* The table's canvas keeps every touch to itself (game.css); a picture in a list must let the list be scrolled. */
+.person canvas { object-fit: cover; object-position: 50% 0; touch-action: auto; }
+.person-head { transform-box: border-box; transform-origin: 50% 70%; }
+.person[data-use="face"] .person-head { transform-origin: 50% 92%; }
+.person-body { transform-origin: 50% 0; }
+.person-lids { position: absolute; opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .av-eyes { animation: av-blink 5.2s var(--av-delay, 0s) infinite; }
+  .person-lids { animation: person-blink 5.2s var(--av-delay, 0s) infinite; }
+  .person > svg { animation: person-leave .35s ease-out forwards; }
   .av-glow { animation: av-glow 2.4s var(--av-delay, 0s) ease-in-out infinite; }
   .av-glint { animation: av-glint 4.6s var(--av-delay, 0s) ease-in-out infinite; }
   /* Larger portraits breathe and sway; the small scoreboard ones only blink. A picker shows twenty at once, some sixty
      moving parts that a phone redraws for every frame, so there only the chosen one is alive. */
   .avatar-choice:not(:hover, :focus-visible, [aria-pressed="true"]) :is(.av-eyes, .av-glow, .av-glint) { animation: none; }
+  .avatar-choice:not(:hover, :focus-visible, [aria-pressed="true"]) .person-lids { animation: none; }
   :is(.avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]), .home-portrait, .result-player, .intro-seat) .av-head { animation: av-sway 6.4s var(--av-delay, 0s) ease-in-out infinite; }
   :is(.avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]), .home-portrait, .result-player, .intro-seat) .av-body { animation: av-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
+  :is(.avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]), .home-portrait, .result-player, .intro-seat) .person-body { animation: person-breathe 4.2s var(--av-delay, 0s) ease-in-out infinite; }
   .player-score.active .av-head { animation: av-sway 3.6s ease-in-out infinite; }
   .avatar-choice:is(:hover, :focus-visible, [aria-pressed="true"]) .av-head { animation: av-nod .7s ease-in-out infinite; }
   .result-player.is-winner .av-head { animation: av-cheer .8s ease-in-out infinite; }
-  .result-player.is-winner .av-mouth { transform: scale(1.25); }
-  .result-player.is-runner-up .av-head { animation: none; transform: rotate(5deg) translateY(2px); }
-  .result-player.is-runner-up .av-mouth { transform: scaleY(-.7); }
+  .result-player.is-winner .av-mouth { transform: scale(1.1); }
+  [data-experience=cartoon] .result-player.is-winner .av-mouth { transform: scale(1.25); }
+  .result-player.is-runner-up .av-head { animation: none; transform: rotate(5deg) translateY(2%); }
+  /* A person's smile falls; a cartoon's turns upside down. */
+  .result-player.is-runner-up .av-mouth { transform: scale(.8, .62); }
+  [data-experience=cartoon] .result-player.is-runner-up .av-mouth { transform: scaleY(-.7); }
 }
 @keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.08); } }
-@keyframes av-sway { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg) translateY(-.6px); } }
-@keyframes av-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
-@keyframes av-nod { 0%, 100% { transform: rotate(0) translateY(0); } 30% { transform: rotate(-5deg) translateY(-1.5px); } 70% { transform: rotate(5deg) translateY(-1.5px); } }
-@keyframes av-cheer { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+@keyframes person-blink { 0%, 93.5%, 97%, 100% { opacity: 0; } 94%, 96.5% { opacity: 1; } }
+@keyframes person-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
+@keyframes person-leave { to { opacity: 0; } }
+/* Per cent of the picture: its hundred units in a drawing, its box in a sculpture. */
+@keyframes av-sway { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg) translateY(-.6%); } }
+@keyframes av-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2%); } }
+@keyframes av-nod { 0%, 100% { transform: rotate(0) translateY(0); } 30% { transform: rotate(-5deg) translateY(-1.5%); } 70% { transform: rotate(5deg) translateY(-1.5%); } }
+@keyframes av-cheer { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-4%) rotate(4deg); } }
 @keyframes av-glow { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes av-glint { 0%, 70%, 100% { opacity: .15; transform: translateX(-2px); } 80% { opacity: .75; transform: translateX(2px); } }
 

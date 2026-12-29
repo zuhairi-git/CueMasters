@@ -18,7 +18,7 @@ globalThis.requestAnimationFrame = callback => queue.push(callback);
 globalThis.document = { createElement: () => new Element(), documentElement: { lang: 'en' }, body: new Element() };
 
 const { createShowdown, fullEnergy } = await loadSource('showdown');
-const { createPowerBar, createSpecialMarks, healthBar, specialsLeft } = await loadSource('showdown-hud');
+const { createPowerBar, createSpecialMarks, healthBar, lastStandMark, specialsLeft } = await loadSource('showdown-hud');
 const { length, nineBallRack, noseInset, pockets, rack, width } = await loadSource('physics');
 const { sideRailMiddle, stageViewport } = await loadSource('stage-view');
 const { validGame } = await loadSource('saved-game');
@@ -94,6 +94,34 @@ test('the health bar runs from the last value to the new one and is only decorat
   assert.equal(health.vars['--health'], '25%');
   assert.equal(health.dataset.low, '');
   assert.equal(energy.vars['--energy'], state.energy[0] + '%');
+});
+
+test('the last stand shows as a shield, a notch and words, and takes no width from a plate', () => {
+  const state = createShowdown(0, () => 0), full = state.full[1];
+  const bar = (health, seat = 1) => { state.health[1] = health; return healthBar(state, seat, health).children[0]; };
+  assert.equal(bar(Math.floor(full / 3) + 1).dataset.low, undefined);
+  assert.equal(bar(Math.floor(full / 3)).dataset.low, '', 'the bar turns exactly when the boss digs in');
+  assert.deepEqual([bar(full).children[0].className, bar(full, 0).children.length], ['duel-line', 0], 'the notch is on the boss\'s bar');
+  const shield = lastStandMark();
+  assert.equal(shield.title, 'Last stand');
+  assert.match(shield.innerHTML, /^<svg/);
+  assert.match(rule('.duel-stand'), /position: absolute/);
+  assert.match(rule('.duel-stand'), /background: var\(--plate-fill\); color: var\(--ink-on-gold\)/, 'every world pours its own plate under that ink');
+  assert.match(rule('.duel-line'), /position: absolute.*33\.3%/);
+  const score = part('showScore');
+  assert.match(score, /const standing = Boolean\(duel\) && seat === 1 && !finished && lastStand\(duel!\);/);
+  assert.match(score, /standing \? t\('Last stand'\) : ''/, 'the plate says it in words');
+  assert.match(part('renderPlayerDetails'), /lastStand\(duel\) \? t\('Last stand'\)/);
+});
+
+test('a last stand is announced once per crossing, and the boss plays by its own rules and hand', () => {
+  const finish = part('finishDuelShot');
+  assert.ok(finish.indexOf('stood = lastStand(state)') < finish.indexOf('playShowdownShot('), 'looked up before the shot is settled');
+  assert.match(finish, /digsIn = !stood && lastStand\(state\);/);
+  assert.equal(finish.match(/sound\.fx\('charge'/g).length, 1, 'one charge sound, even when the player\'s own power fills on the same shot');
+  assert.equal(main.match(/makes a last stand!/g).length, 1);
+  assert.match(main, /state && bossRules\(state\), pace\), longestThought\)/);
+  assert.match(main, /const boss = duel && bossHand\(duel\);/);
 });
 
 test('the bars move by translation: a scale by percentage would leave them full on older phones', () => {

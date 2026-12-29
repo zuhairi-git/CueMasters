@@ -113,10 +113,9 @@ export function installAppSettings() {
   });
   const appSettingsAvatar = document.querySelector<HTMLElement>('#appSettingsAvatar');
   translateAvatars = installAvatarPicker(() => {
-    const markup = avatarMarkup(playerAvatar(0));
     const homePortrait = document.querySelector<HTMLElement>('#homePortrait');
-    if (homePortrait) homePortrait.innerHTML = markup;
-    if (appSettingsAvatar) appSettingsAvatar.innerHTML = markup;
+    if (homePortrait) homePortrait.innerHTML = avatarMarkup(playerAvatar(0));
+    if (appSettingsAvatar) appSettingsAvatar.innerHTML = avatarMarkup(playerAvatar(0), 'face');
   });
   translateAvatars();
   const restoreTab = installSettingsTabs(dialog, 'billiard-settings-tab-app', () => tvPreference() === 'on' || isTvBrowser(navigator.userAgent));

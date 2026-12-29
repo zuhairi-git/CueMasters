@@ -1,0 +1,42 @@
+// What the art of a sculpted person and the game that shows it agree on. Nothing here touches the page.
+//
+// A key names a person: a rival by world and seat, the first of the ladder being 0 ("premium-0" to "premium-4", see
+// rivalKey), a club member by position and tone, both from 1 ("member-7-tone-2", see avatarId).
+
+/** 'portrait' is a rival's card, 240 by 280. 'avatar' is square. 'face' is square and cropped to the head, for small circles. */
+export type Use = 'portrait' | 'avatar' | 'face';
+export type Preset = 'fine' | 'quick';
+
+/** RGBA, four bytes a pixel, the alpha not multiplied in. */
+export interface Picture { width: number; height: number; data: Uint8ClampedArray }
+
+export interface Sculpture {
+  /** The whole picture except the head. The backdrop is in it, so it covers every pixel. */
+  body: Picture;
+  /** The head and all that moves with it, as large as `body`. It turns about a point low on the neck. */
+  face: Picture;
+  /** The eyes shut, as large as `region` says. It lies over `face` for as long as a blink takes. */
+  blink: Picture;
+  /** Where `blink` belongs on `face`, in its pixels: x, y, width, height. */
+  region: readonly number[];
+  /** How long each step took. */
+  ms?: readonly number[];
+}
+
+/**
+ * Draws one person, `width` pixels wide. Pure, and free of the page: it runs in a worker. A rival is asked for in
+ * every use, a member as an avatar and as a face.
+ */
+export type DrawPerson = (key: string, width: number, preset: Preset, options: { use: Use }) => Sculpture;
+
+/** One picture on its way from the worker or on the shelf: encoded, or plain RGBA when it has no type. */
+export interface Packed { width: number; height: number; type?: string; bytes: ArrayBuffer }
+export interface PackedPerson { body: Packed; face: Packed; blink: Packed; region: readonly number[] }
+
+/** What the client asks of the worker, one at a time, and what it hears back. */
+export interface Errand { id: string; key: string; use: Use; width: number; preset: Preset }
+export type Reply =
+  | { ready: true }
+  /** `drawn` is to be shown now; `kept` is the same made small, where the device can. */
+  | { id: string; drawn: PackedPerson; kept?: PackedPerson }
+  | { id: string; failed: 'art' | 'memory' };

@@ -14,6 +14,7 @@ import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
 import { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } from './showdown-art';
+import { expectRival } from './people/page';
 import { modeArt, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
@@ -191,7 +192,7 @@ function rivalRow() {
   const next = ladder.stars.indexOf(0);
   return panel('trophy-row rival-row', bossSpecs.map((_, boss) => {
     const open = bossOpen(ladder, boss);
-    return `<li${open ? '' : ' data-locked'}${boss === next ? ' data-next' : ''}><span class="rival-face" aria-hidden="true">${bossFace(experience, boss, 'rival-' + boss)}</span>
+    return `<li${open ? '' : ' data-locked'}${boss === next ? ' data-next' : ''}><span class="rival-face" aria-hidden="true">${bossFace(experience, boss, 'rival-' + boss, 'avatar')}</span>
       <span class="row-name">${champion(boss)}</span>
       ${open ? starRow(ladder.stars[boss]) : `<span class="rival-lock">${icon('lock')}<span class="lobby-sr">${t('Locked')}</span></span>`}</li>`;
   }).join(''), 'ul');
@@ -300,6 +301,7 @@ function showdownRules() {
       t('Pot any ball, in any order, to hurt your rival. You stay at the table while you pot.'),
       t('Every ball in the same visit hits harder than the last, and trick shots add extra.'),
       t('Potting the cue ball costs you {scratch} health. Hitting no ball costs {miss}.', { scratch: scratchDamage, miss: missAllDamage }),
+      t('At a third of its health a boss makes a last stand: a steadier hand and faster energy.'),
       t('Win for one star. Keep {health} health for two, and pot four in one visit as well for three.', { health: playerHealth / 2 }),
     ].map((text, index) => item(String(index + 1), '', text)).join('')}</ol>`),
     panel('rule-card', `<h4>${t('Powers')}</h4><p>${t('Good shots fill your energy. When it is full, arm one power for your next shot.')}</p><ul>${
@@ -474,9 +476,21 @@ export async function chooseGame(drawn: () => void) {
     const rushCard = document.querySelector<HTMLButtonElement>('#rushModeCard')!;
     const showdownCard = document.querySelector<HTMLButtonElement>('#showdownCard')!;
     const keyArt = document.querySelector<HTMLElement>('#showdownArt')!;
-    keyArt.innerHTML = showdownKeyArt(experience, 'hero');
-    // The rivals stand at the right of the art with their heads near the top, so a tight frame crops the left and the table.
-    keyArt.firstElementChild?.setAttribute('preserveAspectRatio', 'xMaxYMin slice');
+    const drawKeyArt = () => {
+      keyArt.innerHTML = showdownKeyArt(experience, 'hero');
+      // The rivals stand at the right of the art with their heads near the top, so a tight frame crops the left and the table.
+      keyArt.firstElementChild?.setAttribute('preserveAspectRatio', 'xMaxYMin slice');
+    };
+    // The poster takes longer to draw than the rest of the lobby together, so it waits until the lobby has been painted
+    // and it is about to be seen. Its frame has its size from the start: nothing moves when it arrives.
+    if ('IntersectionObserver' in window) {
+      const sight = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        sight.disconnect();
+        window.setTimeout(drawKeyArt);
+      }, { rootMargin: '200px' });
+      sight.observe(keyArt);
+    } else setTimeout(drawKeyArt);
     for (const scene of modes.querySelectorAll<HTMLElement>('.mode-art[data-art]')) {
       const id = scene.dataset.art as ModeArtId;
       scene.innerHTML = modeArt(id, experience, 'mode-' + id);
@@ -555,7 +569,8 @@ export async function chooseGame(drawn: () => void) {
       const duel = unfinishedDuel();
       const next = stars.indexOf(0);
       const boss = duel?.boss ?? (next < 0 ? bossSpecs.length - 1 : next);
-      document.querySelector<HTMLElement>('#showdownFace')!.innerHTML = bossFace(experience, boss, 'hero-face');
+      document.querySelector<HTMLElement>('#showdownFace')!.innerHTML = bossFace(experience, boss, 'hero-face', 'avatar');
+      expectRival(boss);
       document.querySelector<HTMLElement>('#showdownBoss')!.textContent = champion(boss);
       document.querySelector<HTMLElement>('#showdownProgress')!.textContent = next < 0 && !duel
         ? t('{stars} of {total} stars', { stars: stars.reduce((sum, count) => sum + count, 0), total: bossSpecs.length * maxStars })

@@ -1,15 +1,19 @@
 // Showdown's cast: the twenty champions as poster portraits, the key art of each world and the icons of the
 // powers and special balls. All of it is SVG built from strings, so it costs no download and stays sharp.
-// The club, the arcade and the arena share one face, lit three ways; Toon Town has its own, in ink.
+// The club, the arcade and the arena are modelled: heads, hands and cloth are small sculptures under one lamp,
+// and the light that falls on them is traced into soft tones. Toon Town has its own faces, in ink.
 // A portrait is 240 x 280. Heads are drawn around their own origin, between the eyes, and placed afterwards.
 import type { Experience } from './experience';
+import type { Use } from './people/contract';
+import { marked, rivalKey } from './people/roster';
 import type { Spell } from './magic';
 import type { ShotPower, Special } from './showdown';
 
 type Stop = [at: number, colour: string, opacity?: number];
 
-/** Collects the gradients and clips of one drawing, under ids nobody else on the page has. */
-function paints(id: string) {
+/** Collects the gradients, clips and filters of one drawing, under ids nobody else on the page has. A small one goes without blur and the finest hairs; only a full one has pores. */
+function paints(id: string, detail: 'full' | 'poster' | 'small' = 'full') {
+  const quick = detail === 'small';
   const found = new Map<string, string>();
   const define = (tag: string, attributes: string, inner: string) => {
     // The same paint asked for twice is defined once: its markup, without the name, is the key.
@@ -18,24 +22,47 @@ function paints(id: string) {
     return `url(#${/id="([^"]+)"/.exec(found.get(markup)!)![1]})`;
   };
   const stops = (list: Stop[]) => list.map(([at, colour, opacity = 1]) =>
-    `<stop offset="${at}" stop-color="${colour}"${opacity < 1 ? ` stop-opacity="${opacity}"` : ''}/>`).join('');
+    `<stop${at ? ` offset="${n2(at)}"` : ''} stop-color="${colour}"${opacity < 1 ? ` stop-opacity="${n2(opacity)}"` : ''}/>`).join('');
+  /** Where a filter works, stated in the drawing's own units: anything larger is paid for in every frame. */
+  const region = ([x, y, w, h]: Box) => ` filterUnits="userSpaceOnUse" x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}"`;
   return {
+    detail, quick,
     /** Across the shape's own box; left to right unless told otherwise. */
-    line: (list: Stop[], x1 = 0, y1 = 0, x2 = 1, y2 = 0) => define('linearGradient', ` x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`, stops(list)),
-    glow: (list: Stop[], cx = .5, cy = .5, r = .5) => define('radialGradient', ` cx="${cx}" cy="${cy}" r="${r}"`, stops(list)),
+    line: (list: Stop[], x1 = 0, y1 = 0, x2 = 1, y2 = 0) => define('linearGradient', x1 || y1 || x2 !== 1 || y2 ? ` x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"` : '', stops(list)),
+    glow: (list: Stop[], cx = .5, cy = .5, r = .5) => define('radialGradient', cx === .5 && cy === .5 && r === .5 ? '' : ` cx="${cx}" cy="${cy}" r="${r}"`, stops(list)),
+    /** Between two points of the drawing, whatever the shape: light that lies across many hairs at once. */
+    across: (list: Stop[], x1: number, y1: number, x2: number, y2: number) => define('linearGradient', ` gradientUnits="userSpaceOnUse" x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}"`, stops(list)),
     clip: (d: string) => define('clipPath', '', `<path d="${d}"/>`),
+    /** An outline kept by name, for a shape that is filled, edged, clipped and shaded: its letters are paid for once. */
+    shape: (d: string) => define('path', ` d="${d}"`, '').slice(4, -1),
+    within: (name: string) => define('clipPath', '', `<use href="${name}"/>`),
+    /** The same for an outline told in halves of a unit. */
+    trace: (d: string) => define('clipPath', '', `<path d="${d}" transform="scale(.5)"/>`),
+    /** Everything inside, out of focus. */
+    soft: (body: string, blur: number, box: Box, always = false) => quick && !always ? body : `<g filter="${define('filter', region(box), `<feGaussianBlur stdDeviation="${blur}"/>`)}">${body}</g>`,
+    /** Pores: noise in one dark colour. */
+    grain: (colour: string, box: Box, strength: number, size = 1.5) => detail !== 'full' ? '' : `<path d="M${run(box[0], box[1])}h${n(box[2])}v${n(box[3])}h${n(-box[2])}Z" fill="${colour}" filter="${define('filter', region(box),
+      `<feTurbulence type="fractalNoise" baseFrequency="${size}" numOctaves="2" seed="4" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${n2(strength * 3)} ${n2(strength * -1.2)}" result="pores"/><feComposite in="SourceGraphic" in2="pores" operator="in"/>`)}"/>`,
+    /** Cropped hair and a beard's shadow: the shape well out of focus, and broken up as finely as the hairs in it. */
+    shorn: (body: string, box: Box) => !body ? '' : `<g filter="${define('filter', region(box),
+      `<feGaussianBlur stdDeviation="1.7" result="shade"/><feTurbulence type="fractalNoise" baseFrequency="1.7 1.1" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 .1" result="hairs"/><feComposite in="shade" in2="hairs" operator="in"/>`)}">${body}</g>`,
     defs: () => `<defs>${[...found].map(([markup, opening]) => opening + markup).join('')}</defs>`,
   };
 }
 type Paints = ReturnType<typeof paints>;
+type Box = [x: number, y: number, width: number, height: number];
 
-const n = (value: number) => String(Math.round(value * 10) / 10);
-const fill = (d: string, colour: string, opacity = 1) => `<path d="${d}" fill="${colour}"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`;
-const ink = (d: string, colour: string, width: number, opacity = 1) =>
-  `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`;
+const short = (value: number, places: number) => String(Math.round(value * places) / places).replace(/^(-?)0\./, '$1.');
+const n = (value: number) => short(value, 10), n2 = (value: number) => short(value, 100);
+/** Numbers of a path with no more between them than they need. */
+const run = (...values: number[]) => values.map(n).reduce((said, next) => said + (next[0] === '-' || next[0] === '.' && /\.\d+$/.test(said) ? '' : ' ') + next);
+const fill = (d: string, colour: string, opacity = 1) => `<path d="${d}" fill="${colour}"${opacity < 1 ? ` opacity="${n2(opacity)}"` : ''}/>`;
+/** Lines have no filling, and round ends and corners: the drawing itself says so, once. No line, no path. */
+const ink = (d: string, colour: string, width: number, opacity = 1) => d &&
+  `<path d="${d}" stroke="${colour}" stroke-width="${n2(width)}"${opacity < 1 ? ` opacity="${n2(opacity)}"` : ''}/>`;
 /** A shape whose inner outlines are holes. */
-const pierced = (d: string, colour: string, opacity = 1) => `<path d="${d}" fill="${colour}" fill-rule="evenodd"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`;
-const dot = (x: number, y: number, r: number, colour: string, opacity = 1) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${colour}"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`;
+const pierced = (d: string, colour: string, opacity = 1) => `<path d="${d}" fill="${colour}" fill-rule="evenodd"${opacity < 1 ? ` opacity="${n2(opacity)}"` : ''}/>`;
+const dot = (x: number, y: number, r: number, colour: string, opacity = 1) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${colour}"${opacity < 1 ? ` opacity="${n2(opacity)}"` : ''}/>`;
 const oval = (x: number, y: number, rx: number, ry: number, colour: string, turn = 0) =>
   `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${colour}"${turn ? ` transform="rotate(${n(turn)} ${n(x)} ${n(y)})"` : ''}/>`;
 const place = (x: number, y: number, body: string, scale = 1, turn = 0) =>
@@ -46,15 +73,211 @@ function mix(from: string, to: string, share: number) {
   return '#' + [1, 3, 5].map(at => Math.round(channel(from, at) + (channel(to, at) - channel(from, at)) * share).toString(16).padStart(2, '0')).join('');
 }
 
+// ------------------------------------------------------------------------------------------ light on solid things
+
+const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+/** From 0 to 1 and gently at both ends as `value` goes from `low` to `high`. */
+const ease = (low: number, high: number, value: number) => { const t = clamp((value - low) / (high - low)); return t * t * (3 - 2 * t); };
+/** Numbers with no pattern to the eye, and the same ones every time. */
+const dice = (seed: number) => () => {
+  seed = seed + 0x6d2b79f5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+
+type Vec = [x: number, y: number, z: number];
+const unit = (x: number, y: number, z: number): Vec => { const r = Math.sqrt(x * x + y * y + z * z) || 1; return [x / r, y / r, z / r]; };
+/** The lamp over the table: high, to the left and in front; x runs right, y down and z towards us. */
+const lamp = unit(-.6, -.58, .62);
+/** The same lamp for something drawn turned by `turn` degrees, or in a mirror. */
+const lampFor = (turn: number, side = 1): Vec => { const a = -turn * Math.PI / 180; return [(lamp[0] * Math.cos(a) - lamp[1] * Math.sin(a)) * side, lamp[0] * Math.sin(a) + lamp[1] * Math.cos(a), lamp[2]]; };
+
+/** Halfway between a lamp and the eye: what faces this way glints. */
+const halfway = (key: Vec) => unit(key[0], key[1], key[2] + 1);
+/** What a surface facing (x, y, z) gets from the lamp, and what it gets from the rest of the room, which can be made kinder. */
+function glance(x: number, y: number, z: number, key: Vec, [hx, hy, hz]: Vec, gloss: number, fair = 1): [key: number, room: number] {
+  const straight = x * key[0] + y * key[1] + z * key[2];
+  const mirror = Math.max(0, x * hx + y * hy + z * hz);
+  return [Math.max(0, (straight + .1) / 1.1) * .76 + mirror ** 24 * gloss, fair * (.07 + .08 * Math.max(0, x * .75 - y * .05 + z * .6) + .035 * (1 + y) * Math.max(0, z))];
+}
+
+/** A grid laid over part of a drawing. */
+interface Sheet { x: number; y: number; step: number; cols: number; rows: number }
+const sheetFor = ([x, y, w, h]: Box, step: number): Sheet => ({ x: x - step, y: y - step, step, cols: Math.ceil(w / step) + 3, rows: Math.ceil(h / step) + 3 });
+
+/** The mean of the cells around each one, leaving out those with nothing on them. */
+function spread(s: Sheet, values: Float32Array, on: Uint8Array, reach: number) {
+  const pass = (from: Float32Array, weight: Float32Array, stride: number, count: number, lines: number, jump: number): [Float32Array, Float32Array] => {
+    const sums = new Float32Array(from.length), weights = new Float32Array(from.length);
+    for (let l = 0; l < lines; l++) {
+      let sum = 0, w = 0;
+      for (let i = -reach; i < count; i++) {
+        const add = l * jump + (i + reach) * stride, drop = l * jump + (i - reach - 1) * stride;
+        if (i + reach < count) { sum += from[add]; w += weight[add]; }
+        if (i - reach - 1 >= 0) { sum -= from[drop]; w -= weight[drop]; }
+        if (i >= 0) { sums[l * jump + i * stride] = sum; weights[l * jump + i * stride] = w; }
+      }
+    }
+    return [sums, weights];
+  };
+  const first = values.map((v, p) => on[p] ? v : 0), one = Float32Array.from(on);
+  const [a, wa] = pass(first, one, 1, s.cols, s.rows, s.cols), [b, wb] = pass(a, wa, s.cols, s.rows, s.cols, 1);
+  return b.map((v, p) => wb[p] > .5 ? v / wb[p] : 0);
+}
+
+/** Heights and the light that reaches them become one tone per cell: hollows darken, and what stands out throws a shadow. */
+function settle(s: Sheet, height: Float32Array, key: Float32Array, room: Float32Array, on: Uint8Array, from: Vec, hollow: number) {
+  const { cols, rows, step } = s, mean = spread(s, height, on, Math.max(1, Math.round(5 / step)));
+  let tone = new Float32Array(cols * rows);
+  const slope = Math.hypot(from[0], from[1]), dx = from[0] / slope, dy = from[1] / slope, climb = from[2] / slope;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const p = j * cols + i;
+    if (!on[p]) continue;
+    let open = 1;
+    for (let far = 1.5; far < 26; far += far < 8 ? 1.5 : 3) {
+      const a = Math.round(i + dx * far / step), b = Math.round(j + dy * far / step), q = b * cols + a;
+      if (a < 0 || b < 0 || a >= cols || b >= rows) break;
+      if (on[q]) open = Math.min(open, 1 - (height[q] - height[p] - climb * far - .5) / (.7 + far * .16));
+    }
+    const shut = clamp(1 - Math.max(0, mean[p] - height[p]) * hollow, .35);
+    tone[p] = (room[p] * shut + key[p] * clamp(open) * (.4 + .6 * shut)) ** .92;
+  }
+  // Two quiet passes take the grain of the grid away.
+  for (let round = 0; round < 2; round++) {
+    const next = tone.slice();
+    for (let p = cols; p < tone.length - cols; p++) if (on[p]) {
+      let sum = tone[p] * 4, w = 4;
+      for (const q of [p - 1, p + 1, p - cols, p + cols]) if (on[q]) { sum += tone[q]; w++; }
+      next[p] = sum / w;
+    }
+    tone = next;
+  }
+  // Past the edge of the shape its last tones run on straight, so that no line has to be spent on following the edge.
+  const filled: number[] = [];
+  for (let j = 0; j < rows; j++) {
+    const row = j * cols, first = on.indexOf(1, row), end = on.lastIndexOf(1, row + cols - 1);
+    if (first < 0 || first >= row + cols) continue;
+    tone.fill(tone[first], row, first); tone.fill(tone[end], end + 1, row + cols);
+    for (let p = first; p < end; p++) if (!on[p]) tone[p] = tone[p - 1];
+    filled.push(j);
+  }
+  for (let j = 0; j < rows; j++) if (j < filled[0] || j > filled[filled.length - 1]) { const from = j < filled[0] ? filled[0] : filled[filled.length - 1]; tone.copyWithin(j * cols, from * cols, (from + 1) * cols); }
+  return tone;
+}
+
+/** The outlines around everything above a level, as one path in halves of a unit. */
+function contour({ x, y, step, cols, rows }: Sheet, v: Float32Array, level: number, coarse: number) {
+  const size = cols * rows, next = new Int32Array(size * 2).fill(-1), starts: number[] = [], above = new Uint8Array(size);
+  // The margin counts as dark, so that every line closes.
+  for (let j = 1; j < rows - 1; j++) for (let p = j * cols + 1; p < (j + 1) * cols - 1; p++) if (v[p] > level) above[p] = 1;
+  const link = (from: number, to: number) => { next[from] = to; starts.push(from); };
+  for (let j = 0; j < rows - 1; j++) for (let p = j * cols; p < (j + 1) * cols - 1; p++) {
+    const a = above[p], b = above[p + 1], c = above[p + cols + 1], d = above[p + cols];
+    if (a === b && b === c && c === d) continue;
+    // The four sides of a cell; the line always has the bright ground on its left.
+    const top = p, bottom = p + cols, left = size + p, right = left + 1;
+    if (a && !d) link(left, b ? c ? bottom : right : top);
+    if (b && !a) link(top, c ? d ? left : bottom : right);
+    if (c && !b) link(right, d ? a ? top : left : bottom);
+    if (d && !c) link(bottom, a ? b ? right : top : left);
+  }
+  let path = '';
+  for (const start of starts) {
+    const loop: number[][] = [];
+    let turns = 0;
+    for (let e = start; next[e] >= 0;) {
+      const upright = e >= size, p = upright ? e - size : e, q = upright ? p + cols : p + 1, i = p % cols, j = (p - i) / cols;
+      // Where the edge meets the margin the line keeps close to the last lit cell.
+      const t = above[p] + above[q] === 1 && i && j && i < cols - 1 && j < rows - 1 ? clamp((level - v[p]) / (v[q] - v[p] || 1)) : .5;
+      loop.push([x + (i + (upright ? 0 : t)) * step, y + (j + (upright ? t : 0)) * step]);
+      const to = next[e];
+      next[e] = -1;
+      e = to;
+    }
+    loop.forEach(([ax, ay], i) => { const [bx, by] = loop[(i + 1) % loop.length]; turns += ax * by - bx * ay; });
+    if (Math.abs(turns) > 9) path += trail(thin(loop, coarse));
+  }
+  return path;
+}
+/** The same line with the points that say nothing left out. */
+function thin(points: number[][], slack: number): number[][] {
+  if (points.length < 3) return points;
+  const [ax, ay] = points[0], [bx, by] = points[points.length - 1], reach = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+  let worst = 0, at = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, py] = points[i], t = clamp(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / reach), dx = px - ax - t * (bx - ax), dy = py - ay - t * (by - ay), off = Math.sqrt(dx * dx + dy * dy);
+    if (off > worst) { worst = off; at = i; }
+  }
+  return worst < slack ? [points[0], points[points.length - 1]] : [...thin(points.slice(0, at + 1), slack).slice(0, -1), ...thin(points.slice(at), slack)];
+}
+/** A closed line in halves of a unit: whole numbers, each step told from the last, so a face fits in few letters. */
+function trail(points: number[][]) {
+  let [px, py] = points[0].map(v => Math.round(v * 2));
+  let d = `M${px} ${py}l`;
+  for (const [qx, qy] of points.slice(1)) {
+    const x = Math.round(qx * 2), y = Math.round(qy * 2);
+    if (x === px && y === py) continue;
+    d += `${/\d$/.test(d) && x >= px ? ' ' : ''}${x - px}${y < py ? '' : ' '}${y - py}`;
+    [px, py] = [x, y];
+  }
+  return /l$/.test(d) ? '' : d + 'z';
+}
+
+/** A colour part of the way up a ladder of colours, dark to light. */
+const rung = (ramp: string[], t: number) => { const at = clamp(t) * (ramp.length - 1), i = Math.min(ramp.length - 2, Math.floor(at)); return mix(ramp[i], ramp[i + 1], at - i); };
+/** Lays tones as terraces of colour, close enough together to melt into each other. */
+function terraces(s: Sheet, tone: Float32Array, ramp: string[], levels: number, coarse: number) {
+  const box = `M${n(s.x)} ${n(s.y)}h${n(s.cols * s.step)}v${n(s.rows * s.step)}h${n(-s.cols * s.step)}Z`;
+  let body = '';
+  for (let i = 1; i < levels; i++) {
+    const d = contour(s, tone, (i - .5) / levels, coarse);
+    if (d) body += fill(d, rung(ramp, i / (levels - 1)));
+  }
+  return fill(box, ramp[0]) + `<g transform="scale(.5)">${body}</g>`;
+}
+
+interface Relief {
+  /** How far towards us it is at a point. */
+  height: (x: number, y: number) => number;
+  /** How deep inside its outline a point is; asked straight after the height of the same point. */
+  within: () => number;
+  /** Colours from the deepest shadow to the glint. */
+  ramp: string[];
+  gloss: number;
+  key: Vec;
+}
+/** A small sculpture: lit, traced into tones and cut out along its own outline. */
+function relief(k: Paints, box: Box, { height, within, ramp, gloss, key: from }: Relief) {
+  const s = sheetFor(box, k.quick ? 1.8 : 1.1), size = s.cols * s.rows, glint = halfway(from);
+  const z = new Float32Array(size), key = new Float32Array(size), room = new Float32Array(size), on = new Uint8Array(size), inside = new Float32Array(size);
+  for (let p = 0; p < size; p++) {
+    z[p] = height(s.x + p % s.cols * s.step, s.y + Math.floor(p / s.cols) * s.step);
+    inside[p] = within();
+    on[p] = +(inside[p] > 0);
+  }
+  // The margin of the sheet is always outside, so whatever is on has four neighbours; past the edge the ground drops away.
+  for (let p = s.cols; p < size - s.cols; p++) if (on[p]) {
+    const edge = z[p] - s.step * .8, west = on[p - 1] ? z[p - 1] : edge, east = on[p + 1] ? z[p + 1] : edge, north = on[p - s.cols] ? z[p - s.cols] : edge, south = on[p + s.cols] ? z[p + s.cols] : edge, facing = unit((west - east) / 2, (north - south) / 2, s.step);
+    const got = glance(facing[0], facing[1], facing[2], from, glint, gloss);
+    key[p] = got[0]; room[p] = got[1];
+  }
+  const tone = settle(s, z, key, room, on, from, .09);
+  return `<g clip-path="${k.trace(contour(s, inside, 0, .2))}">${terraces(s, tone, ramp, k.quick ? 5 : 6, k.quick ? .8 : .6)}</g>`;
+}
+
 // ---------------------------------------------------------------------------------------------- the painted cast
 
-/** Lit side, middle, shadow side, the deepest folds, lips. */
-type Skin = [lit: string, mid: string, shade: string, deep: string, lip: string];
-const porcelain: Skin = ['#ffe9d8', '#f2c8ab', '#c4866a', '#6e3a30', '#b8524f'];
-const fair: Skin = ['#ffdfc4', '#e8b590', '#b57952', '#663626', '#a8514a'];
-const tan: Skin = ['#fbd3a8', '#d9a271', '#a06a42', '#573120', '#96493c'];
-const olive: Skin = ['#efc797', '#c69160', '#8a5a37', '#48291b', '#84402f'];
-const brown: Skin = ['#c99468', '#96623f', '#623b25', '#2f1a12', '#74352c'];
+/** Skin from its deepest fold to the glint on the forehead, and the colour of the lips. */
+interface Skin { ramp: string[]; lip: string }
+const porcelain: Skin = { ramp: ['#241011', '#54281f', '#94573f', '#c48a70', '#e2b39b', '#f2d3c0', '#fdeee4'], lip: '#b9645c' };
+const fair: Skin = { ramp: ['#210d0b', '#4e2218', '#8a4a32', '#bb7a59', '#dba382', '#eec6a8', '#fce6d3'], lip: '#a85a4c' };
+const tan: Skin = { ramp: ['#1b0b07', '#421d11', '#764026', '#a56840', '#c88f63', '#e0b189', '#f5d8b8'], lip: '#95513f' };
+const olive: Skin = { ramp: ['#170a06', '#3a1a0f', '#683822', '#945d3b', '#b9825a', '#d5a67e', '#eecdaa'], lip: '#87493a' };
+const brown: Skin = { ramp: ['#0f0605', '#28120b', '#482617', '#6b3f28', '#8d5a3c', '#b18058', '#dcb08a'], lip: '#6e3530' };
+
+/** The light that catches the right-hand edge of everything, and the one on the left where a world has two. */
+type Rims = [right: string, left?: string];
 
 interface Face {
   skin: Skin;
@@ -63,137 +286,459 @@ interface Face {
   iris: string;
   /** 0 is wide open, 1 is shut; the second is the eye on the right. */
   lids: [number, number];
-  /** Lashes with a flick at the end. */
-  lashes?: boolean;
+  /** Colour on the lids and longer lashes. */
+  shadow?: string;
   /** Colour, thickness, how far the inner end drops, how high it arches; the last lifts the one on the right. */
   brow: [colour: string, thick: number, drop: number, arch: number, lift?: number];
   nose: number;
-  mouth: 'set' | 'smirk' | 'smile' | 'grin';
+  /** Half the width of the mouth, how full it is, how far its corners rise on either side, and how far it opens. */
+  mouth: [half: number, full: number, left: number, right: number, open?: number];
   lip?: string;
-  /** How deep the lines of the face run: 1 unless told otherwise. */
-  age?: number;
-  /** How far the features look to the side. */
-  turn?: number;
+  /** How heavy the bones of the brow and jaw are, how hollow the cheeks, how deep the lines run: 0 to 1. */
+  bone?: number; lean?: number; age?: number;
+  /** Turned to the side and nodding, in degrees. */
+  turn?: number; nod?: number;
+  freckles?: boolean;
+  /** A nose that was broken once, by how much. */
+  bent?: number;
+  /** The shade of a beard on the skin, and how strong it is. */
+  stubble?: [colour: string, strength: number];
+  /** Hair cropped to a shade: its colour, how strong it is and how high it starts. */
+  cropped?: [colour: string, strength: number, high: number];
+  /** The shade of the hair on the skin: half as wide and as high as the hairline, and how far its middle lies aside. */
+  brim?: [wide: number, high: number, aside?: number];
 }
 
-function eyes(k: Paints, { skin, iris, lids, lashes, brow, age = 1 }: Face) {
-  const [, , shade, deep] = skin;
-  return [-1, 1].map((s, i) => {
-    const up = 8.6 * (1 - lids[i]) - 1;
-    const corner = lashes ? -2.4 : -.6;
-    const lid = `M${s * 8} 2.2C${s * 11.5} ${n(-up)} ${s * 20} ${n(-up - 1.4)} ${s * 26.5} ${corner}`;
-    const shape = `${lid}C${s * 23} 4.8 ${s * 14} 5.6 ${s * 8} 2.2Z`;
-    const [colour, thick, drop, arch, lift = 0] = brow;
-    const y = -11.5 - (s > 0 ? lift : 0);
-    return oval(s * 17, -2.5, 15, 10.5, k.glow([[0, deep, .62], [.6, deep, .25], [1, deep, 0]]))
-      + fill(shape, '#efe4da')
-      + `<g clip-path="${k.clip(shape)}">` + dot(s * 17 + .6, .2, 5.3, mix(iris, '#0c0a12', .62)) + dot(s * 17 + .6, .6, 4.4, k.glow([[0, mix(iris, '#ffffff', .35)], [.75, iris], [1, mix(iris, '#0c0a12', .5)]], .5, .75, .7))
-      + dot(s * 17 + .6, .2, 2.2, '#0d0a10') + ink(lid, '#1a0f14', 5, .3) + '</g>'
-      + dot(s * 17 - 1.3, -1.7, 1.4, '#fff') + dot(s * 17 + 2.6, 2.2, .7, '#fff', .6)
-      + ink(lid + (lashes ? `L${s * 29.6} -4.8` : ''), '#22131a', lashes ? 2.4 : 2.1)
-      + ink(`M${s * 11} ${n(-up * .8 - 2.6)}Q${s * 19} ${n(-up - 4)} ${s * 27} ${corner - 3}`, deep, 1.2, .5)
-      + ink(`M${s * 11} 6.6Q${s * 18} 9 ${s * 25} 5`, shade, 1.4, .55 * age)
-      + fill(`M${s * 5.5} ${n(y + drop + thick * .2)}Q${s * 15} ${n(y - arch - thick * .5)} ${s * 30} ${n(y + 2)}Q${s * 16} ${n(y - arch + thick)} ${s * 6.5} ${n(y + drop + thick)}Z`, colour);
-  }).join('');
-}
-
-function nose(k: Paints, { skin, nose: w }: Face) {
-  const [lit, , shade, deep] = skin;
-  return fill(`M2.5 -8C5 4 ${w * .5} 12 ${w} 18.5 ${w} 23 4 25 0 23.5 4.5 14 2 4 2.5 -8Z`, k.line([[0, shade, .75], [1, shade, .3]]))
-    + ink('M-1.2 -2C-1.6 6 -1.4 11 -1 15', lit, 3, .55) + oval(-1, 18, 3.4, 2.4, k.glow([[0, lit, .95], [1, lit, 0]]))
-    + ink(`M${-w} 17.5C${-w - 1.4} 21 ${-w} 23.6 ${-w * .55} 22.6C-2.5 25.4 2.5 25.4 ${w * .55} 22.6 ${w} 23.6 ${w + 1.4} 21 ${w} 17.5`, deep, 1.5, .6)
-    + fill(`M${n(-w * .75)} 22.4Q${n(-w * .4)} 20.4 -1.6 23.4 -4 24.2 ${n(-w * .75)} 22.4ZM${n(w * .75)} 22.4Q${n(w * .4)} 20.4 1.6 23.4 4 24.2 ${n(w * .75)} 22.4Z`, deep, .75);
-}
-
-function mouth(k: Paints, { skin, mouth: kind, lip = skin[4], age = 1 }: Face) {
-  const [lit, , shade, deep] = skin;
-  const under = oval(1, 45.5, 9, 2.8, k.glow([[0, deep, .5 * age], [1, deep, 0]]));
-  const upper = mix(lip, deep, .35);
-  if (kind === 'grin') {
-    return under + fill('M-15.5 30.5C-8 32.5 8 32 16.5 28.5 14 40 7 44 0 44S-13 40 -15.5 30.5Z', '#3a1218')
-      + fill('M-14 31C-7 33 8 32.4 15 29.6 13.6 35 10 37 0 37.4S-12.6 35.6 -14 31Z', '#fbf3e8') + ink('M-6.6 32.8V36.6M-1 33V37M4.8 32.6V36.8M10 31.4V35.6', '#cdb9a8', .6)
-      + fill('M-16 30.4C-9 28.4 -4 28 0 29.2 5 27.4 10 27 17 28.2 9 32.4 -7 33 -16 30.4Z', upper) + ink('M-12 38.4C-7 46 8 46 13 37', lip, 3)
-      + ink('M-19 27.5C-20 30 -19 33 -17 34.5M19.5 25C21 28 20.5 31 18.5 33', deep, 1.5, .55 * age);
+/** A smooth line through points, as cubic curves. */
+function sweep(points: number[][], closed = false) {
+  const at = (i: number) => closed ? points[(i + points.length) % points.length] : points[clamp(i, 0, points.length - 1)];
+  let d = `M${run(points[0][0], points[0][1])}`;
+  // Each piece leaves the way the last one arrived, so only the first has to say how it starts.
+  for (let i = 0; i < points.length - (closed ? 0 : 1); i++) {
+    const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)], rest = [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]];
+    d += i ? 'S' + run(...rest) : 'C' + run(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, ...rest);
   }
-  const lift = kind === 'smirk' ? 5 : kind === 'smile' ? 2.6 : -.6;
-  const left = kind === 'smile' ? 31.6 : 34.4;
-  const right = n(34 - lift);
-  return under + fill(`M-13 ${left}C-7 30.6 -3 29.6 0 31.2 3.4 29.2 8 29.4 14 ${right} 6 35.8 -6 36.2 -13 ${left}Z`, upper)
-    + fill(`M-11.5 ${left}C-6 42.6 7 42.4 12.5 ${right} 5 36.2 -4 36.6 -11.5 ${left}Z`, k.line([[0, mix(lip, lit, .4)], [1, lip]], 0, 0, .6, 1))
-    + ink(`M-13.6 ${left}C-6 36.6 6 36 14.6 ${right}`, mix(deep, '#14060c', .4), 1.7)
-    + ink(`M-6 38.4Q-2 39.6 2 38.4`, lit, 1.4, .5)
-    + (lift > 1 ? ink(`M16.5 ${n(28 - lift)}Q19.5 ${n(32 - lift)} 17.5 ${n(36.5 - lift)}`, deep, 1.5, .55 * age) : '')
-    + ink('M-16.5 25.5Q-19 29.5 -17.5 33', shade, 1.4, .5 * age);
+  return closed ? d + 'Z' : d;
+}
+/** A value read off a list of [where, how much], on a curve without corners. */
+const along = (list: number[][], at: number) => {
+  const i = list.findIndex(([where]) => where >= at);
+  if (i <= 0) return i ? list[list.length - 1][1] : list[0][1];
+  const [a, b, c, e] = [-2, -1, 0, 1].map(step => list[clamp(i + step, 0, list.length - 1)]), wide = c[0] - b[0], t = (at - b[0]) / wide;
+  const m = (c[1] - a[1]) / (c[0] - a[0]) * wide, q = (e[1] - b[1]) / (e[0] - b[0]) * wide;
+  return b[1] + t * (m + t * (3 * (c[1] - b[1]) - 2 * m - q + t * (2 * (b[1] - c[1]) + m + q)));
+};
+const hill = (x: number, y: number, rx: number, ry: number) => { const d = (x / rx) ** 2 + (y / ry) ** 2; return d > 6 ? 0 : Math.exp(-d); };
+/** A crease or a ridge from one point to another. */
+const ridge = (x: number, y: number, ax: number, ay: number, bx: number, by: number, wide: number) => {
+  const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)), d = ((x - ax - t * (bx - ax)) ** 2 + (y - ay - t * (by - ay)) ** 2) / wide ** 2;
+  return d > 6 ? 0 : Math.exp(-d) * (.35 + .65 * Math.sin(Math.PI * clamp(t, .12, .88)));
+};
+
+/** Where the lips meet, `x` from the middle: a woman's upper lip is shorter. */
+const lipLine = ({ mouth: [half, , left, right], shadow }: Face, x: number) => { const u = Math.abs(x) / half; return (shadow ? 30.8 : 32.4) + .5 * hill(x, 0, 3, 1) - (x < 0 ? left : right) * u ** 2; };
+
+/** How far the flesh stands out from a plain egg of a head, at a point of the face. */
+function flesh(face: Face, x: number, y: number) {
+  const { nose: wing, mouth, bone = .5, lean = .3, age = .3, bent = 0, shape: [, , , long] } = face, made = !!face.shadow, a = Math.abs(x), [half, full, left, right, open = 0] = mouth, smile = Math.max(0, x < 0 ? left : right);
+  let z = 0;
+  if (y < 0) {
+    z += (1.4 + 2.4 * bone) * hill(a - 14, y + 11, 12, 4.6) + 1.2 * hill(x, y + 9, 5, 5) + 1.6 * hill(a - 11, y + 31, 13, 11) - 2.6 * hill(a - 33, y + 18, 8, 12);
+    if (age > .5) for (const line of [-20, -25.5, -31]) z -= 1.5 * (age - .4) * hill(a - 4, y - line - a * a * .006, 20, .9);
+    if (age > .4) z -= .9 * age * ridge(a, y, 2.6, -7, 3.6, -14, 1);
+  }
+  if (y > -16 && y < 16) {
+    // The socket, the ball in it, the fold of the lid and the bag under it.
+    z += -4.4 * hill(a - 15, y + 2, 10.5, 7.4) - 3.4 * hill(a - 7.6, y + 3, 4, 6) + 4.4 * hill(a - 15.2, y - .6, 7.2, 5.6);
+    z += -(.5 + 1.1 * age) * ridge(a, y, 8, 5.5, 21, 9.5, 1.5) + .9 * age * hill(a - 15, y - 7, 6, 1.8);
+  }
+  if (y > -10 && y < 28) {
+    const side = x - bent * hill(0, y - 7, 1, 8), a = Math.abs(side);
+    const run = clamp((y + 7) / 23), wide = 2.7 + 1.1 * run + (wing - 7) * .25;
+    z += (made ? 1.7 + (2.6 + wing * .75) * run ** 1.5 : 1.2 + (3.4 + wing * .75) * run ** 1.25) * Math.exp(-((a / (wide * 1.35)) ** 2.6)) * (1 - ease(17.6, 21.6, y)) + 2.6 * hill(side, y - 15.4, 4.4, 4) * (1 - ease(18, 21.5, y));
+    z += 4.6 * hill(a - wing * .74, y - 17.4, wing * .36, 3.4) * (1 - ease(19.6, 22, y)) - 1.5 * ridge(a, y, wing * .72, 12.8, wing + 1.8, 18.5, 1.3) - .8 * hill(a - wing * .5, y - 13.6, 1.6, 2.6);
+  }
+  if (y > -4) {
+    z += (2.8 + bone * .6 + (made ? .5 : 0)) * hill(a - 25, y - 8, 9.5, 5.6) - 3.4 * lean * hill(a - 23, y - 24, 8, 9) + (1 + smile * .55) * hill(a - 19, y - 16, 7, 6);
+    z += (made ? 2 * hill(x, y - 32, 12, 8) : 3.6 * hill(x, y - 30, 13, 9)) - (.5 + 2.1 * age + smile * .32) * ridge(a, y, wing + 1.4, 19, half + 3.4, 33 - smile * .6, 1.7) - (.3 + .9 * age) * ridge(a, y, half + 1.6, 34, half + 2.6, 43, 1.6);
+    z += .7 * hill(a - 2.3, y - 24.6, 1.1, 2.8) - 1.1 * hill(x, y - 24.6, 1.3, 3);
+  }
+  if (y > 22) {
+    const u = a / half, line = lipLine(face, x), under = made ? 38.6 : 41, taper = Math.max(0, 1 - u ** 2.4);
+    z += 2 * full * taper * hill(0, y - line + 2, 1, 1.9) + 2.9 * full * taper * hill(0, y - line - 3.4 - open, 1, 2.7) - (u < 1.15 ? 1.9 : 0) * hill(0, y - line, 1, .9) - 1.6 * hill(a - half - .6, y - lipLine(face, x < 0 ? -half : half), 2, 2);
+    z += -2.6 * hill(x, y - under - open, 9, 2.4) + (2.4 + 1.6 * bone) * hill(x, y - (made ? long - 5 : 48.5), made ? 8 : 9.5, 5.4) - bone * .9 * hill(x, y - 50, 1.3, 3);
+    z += 1.6 * bone * hill(a - 25, y - 34, 6, 6);
+  }
+  return z;
 }
 
-/** The light that catches the right-hand edge of everything, and the one on the left where a world has two. */
-type Rims = [right: string, left?: string];
-const edge = (k: Paints, d: string, [right, left]: Rims, width: number) => ink(d, k.line([[0, right, 0], [.8, right, 0], [1, right, .85]]), width)
-  + (left ? ink(d, k.line([[0, left, .95], [.2, left, 0], [1, left, 0]]), width) : '');
+/** A head turned the way it was asked to: where every point of its face lands, its outline, and the light on it. */
+function model(face: Face) {
+  const [w, j, c, h] = face.shape, [yaw, nod] = [(face.turn ?? 0) * Math.PI / 180, (face.nod ?? 0) * Math.PI / 180];
+  const sides = [[-9, w], [8, w * .985], [30, j], [h - 7, c + 5.5]], chin = c + 5.5;
+  const width = (y: number) => y < -9 ? w * Math.max(0, 1 - ((y + 9) / -48) ** 2.35) ** (1 / 2.35) : y < h - 7 ? along(sides, y) : chin * Math.max(.1, 1 - ((y - h + 7) / 7) ** 2) ** .5 * (1 - .06 * (y - h + 7));
+  const depth = (y: number) => y < -30 ? 40 * Math.max(0, 1 - ((y + 30) / -27.2) ** 2.2) ** .5 : along([[-30, 40], [-8, 42.5], [22, 42], [40, 41.5], [h - 4, 39], [h, 30]], y);
+  const [cosYaw, sinYaw, cosNod, sinNod] = [Math.cos(yaw), Math.sin(yaw), Math.cos(nod), Math.sin(nod)];
+  const turned = (x: number, y: number, z: number): Vec => {
+    const deep = z * cosYaw - x * sinYaw;
+    return [x * cosYaw + (z - 16) * sinYaw, y * cosNod + (deep - 20) * sinNod, deep * cosNod - y * sinNod];
+  };
+  const solid = (angle: number, y: number, w = width(y), d = depth(y)) => {
+    const s = Math.sin(angle), front = Math.cos(angle), out = front > 0 ? flesh(face, w * s, y) * ease(0, .3, front) : 0;
+    return turned((w + out * .8) * s, y, (d + out) * front);
+  };
+  /** Where a point of the face, as seen from straight ahead, has gone. */
+  const spot = (x: number, y: number) => { const [a, b] = solid(Math.asin(clamp(x / Math.max(1, width(y)), -1, 1)), y); return [a, b]; };
+  return { h, width, depth, solid, spot };
+}
+type Head = ReturnType<typeof model>;
 
-/** The bare head. `rims` is the light that catches the cheeks, `marks` what is painted on the skin. */
-function head(k: Paints, face: Face, rims: Rims, marks = '') {
-  const [w, j, c, h] = face.shape;
-  const [lit, mid, shade, deep] = face.skin;
-  const outline = `M${-w} -8C${-w} -38 ${n(-w * .62)} -54 0 -54S${w} -38 ${w} -8C${w} 8 ${w - 1} 18 ${j} 31 ${j - 5} 43 ${c} ${h} 0 ${h}S${5 - j} 43 ${-j} 31C${1 - w} 18 ${-w} 8 ${-w} -8Z`;
-  const ear = (s: number) => fill(`M${s * (w - 2)} -5C${s * (w + 7)} -11 ${s * (w + 8)} 0 ${s * (w + 5)} 9 ${s * (w + 3)} 17 ${s * (w - 1)} 17 ${s * (w - 3)} 14Z`, s < 0 ? mid : shade)
-    + ink(`M${s * (w + 3.5)} -2C${s * (w + 1)} 1 ${s * (w + 3)} 6 ${s * (w + .5)} 10`, deep, 1.4, .5);
-  return ear(-1) + ear(1) + fill(outline, k.line([[0, mid], [.26, lit], [.55, mid], [1, shade]], 0, .1, 1, .35))
-    + `<g clip-path="${k.clip(outline)}">`
-    + fill(`M${w} -40C${w - 12} -26 ${w - 9} -8 ${w - 5} 4 ${w - 9} 14 ${w - 17} 22 ${w - 19} 32 ${w - 24} 44 10 50 -4 ${h}L${w + 6} ${h + 4}Z`, k.line([[0, shade, .75], [1, deep, .55]]))
-    + fill(`M${-w} 8C${-w + 5} 18 ${-w + 12} 24 ${-w + 13} 34L-16 ${h}L${-w - 4} ${h}Z`, shade, .4 * (face.age ?? 1))
-    + fill(`M${-w} -60H${w}V-6H${-w}Z`, k.line([[0, deep, .62], [.42, deep, .4], [1, deep, 0]], 0, 0, 0, 1))
-    + oval(-w * .58, 14, 13, 9, k.glow([[0, face.skin[4], .34], [1, face.skin[4], 0]])) + oval(w * .55, 14, 11, 9, k.glow([[0, face.skin[4], .3], [1, face.skin[4], 0]]))
-    + oval(-9, -22, 19, 10, k.glow([[0, lit, .55], [1, lit, 0]])) + oval(-w * .55, 6, 9, 5, k.glow([[0, lit, .7], [1, lit, 0]]), -18)
-    + edge(k, outline, rims, 4.4)
-    + '</g>'
-    + `<g transform="translate(${face.turn ?? 0} 0)">` + marks + nose(k, face) + (face.lashes ? place(0, 5, mouth(k, face), .86) : mouth(k, face)) + eyes(k, face) + '</g>';
+interface Bust { outline: string; area: Box; skin: string }
+/** A champion holds their head one way in one light, so a head modelled for the poster serves the portrait and the scoreboard too. */
+const busts = new Map<Face, Bust>();
+/** The bare head as light and colour: a small sculpture, rasterised to a grid and traced. */
+function bust(face: Face, { h, width, depth, solid }: Head, rims: Rims, tilt: number): Bust {
+  const done = busts.get(face);
+  if (done) return done;
+  const around = 46, down = 64, wide = around + 1, step = 1.5;
+  const from = lampFor(tilt), point: Vec[] = [];
+  for (let j = 0; j <= down; j++) { const y = -57 + (h + 57) * j / down, w = width(y), d = depth(y); for (let i = 0; i <= around; i++) point.push(solid((i / around - .5) * 3.8, y, w, d)); }
+  const facing = point.map((_, p) => {
+    const i = p % wide, j = (p - i) / wide, a = point[i ? p - 1 : p], b = point[i < around ? p + 1 : p], c = point[j ? p - wide : p], d = point[j < down ? p + wide : p];
+    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [vx, vy, vz] = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+    return unit(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+  });
+  const box: Box = [-50, -62, 100, h + 72], s = sheetFor(box, step), size = s.cols * s.rows;
+  const z = new Float32Array(size).fill(-99), key = new Float32Array(size), room = new Float32Array(size), right = new Float32Array(size), left = new Float32Array(size), on = new Uint8Array(size);
+  const glint = halfway(from), light = facing.map(([x, y, q]) => [...glance(x, y, q, from, glint, .2, face.shadow ? 1.4 : 1), x * .95 - y * .1 - q * .75, -x * .95 - y * .1 - q * .75]);
+  const corner = (a: number, b: number, c: number) => {
+    const [[ax, ay], [bx, by], [cx, cy]] = [point[a], point[b], point[c]], area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (area < 1e-6) return;
+    const cell = (v: number, start: number, limit: number, up: boolean) => clamp(up ? Math.ceil((v - start) / step) : Math.floor((v - start) / step), 0, limit - 1);
+    const i1 = cell(Math.max(ax, bx, cx), s.x, s.cols, false), j1 = cell(Math.max(ay, by, cy), s.y, s.rows, false);
+    for (let j = cell(Math.min(ay, by, cy), s.y, s.rows, true); j <= j1; j++) for (let i = cell(Math.min(ax, bx, cx), s.x, s.cols, true); i <= i1; i++) {
+      const x = s.x + i * step, y = s.y + j * step, u = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, v = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area, t = 1 - u - v;
+      if (u < -.001 || v < -.001 || t < -.001) continue;
+      const p = j * s.cols + i, high = u * point[a][2] + v * point[b][2] + t * point[c][2];
+      if (high <= z[p]) continue;
+      const la = light[a], lb = light[b], lc = light[c];
+      z[p] = high; on[p] = 1;
+      key[p] = u * la[0] + v * lb[0] + t * lc[0]; room[p] = u * la[1] + v * lb[1] + t * lc[1];
+      right[p] = u * la[2] + v * lb[2] + t * lc[2]; left[p] = u * la[3] + v * lb[3] + t * lc[3];
+    }
+  };
+  for (let j = 0; j < down; j++) for (let i = 0; i < around; i++) { const p = j * wide + i; corner(p, p + 1, p + wide); corner(p + 1, p + wide + 1, p + wide); }
+  // The outline, row by row: the furthest any upright line of the mesh reaches to either side.
+  const top = Math.min(...point.map(p => p[1])), bottom = Math.max(...point.map(p => p[1])), rows: [y: number, low: number, high: number][] = [];
+  for (let y = top + .4; y < bottom; y += Math.min(8, Math.max(.6, (bottom - y) * .6), Math.max(1.4, (y - top) * .9))) rows.push([y, 99, -99]);
+  for (let i = 0; i < wide; i++) for (let p = i, r = 0; p < point.length - wide; p += wide) {
+    const a = point[p], b = point[p + wide], low = Math.min(a[1], b[1]), high = Math.max(a[1], b[1]);
+    while (r && rows[r - 1][0] > low) r--;
+    while (r < rows.length && rows[r][0] <= low) r++;
+    for (let q = r; q < rows.length && rows[q][0] <= high; q++) { const row = rows[q], x = a[0] + (b[0] - a[0]) * (row[0] - a[1]) / (b[1] - a[1]); if (x < row[1]) row[1] = x; if (x > row[2]) row[2] = x; }
+  }
+  const outline = sweep([...rows.map(([y, low]) => [low, y]), ...rows.reverse().map(([y, , high]) => [high, y])], true);
+  const tone = settle(s, z, key, room, on, from, face.shadow ? .075 : .085);
+  // Powder takes the glare off.
+  if (face.shadow) for (let p = 0; p < size; p++) tone[p] *= 1 - .13 * tone[p];
+  // A rim light only ever catches the edge: on the side of a nose the same colour looks like a stain.
+  for (let row = 0; row < size; row += s.cols) {
+    const first = on.indexOf(1, row), end = on.lastIndexOf(1, row + s.cols - 1);
+    if (first >= row) for (let p = first; p <= end; p++) { right[p] *= 1 - ease(6, 15, (end - p) * step); left[p] *= 1 - ease(6, 15, (p - first) * step); }
+  }
+  if (face.brim) for (let p = 0; p < size; p++) {
+    const [wide, high, aside = 0] = face.brim, x = s.x + p % s.cols * step, y = s.y + Math.floor(p / s.cols) * step;
+    if (y < 14) tone[p] *= 1 - .58 * ease(14, -6, y) * (1 - ease(0, .3, 1 - Math.hypot((x - aside) / wide, Math.min(0, y) / high)));
+  }
+  const rim = (light: Float32Array, colour: string) => [.5, .66, .8].map(level => contour(s, light, level, .4)).filter(Boolean).map(d => fill(d, colour, .27)).join('');
+  const area: Box = [-52, -60, 104, h + 66];
+  const made: Bust = { outline, area, skin: terraces(s, tone, face.skin.ramp, 12, .6) + `<g transform="scale(.5)">${rim(right, rims[0])}${rims[1] ? rim(left, rims[1]) : ''}</g>` };
+  busts.set(face, made);
+  return made;
 }
 
-const neck = (k: Paints, skin: Skin, half = 18) => fill(`M${120 - half} 140H${120 + half}V188C${120 + half} 206 ${120 - half} 206 ${120 - half} 188Z`, k.line([[0, skin[1]], [.35, skin[1]], [.7, skin[2]], [1, skin[3]]]))
-  + fill(`M${120 - half} 158C108 184 134 186 ${120 + half} 156V178C134 200 108 196 ${120 - half} 174Z`, skin[3], .55);
+/** Many hairs in one stroke. */
+interface Hairs { colour: string; width: number; opacity?: number }
+const hairs = (d: string, { colour, width, opacity = 1 }: Hairs) => ink(d, colour, width, opacity);
+
+/** An eye: the ball in its shadow, the iris behind wet glass, lids with a thickness, and lashes. */
+function eye(k: Paints, face: Face, { spot }: Head, s: number, roll: () => number) {
+  const [low, , warm, mid] = face.skin.ramp, lid = face.lids[s < 0 ? 0 : 1], up = 5 * (1 - lid), made = !!face.shadow;
+  const at = (x: number, y: number) => spot(s * x, y);
+  /** The edge of the upper lid, `rise` further up than it is. */
+  const edge = (rise: (u: number) => number) => [0, .13, .32, .54, .76, 1].map((u, i) => at(7.6 + u * 15, [2.6, 1.4 - up * .35, .9 - up * .86, .7 - up, .8 - up * .74, .9][i] - rise(u)));
+  // A smile pushes the lower lid up.
+  const push = clamp(face.mouth[s < 0 ? 2 : 3] * .3, 0, 1), above = edge(() => 0), below = [at(22.6, .9), at(19.8, 2.8 - push), at(15.6, 3.8 - push), at(11, 3.5 - push * .6), at(7.6, 2.6)];
+  const shape = `${sweep(above)}${sweep(below).replace(/^M[^C]*/, '')}Z`, dark = mix(low, '#120a0e', made ? .8 : .45);
+  const [cx, cy] = at(15 + s * (face.turn ?? 0) * -.1, .3);
+  const lash = Array.from({ length: k.quick || !made ? 0 : 11 }, (_, i) => {
+    const u = .28 + (i + roll() * .7) / 16, [ax, ay] = at(7.6 + u * 15, .7 - up * Math.sin(Math.PI * clamp(u * .92 + .04)) ** .7), long = .3 + 1.7 * u * u, [bx, by] = [ax + s * long * (u - .3) * 1.4, ay - long * .75];
+    return `M${run(ax, ay)}q${run((bx - ax) / 2 + s * .3, (by - ay) / 2 + .4, bx - ax, by - ay)}`;
+  }).join('');
+  /** Thin at the nose, heaviest over the outer half. */
+  const rim = `${sweep(above)}L${sweep(edge(u => (made ? 1.4 : .95) * Math.sin(Math.PI * clamp(u * .72 + .06)) ** 1.3).reverse()).slice(1)}Z`;
+  const name = k.shape(shape);
+  return `<use href="${name}" fill="${k.line(s < 0 ? [[0, '#8a736c'], [.35, '#d6cac3'], [.7, '#cfc1ba'], [1, '#93756d']] : [[0, '#93756d'], [.3, '#c0b1a9'], [.7, '#a89891'], [1, '#634c47']])}"/>`
+    + `<g clip-path="${k.within(name)}">` + dot(cx, cy, 3.6, mix(face.iris, '#140c10', .75)) + dot(cx, cy, 3.15, k.glow([[0, mix(face.iris, '#140c10', .5)], [.55, mix(face.iris, '#140c10', .12)], [1, mix(face.iris, '#140c10', .6)]]))
+    + (k.quick ? '' : `<circle cx="${n(cx)}" cy="${n(cy)}" r="2.4" stroke="${mix(face.iris, '#ffffff', .25)}" stroke-width="1.4" stroke-dasharray=".3 .7" stroke-linecap="butt" opacity=".4"/>`) + oval(cx + .7, cy + 1.6, 2, 1.2, k.glow([[0, mix(face.iris, '#ffffff', .4), .6], [1, face.iris, 0]])) + dot(cx, cy, 1.45, '#0c080b')
+    + ink(sweep(above), low, 3.6, .5) + `</g>`
+    + dot(...at(8.6, 2.6) as [number, number], .8, mix(face.skin.lip, mid, .3), .7)
+    + dot(cx - 1.1, cy - 1.2, .75, '#fff', .9) + dot(cx + 1.3, cy + 1.6, .35, '#fff', .3)
+    + ink(sweep(below), mix(face.skin.lip, face.skin.ramp[4], .5), .8, .55)
+    + fill(rim, dark, .95)
+    + hairs(lash, { colour: '#120a0e', width: .36, opacity: .8 }) + ink(sweep([at(8.8, 5.4), at(11.6, 7.5), at(15.6, 8.3), at(20.4, 7)]), warm, .8, .05 + .28 * (face.age ?? .3));
+}
+
+/** The line a brow follows: [across, height] at `u` from its inner end to its tail. */
+const browAt = ([, , drop, arch, lift = 0]: Face['brow'], s: number, u: number) => [6.4 + u * 19.4, -8.8 + drop * clamp(1 - u) ** 1.6 * .8 - arch * Math.sin(Math.PI * clamp(u * .82 + .02)) * .8 + u * u * 1.3 - (s > 0 ? lift * (.35 + .65 * Math.sin(Math.PI * clamp(u * .8 + .1))) : 0)];
+/** Half its thickness on the way there. */
+const browBody = (thick: number, u: number) => thick * .5 * Math.sin(Math.PI * clamp(u * .82 + .13)) ** .75;
+
+function brows(k: Paints, face: Face, { spot }: Head, roll: () => number) {
+  const [colour, thick] = face.brow, count = k.quick ? 11 : 26;
+  let [light, dark] = ['', ''];
+  for (const s of [-1, 1]) for (let i = 0; i < count; i++) {
+    const u = (i + roll()) / count * .94, [x, y] = browAt(face.brow, s, u), side = roll() * 2 - 1, off = side * browBody(thick, u) * .8;
+    // They stand up by the nose, and further out those above and below lie in towards the ridge of the bone.
+    const [nx, ny] = browAt(face.brow, s, u + .12), a = Math.atan2(ny - y, nx - x) - Math.max(0, .3 - u) * 1.5 - side * .34 - .04, long = (1.6 + thick * .26 + roll() * .7) * (1 - u * .4);
+    const [ax, ay] = spot(s * x, y + off), [bx, by] = spot(s * (x + long * Math.cos(a)), y + off + long * Math.sin(a)), d = `M${run(ax, ay)}l${run(bx - ax, by - ay)}`;
+    if (i % 4) dark += d; else light += d;
+  }
+  return hairs(dark, { colour: mix(colour, '#0c0608', .4), width: k.quick ? .8 : .3, opacity: .55 }) + hairs(light, { colour: mix(colour, '#ffffff', .2), width: .26, opacity: .5 });
+}
+
+/** Lips, the dark between them and, in a grin, the teeth. `soft` is the colour, laid under the blur; `sharp` goes on top. */
+function mouth(k: Paints, face: Face, { spot }: Head) {
+  const [half, full, , , open = 0] = face.mouth, made = !!face.shadow, lip = face.lip ?? face.skin.lip, [low, base, , , , lit] = face.skin.ramp, dark = mix(low, '#14060a', .4);
+  const across = [-1, -.62, -.24, 0, .24, .62, 1], line = (x: number) => lipLine(face, x);
+  // The bow: two peaks under the ridges of the nose, and the dip between them.
+  const upper = across.map((u, i) => spot(u * half, line(u * half) - full * [0, 2, 3.5, 2.8, 3.5, 2, 0][i]));
+  const middle = across.map(u => spot(u * half, line(u * half) + (open ? -open * .25 * (1 - u * u) : 0))), jawed = across.map(u => spot(u * half * .97, line(u * half) + open * (1 - Math.abs(u) ** 2.8)));
+  const lower = across.map(u => spot(u * half * .94, line(u * half) + open * (1 - Math.abs(u) ** 2.8) + full * 5 * (1 - Math.abs(u) ** 2.2) ** .8));
+  const band = (a: number[][], b: number[][]) => `${sweep(a)}L${sweep([...b].reverse()).slice(1)}Z`;
+  const [[ax, ay], [bx, by]] = [spot(-half * .5, line(0) + open + full * 2.5), spot(half * .12, line(0) + open + full * 2.9)];
+  const soft = fill(band(upper, middle), mix(lip, base, .28), made ? .85 : .72) + fill(band(jawed, lower), lip, made ? .78 : .6) + ink(`M${run(ax, ay)}Q${run((ax + bx) / 2, (ay + by) / 2 + .7, bx, by)}`, mix(lip, lit, .75), made ? 1.3 : .9, made ? .5 : .3);
+  /** Closed lips meet in a line that thins out before the corners. */
+  const parted = (thick: number) => across.map(u => spot(u * half * .95, line(u * half * .95) + thick * (k.quick ? 1.5 : 1) * (1 - u * u)));
+  const gap = band(middle, jawed), teeth = across.map(u => spot(u * half * .9, line(u * half) + open * .78 * (1 - Math.abs(u) ** 2)));
+  const inside = open ? fill(gap, '#2a0c0e') + `<g clip-path="${k.clip(gap)}">` + fill(band(across.map(u => spot(u * half * .92, line(u * half) - 1.4)), teeth), k.line([[0, '#5a463e'], [.24, '#d8ccbe'], [.55, '#e2d8cc'], [.8, '#b5a596'], [1, '#4a3630']]))
+    + hairs([-.66, -.44, -.23, 0, .23, .44, .66].map(u => { const [ax, ay] = spot(u * half * .92, line(u * half) - 1), [bx, by] = spot(u * half * .9, line(u * half) + open * .74 * (1 - u * u)); return `M${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}`; }).join(''), { colour: '#8a7468', width: .35, opacity: .55 }) + ink(sweep(middle), low, 2, .45) + '</g>' : '';
+  return { soft, sharp: inside + (open ? ink(sweep(middle), dark, .6, .6) : fill(band(parted(-.45), parted(made ? .35 : .55)), dark, .8)) + (open ? ink(sweep(jawed), dark, .6, .6) : '') };
+}
+
+/** An ear, seen from the front: the rim, the hollow and the lobe. */
+function ear(k: Paints, { skin }: Face, { solid }: Head, s: number) {
+  const [x, y] = solid(s * 1.75, 2), [low, base, warm, mid, high] = skin.ramp;
+  return place(x, y, `<g transform="scale(${s} 1)">` + fill('M-5 -8C-2 -13 5 -13 6 -6 6.6 1 4.4 5 3.6 10 2.6 16 -2 17 -5 13Z', s < 0 ? k.line([[0, warm], [.6, mid], [1, high]]) : k.line([[0, base], [1, warm]]))
+    + ink('M-2 -7.6C0 -10.6 3.6 -9.6 3.8 -5.4 4 -.6 2.8 2.4 2 6', base, 1.2, .5) + ink('M.2 -5C1.8 -5 1.8 -1 .4 2 -.8 4 .2 6 -.4 8', low, 1.8, .45) + ink('M-2.4 -9.4C0 -12 4.8 -11.4 5.2 -6', skin.ramp[s < 0 ? 5 : 4], .9, .55) + '</g>');
+}
+
+/** Everything that is skin, and what grows out of it at the front. `under` lies on the skin but below the features. */
+function head(k: Paints, face: Face, shape: Head, rims: Rims, tilt = 0, under = '') {
+  const { outline, area, skin } = bust(face, shape, rims, tilt), roll = dice(7), { spot } = shape, [low, base, warm] = face.skin.ramp;
+  const lips = mouth(k, face, shape), red = face.skin.lip, wing = face.nose, name = k.shape(outline);
+  const flush = (x: number, y: number, rx: number, ry: number, colour: string, strength: number) => { const [cx, cy] = spot(x, y); return oval(cx, cy, rx, ry, k.glow([[0, colour, strength], [1, colour, 0]])); };
+  const curve = (points: number[][], colour: string, width: number, opacity: number) => ink(sweep(points.map(([x, y]) => spot(x, y))), colour, width, opacity);
+  // The wings fold in under the tip: a comma of shade for each nostril, and a soft crease around each wing.
+  const nostril = (s: number) => fill(sweep([[.2, 20.7], [.42, 19.7], [.66, 19.8], [.72, 20.5], [.46, 21]].map(([x, y]) => spot(s * wing * x, y)), true), low, .9) + curve([[s * wing * .92, 14.4], [s * wing * 1.1, 17], [s * wing * 1.02, 19.6], [s * wing * .8, 20.5]], base, .9, .34);
+  const [half, full, left, right, gape = 0] = face.mouth, rest = lipLine(face, 0) + gape + full * 5;
+  // The groove under the nose, the corners of the mouth, the hollow under the lip and the cheeks a smile pushes up.
+  const folds = curve([[0, 22.6], [0, 26]], base, 1.7, .16) + [-1, 1].map(s => { const lift = s < 0 ? left : right, y = lipLine(face, s * half); return curve([[s * (half - .4), y], [s * (half + 1.2), y - .4]], base, 1.6, .4) + (lift > 1 ? curve([[s * (wing + 2), 18.6], [s * (half + 1.6), 24], [s * (half + 3.6), 30 - lift * .5]], warm, 1.3, .1 * lift) : ''); }).join('')
+    + curve([[-half * .42, rest + 1.8], [0, rest + 2.4], [half * .42, rest + 1.8]], base, 2, face.shadow ? .26 : .12);
+  const lidded = face.shadow ? [-1, 1].map(s => fill(sweep([spot(s * 7.4, 1), spot(s * 11, -4.6), spot(s * 17, -6.8), spot(s * 24, -2.6), spot(s * 22.6, .4), spot(s * 16, -4.4), spot(s * 9.6, -1.6)], true), face.shadow!, .36)).join('') : '';
+  const fold = (s: number) => { const lid = face.lids[s < 0 ? 0 : 1], up = 5 * (1 - lid); return ink(sweep([[9, .2 - up * .45], [12.4, -.6 - up * .95], [16, -1.2 - up], [20.4, -.8 - up * .72], [24, .2]].map(([x, y]) => spot(s * x, y))), base, 1, .55); };
+  // The lines years leave: at the corners of the eyes, across the forehead and down to the mouth.
+  const furrows = (face.age ?? 0) > .9 ? [[[-19, -21], [-8, -23.4], [6, -22.4], [18, -21]], [[-17, -27.6], [-5, -29.6], [8, -28.6], [17, -27.4]], [[-9.6, 19], [-13.6, 24], [-15.6, 30]], [[9.6, 19], [13.6, 24], [15.6, 30]], [[-2.6, -8], [-3.6, -14]], [[2.8, -8], [3.4, -13]]].map(line => ink(sweep(line.map(([x, y]) => spot(x, y))), warm, .9, .5)).join('') : '';
+  const crows = (face.age ?? 0) > .6 ? [-1, 1].map(s => [[25, 1.6, 30.5, -1.4], [25.4, 3.4, 31, 3.4], [24.6, 5.2, 29.6, 8]].map(([ax, ay, bx, by]) => ink(`M${run(...spot(s * ax, ay))}L${run(...spot(s * bx, by))}`, base, .7, .4)).join('')).join('') : '';
+  // A beard is a shadow first: up the jaw to the ears, over the lip, with the mouth left out.
+  const [bearded, m] = [face.stubble, face.mouth[0]], ring = (points: number[][], closed = true) => sweep(points.map(([x, y]) => spot(x, y)), closed);
+  const jawed = face.mouth[4] ?? 0, shade = (drop: number) => ring([[-37, -6], [-33, 9 + drop], [-26, 19 + drop], [-15, 23 + drop], [-7, 23.4], [0, 25], [7, 23.4], [15, 23 + drop], [26, 19 + drop], [33, 9 + drop], [37, -6]], false) + 'L46 0V70H-46V0Z' + ring([[-m - .4, 32], [-m * .5, 29.4], [0, 30], [m * .5, 29.4], [m + .4, 32], [m * .6, 37 + jawed], [0, 38.4 + jawed], [-m * .6, 37 + jawed]]);
+  const beardShade = bearded ? pierced(shade(6), bearded[0], bearded[1] * .55) + pierced(shade(0), bearded[0], bearded[1] * .55) : '';
+  const cap = (high: number) => ring([...bearded ? [[-34, 10], [-32.6, 3]] : [[-36, 2]], [-34.5, -10], [-31, -21], [-24, -high + 6], [-14, -high - 1], [0, -high + 1], [14, -high - 1], [24, -high + 6], [31, -21], [34.5, -10], ...bearded ? [[32.6, 3], [34, 10]] : [[36, 2]]], false) + 'L48 9V-64H-48V9Z';
+  const crop = face.cropped ? [0, 3.6].map(up => fill(cap(face.cropped![2] + up), face.cropped![0], face.cropped![1] * .56)).join('') : '';
+  // Only cropped hair in a full portrait gets a blur of its own; elsewhere these share the skin's.
+  const own = k.detail === 'full' && !!(face.cropped || !bearded), shorn = crop + beardShade, wash = fold(-1) + fold(1) + crows + furrows + lidded + [-1, 1].map(s => fill(sweep([0, .3, .6, .98, .6, .3, 0].map((u, i) => { const [x, y] = browAt(face.brow, s, u); return spot(s * x, y + browBody(face.brow[1], u) * (i < 3 ? -1 : 1)); }), true), mix(face.brow[0], '#0c0608', .25), .68)).join('') + lips.soft + folds + nostril(-1) + nostril(1);
+  const spots = face.freckles && !k.quick ? Array.from({ length: 54 }, () => { const x = (roll() + roll() - 1) * 27, y = 5 + (roll() + roll()) * 7, [a, b] = spot(x, y); return `M${run(a, b)}h.1`; }).join('') : '';
+  const tint = flush(-21, 13, 11, 8, red, .32) + flush(21, 13, 10, 8, red, .32) + flush(0, 16, 7, 5, red, .28) + flush(1.6, 23.8, 7.4, 3.4, base, .24) + (face.shadow ? flush(0, 20, 6, 2.6, face.skin.ramp[3], .6) : '') + flush(-1.2, 14.6, 2.6, 2.4, face.skin.ramp[6], .4) + (face.stubble || face.shadow ? '' : flush(0, 44, 24, 12, '#5a6a70', .16)) + hairs(spots, { colour: mix(warm, red, .3), width: .75, opacity: .34 }) + under;
+  return ear(k, face, shape, -1) + ear(k, face, shape, 1) + `<g clip-path="${k.within(name)}">` + (k.quick ? k.soft(skin + tint + shorn + wash, 1.15, area, true) : k.soft(own ? skin : skin + shorn, 1.15, area) + tint + (own ? k.shorn(shorn, area) : '') + k.soft(wash, .5, area) + k.grain(base, area, .07)) + '</g>'
+    + eye(k, face, shape, -1, roll) + eye(k, face, shape, 1, roll) + brows(k, face, shape, roll) + lips.sharp;
+}
+
+/** The light behind catches an edge and dies away inside it: wide and faint under narrow and less faint. */
+const edge = (k: Paints, d: string, [right, left]: Rims) => {
+  const side = (list: Stop[]) => `<g stroke="${k.line(list)}">${[15, 7].map(wide => `<use href="${k.shape(d)}" stroke-width="${wide}" opacity=".12"/>`).join('')}</g>`;
+  return `<g clip-path="${k.within(k.shape(d))}">` + side([[.72, right, 0], [1, right]]) + (left ? side([[0, left], [.28, left, 0]]) : '') + '</g>';
+};
+/** Piping: a seam that stands up from the cloth, lit no more than the cloth is. */
+const piped = (d: string, colour: string, width = 1.1) => ink(d, '#07060a', width * 2.2, .3) + ink(d, mix(colour, '#1a1418', .35), width, .6);
 
 /** Shoulders and chest, `half` wide, with the slope of the shoulders set by `drop`. */
-const chest = (half: number, drop = 0) => `M${120 - half} 284C${122 - half} ${246 + drop} ${128 - half} ${220 + drop} ${n(120 - half * .56)} ${206 + drop} ${n(120 - half * .34)} ${200 + drop * .6} 102 194 101 178H139C138 194 ${n(120 + half * .34)} ${200 + drop * .6} ${n(120 + half * .56)} ${206 + drop} ${112 + half} ${220 + drop} ${118 + half} ${246 + drop} ${120 + half} 284Z`;
-/** A garment on that chest, lit from the left, with a line of light along the far shoulder. */
-const garment = (k: Paints, d: string, colour: string, rims: Rims) =>
-  fill(d, k.line([[0, mix(colour, '#ffffff', .1)], [.3, mix(colour, '#ffffff', .16)], [.6, colour], [1, mix(colour, '#07060c', .5)]], 0, 0, 1, .3))
-  + edge(k, d, rims, 2.6);
+const chest = (half: number, drop = 0) => `M${120 - half} 284C${122 - half} ${246 + drop} ${128 - half} ${222 + drop} ${n(120 - half * .56)} ${209 + drop} ${n(120 - half * .36)} ${201 + drop * .6} 100 196 98 180H142C140 196 ${n(120 + half * .36)} ${201 + drop * .6} ${n(120 + half * .56)} ${209 + drop} ${112 + half} ${222 + drop} ${118 + half} ${246 + drop} ${120 + half} 284Z`;
+
+/** The same chest with its collar open down to `depth`. */
+const open = (half: number, drop: number, depth: number, wide = 21) => chest(half, drop).replace(/98 180H142C140 196/, `${120 - wide} 188L120 ${depth} ${120 + wide} 188C140 196`);
+
+/** One colour with more or less light on it. */
+const lit = (colour: string, light: number) => '#' + [1, 3, 5].map(at => Math.round(clamp(parseInt(colour.slice(at, at + 2), 16) * light, 4, 250)).toString(16).padStart(2, '0')).join('');
+/** Cloth from the depth of a fold to the light on a crease; satin and leather go brighter than wool. */
+const fabric = (colour: string, sheen = .25) => [lit(colour, .1), lit(colour, .3), lit(colour, .6), lit(colour, .92), mix(lit(colour, 1.2), '#ffeedd', sheen * .14), mix(lit(colour, 1.5), '#ffeedd', sheen * .5)];
+/** Leather in place of skin. */
+const glove = (colour: string): Skin => ({ ramp: fabric(colour, .8), lip: colour });
+type Fold = [ax: number, ay: number, bx: number, by: number, wide: number, high: number];
+/** Folds, each a pair of slivers, dark on one side and light on the other; which is which depends on whether it stands out. */
+function creased(folds: Fold[], dark: string, light: string, strength: number) {
+  const up: string[] = [], down: string[] = [];
+  for (const [ax, ay, bx, by, wide, high] of folds) {
+    const reach = Math.hypot(bx - ax, by - ay) || 1, [nx, ny] = [(by - ay) / reach, (ax - bx) / reach], s = (nx * lamp[0] + ny * lamp[1] > 0 ? 1 : -1) * Math.sign(high), bow = wide * .6;
+    // Cloth is out of focus, so whole units and steps from the last point will do.
+    const sliver = (inner: number, outer: number) => { const [mx, my, ox, oy, ex, ey] = [(ax + bx) / 2 + nx * (bow + inner * 2) - ax, (ay + by) / 2 + ny * (bow + inner * 2) - ay, ax * .6 + bx * .4 + nx * (bow + outer * 2) - bx, ay * .6 + by * .4 + ny * (bow + outer * 2) - by, bx - ax, by - ay].map(Math.round); return `M${run(ax, ay)}q${run(mx, my, ex, ey)}q${run(ox, oy, -ex, -ey)}z`; };
+    up.push(sliver(0, s * wide * .8)); down.push(sliver(0, -s * wide * 1.4));
+  }
+  return folds.length ? fill(down.join(''), dark, .36) + fill(up.join(''), light, strength) : '';
+}
+/** A garment: round as the body under it, creased where it pulls, with a line of light along the far shoulder. */
+function garment(k: Paints, d: string, colour: string, rims: Rims, folds: Fold[] = [], sheen = .2, dusk = true) {
+  return `<use href="${k.shape(d)}" fill="${k.line([[0, lit(colour, .65)], [.24, mix(lit(colour, 1.1), '#ffeedd', sheen * .2)], [.72, lit(colour, .48)], [1, lit(colour, .22)]], 0, .1, 1, .45)}"/>`
+    + `<g clip-path="${k.within(k.shape(d))}">` + creased(folds, lit(colour, .1), mix(lit(colour, 1.4), '#ffeedd', sheen * .5), .2 + sheen * .3) + (dusk ? fill('M-10 190H250V290H-10Z', k.line([[0, '#050308', 0], [1, '#050308', .5]], 0, 0, 0, 1)) : '') + '</g>' + edge(k, d, rims);
+}
+/** Neck and chest as far as an open collar shows them. */
+function throat(k: Paints, { skin, bone = .5 }: Face, half: number, low: number) {
+  // Above a high collar the neck is all in the shade of the jaw.
+  if (!low) return fill(`M${120 - half} 140V204H${120 + half}V140Z`, k.line([[0, skin.ramp[2]], [.36, skin.ramp[3]], [.7, skin.ramp[2]], [1, skin.ramp[1]]]));
+  const d = `M${120 - half} 140C${120 - half} 172 ${119 - half} 184 ${114 - half * 1.35} 194L58 212V${low}H182V212L${126 + half * 1.35} 194C${121 + half} 184 ${120 + half} 172 ${120 + half} 140Z`;
+  // The cords of the neck run from behind the ears to the pit between the collar bones.
+  return fill(d, k.line([[.2, skin.ramp[2]], [.4, skin.ramp[4]], [.5, skin.ramp[4]], [.64, skin.ramp[2]], [.84, skin.ramp[1]]], 0, .06, 1, 0))
+    + creased([[118 - half * .86, 160, 115, 207, 3.6, 1], [122 + half * .86, 160, 125, 207, 3.6, 1], [113, 210, 70, 204, 3, 1], [127, 210, 170, 204, 3, 1], [120, 178, 120, 194, 4, bone]], skin.ramp[1], skin.ramp[5], .3);
+}
+
+/** Creases that spread from the armpits, and the seams of the sleeves. */
+const creases = (half: number): Fold[] => [-1, 1].flatMap((s): Fold[] => [[.76, 230, .62, 286, 5, -1], [.72, 236, .36, 262, 4, .8], [.7, 240, .46, 284, 4, -.8], [.5, 208, .56, 232, 3, .6]].map(([ax, ay, bx, by, wide, high]) => [120 + s * half * ax, ay, 120 + s * half * bx, by, wide, high]));
+/** What lies on top darkens what is below it: its outline, a little lower and out of focus. */
+const cast = (k: Paints, d: string) => `<g stroke="#050308" opacity=".2">${[8, 4].map(wide => `<use href="${k.shape(d)}" x="1.6" y="2.4" stroke-width="${wide}"/>`).join('')}</g>`;
 
 /** A cue from its butt to its tip: a tapered stick with a wrapped grip, a ferrule and chalk on the tip. */
-function cue(k: Paints, [x1, y1]: number[], [x2, y2]: number[], wood = '#d9a860', grip = '#2a1a16', chalk = '#4f8fd6', wide = 5) {
-  const length = Math.hypot(x2 - x1, y2 - y1), l = (at: number, half: number) => `${n(at * length)} ${n(half)}`;
-  const band = (a: number, b: number, colour: string) => { const wa = wide - a * wide * .55, wb = wide - b * wide * .55; return fill(`M${l(a, -wa)}L${l(b, -wb)}V${n(wb)}L${l(a, wa)}Z`, colour); };
+function cue(k: Paints, [x1, y1]: number[], [x2, y2]: number[], wood = '#c8965a', grip = '#2a1a16', chalk = '#4f7fb8', wide = 4.4) {
+  const length = Math.hypot(x2 - x1, y2 - y1), l = (at: number, half: number) => run(at * length, half);
+  const taper = (a: number, b: number) => `M${l(a, a * wide * .55 - wide)}L${l(b, b * wide * .55 - wide)} ${l(b, wide - b * wide * .55)} ${l(a, wide - a * wide * .55)}Z`;
+  const band = (a: number, b: number, colour: string) => fill(taper(a, b), colour);
   return `<g transform="translate(${n(x1)} ${n(y1)}) rotate(${n(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI)})">`
-    + band(0, 1, wood) + band(0, .34, grip) + band(.34, .36, '#e9d9b4') + band(.94, .985, '#f4ecdc') + band(.985, 1, chalk)
-    + fill(`M${l(0, -wide * .55)}L${l(1, -wide * .3)}L${l(1, 0)}L${l(0, -wide * .1)}Z`, '#fff', .38) + fill(`M${l(0, wide * .4)}L${l(1, wide * .15)}V${n(wide * .45)}L${l(0, wide)}Z`, '#000', .3) + '</g>';
+    + band(.3, 1, wood) + band(0, .33, grip) + band(.33, .345, '#cdb98a') + band(.36, .366, '#3a2a1c') + band(.955, .986, '#e9e0cc') + band(.986, 1, chalk)
+    // Lacquer: a hard line of light along a round stick that is dark at both edges.
+    + fill(taper(0, 1), k.line([[0, '#0a0506', .5], [.24, '#fff4e0', .2], [.33, '#fff4e0', .55], [.46, '#fff4e0', 0], [.5, '#0a0506', .05], [1, '#0a0506', .75]], 0, 0, 0, 1)) + '</g>';
 }
 
-/** A hand closed around something upright, the knuckles towards us. `sleeve` is the arm that brings it. */
-function fist(k: Paints, x: number, y: number, skin: Skin, sleeve: string, [rim]: Rims, turn = 0, side = 1, cuff = '') {
-  const finger = (i: number) => {
-    const w = [25, 27, 26, 22][i], top = -21 + i * 10.4;
-    return `<rect x="${n(-w / 2 - 1)}" y="${n(top)}" width="${w}" height="11.2" rx="5.4" fill="${k.line([[0, skin[0]], [.55, skin[1]], [1, skin[2]]])}" stroke="${skin[3]}" stroke-opacity=".55" stroke-width="1.1"/>`;
+/** Fingers, thumb and wrist as chains of balls: x, y, depth and girth of each joint. */
+const grip: number[][][] = [
+  [[14, -14, 3, 6], [12.6, -14.6, 9.4, 5.8], [-6.4, -11.6, 11.6, 5], [-10.4, -10, 5, 4.6]],
+  [[15, -4, 3, 6.2], [13.8, -4.4, 10, 6], [-6.6, -1.6, 12.4, 5.2], [-11, -.4, 5.4, 4.8]],
+  [[14.4, 6, 3, 6], [13, 5.6, 9.4, 5.8], [-5.8, 8, 11.4, 5], [-10, 8.8, 5, 4.6]],
+  [[12.4, 15.4, 2, 5.4], [11.2, 15, 7.4, 5.1], [-3.6, 16.6, 9, 4.4], [-7.4, 17, 4, 4.1]],
+  [[-11.4, 9, 1, 6.6], [-12.4, -5, 8, 5.8], [-7.6, -16.4, 14.6, 5.2], [3.4, -21.6, 16, 4.5]],
+  [[14, -8, -5, 8], [15, 8, -6, 9], [9, 20, -5, 10]], [[-6, 14, -6, 8], [6, 24, -5, 10]],
+  [[9, 20, -5, 11], [13, 42, -7, 10.6], [18, 66, -8, 12]],
+];
+/** A hand closed around something upright, the fingers towards us. `sleeve` is the arm that brings it; a glove is a hand in another skin. */
+function fist(k: Paints, x: number, y: number, skin: Skin, sleeve: string, rims: Rims, turn = 0, side = 1, cuff = '', gloved = false, pointing = false) {
+  const hand = pointing ? [[[12, -12, 3, 6.2], [9, -22, 5, 5.7], [6, -36, 5, 5], [4, -47, 4, 4.5]], ...grip.slice(1)] : grip;
+  const joints = hand.flatMap(chain => chain.slice(1).map((b, i) => { const a = chain[i], [vx, vy] = [b[0] - a[0], b[1] - a[1]], fat = Math.max(a[3], b[3]) + 2; return { a, b, vx, vy, long: vx * vx + vy * vy, x: Math.min(a[0], b[0]) - fat, y: Math.min(a[1], b[1]) - fat, right: Math.max(a[0], b[0]) + fat, low: Math.max(a[1], b[1]) + fat }; }));
+  /** How deep inside the hand the last point asked about was. */
+  let inside = -9;
+  /** How far towards us the skin is at a point. */
+  const height = (px: number, py: number) => {
+    let top = 0;
+    inside = -9;
+    for (const { a, b, vx, vy, long, x: left, y: high, right, low } of joints) {
+      if (px < left || px > right || py < high || py > low) continue;
+      // Fingers narrow between their joints.
+      const t = clamp(((px - a[0]) * vx + (py - a[1]) * vy) / long), r = a[3] + (b[3] - a[3]) * t - .5 * Math.sin(Math.PI * t), dx = px - a[0] - t * vx, dy = py - a[1] - t * vy, d = Math.sqrt(dx * dx + dy * dy);
+      if (r - d > inside) inside = r - d;
+      if (d < r) top = Math.max(top, 14 + a[2] + (b[2] - a[2]) * t + Math.sqrt(r * r - d * d) * .92);
+    }
+    if (!top || gloved) return top;
+    for (const joint of [-14.6, -4.4, 5.6, 15]) top += .5 * hill(px - 12, py - joint, 3, 3) - .35 * hill(px - 9.4, py - joint, .8, 3.6) - .3 * hill(px + 5, py - joint - 2.6, .8, 3);
+    return top;
   };
-  return place(x, y, `<g transform="scale(${side} 1)">`
-    + fill('M2 -16C16 -18 22 -8 22 6 22 18 24 28 28 38L-2 44C-4 34 -6 28 -8 20Z', k.line([[0, skin[1]], [1, skin[2]]]))
-    + fill('M-9 36C2 30 18 28 31 32 38 52 44 76 50 110H-14C-10 84 -12 58 -9 36Z', k.line([[0, mix(sleeve, '#ffffff', .18)], [.5, sleeve], [1, mix(sleeve, '#07060c', .45)]]))
-    + (cuff ? fill('M-10 38C2 31 20 29 32 33L35 45C20 40 4 42 -11 49Z', cuff) : '') + ink('M31 33C38 52 44 76 49 108', rim, 2, .7)
-    + [3, 2, 1, 0].map(finger).join('')
-    + `<rect x="-6" y="-29" width="27" height="11" rx="5.5" transform="rotate(16 0 -24)" fill="${k.line([[0, skin[0]], [1, skin[1]]])}" stroke="${skin[3]}" stroke-opacity=".55" stroke-width="1.1"/>` + '</g>', 1, turn);
+  const key = lampFor(turn, side), [low, , , mid, high, lit] = skin.ramp;
+  const nail = gloved ? '' : place(-1.2, -20.4, fill('M-2.6 -2.2C0 -3.2 3.8 -2.8 4.6 -1.6 5.2 0 4.4 1.8 3.6 2 1 2.6 -1.6 2.4 -2.8 1.6 -3.4 .2 -3.2 -1.4 -2.6 -2.2Z', k.line([[0, mix(high, skin.lip, .25)], [.6, lit], [1, mix(lit, '#ffffff', .4)]])) + ink('M-2.6 1.6C-3.4 .2 -3.2 -1.4 -2.4 -2.2', low, .5, .5), 1, -24);
+  const arm = 'M-7 34C2 28 18 27 29 32 36 52 44 76 50 112H-14C-12 84 -11 58 -7 34Z';
+  const band = 'M-9 33C2 27 20 26 31 31L33.6 42C22 37.4 4 38.4 -9.6 44Z';
+  return place(x, y, `<g transform="scale(${side} 1)">` + k.soft(relief(k, [-20, pointing ? -54 : -30, 50, pointing ? 104 : 80], { height, within: () => inside, ramp: skin.ramp, gloss: gloved ? .3 : .14, key }) + nail
+    + garment(k, arm, sleeve, side < 0 ? [rims[1] ?? rims[0], rims[0]] : rims, [[-11, 58, 12, 88, 2.4, .6], [36, 60, 22, 92, 2.4, -.6]], .15, false), .5, [-22, pointing ? -58 : -34, 76, pointing ? 172 : 148])
+    + (cuff ? fill(band, k.line([[0, mix(cuff, '#0a080e', .25)], [.35, mix(cuff, '#ffffff', .15)], [1, mix(cuff, '#0a080e', .6)]])) + ink('M-9.6 44C4 38.4 22 37.4 33.6 42', '#0a080e', .8, .5) : '')
+    + ink('M-8 33C2 27.4 20 26.4 30 31', mix(low, mid, .1), 1.2, .55) + '</g>', 1, turn);
 }
 
-/** Strands laid along the hair: one path for the light ones, one for the dark. */
-const strands = (light: string, dark: string, colour: string, width = 1.6) => ink(light, mix(colour, '#ffffff', .4), width, .55) + ink(dark, mix(colour, '#0a060a', .6), width, .5);
-const hairPaint = (k: Paints, colour: string) => k.line([[0, mix(colour, '#ffffff', .12)], [.3, mix(colour, '#ffffff', .3)], [.55, colour], [1, mix(colour, '#0a060a', .55)]], 0, 0, 1, .4);
-
-/** A plait along a curve of points: two rows of leaves folding over each other. */
-const plait = (k: Paints, points: number[][], size: number, colour: string) => points.map(([x, y], i) => {
-  const [px, py] = points[Math.max(0, i - 1)], [qx, qy] = points[Math.min(points.length - 1, i + 1)];
-  const way = Math.atan2(qy - py, qx - px) * 180 / Math.PI;
-  const leaf = (s: number) => `<ellipse cx="0" cy="${n(s * size * .42)}" rx="${n(size * .85)}" ry="${n(size * .5)}" transform="rotate(${s * 34})" fill="${s < 0 ? mix(colour, '#ffffff', .25) : colour}" stroke="${mix(colour, '#0a060a', .62)}" stroke-width="1"/>`;
-  return place(x, y, leaf(1) + leaf(-1), 1, way);
-}).join('');
+/** A lock of hair: where it starts, its two handles and where it ends. */
+type Lock = number[];
+interface Mane { count?: number; seed?: number; /** How far hairs stray. */ wild?: number; /** Where the light lies along the locks, 0 to 1. */ shine?: number; wet?: number; bare?: boolean; /** Combed away from a parting, where all hairs begin together. */ part?: boolean; /** For locks that bend both ways. */ curl?: boolean }
+/** Hair combed from the first lock to the last: a dark ground, tufts, and single hairs with the light lying across them. */
+function mane(k: Paints, locks: Lock[], colour: string, { count = 60, seed = 3, wild = 1.6, shine = .4, wet = .5, bare = false, curl = false, part = false }: Mane = {}) {
+  const roll = dice(seed), last = locks.length - 1, some = Math.round(count * (k.quick ? .36 : .86));
+  const between = (u: number) => {
+    const i = Math.min(last - 1, Math.floor(u * last)), t = u * last - i, [a, b, c, d] = [i - 1, i, i + 1, i + 2].map(at => locks[clamp(at, 0, last)]);
+    // The roots follow the curve of the hairline: on a straight line from lock to lock they would stand on the skin like a comb.
+    return b.map((v, at) => at < 2 ? v + t * ((c[at] - a[at]) / 2 + t * (a[at] - 2.5 * v + 2 * c[at] - d[at] / 2 + t * (1.5 * (v - c[at]) + (d[at] - a[at]) / 2))) : v + (c[at] - v) * t);
+  };
+  /** One handle says nearly what two do, in half the letters. */
+  const bend = ([ax, ay, bx, by, cx, cy, dx, dy]: Lock) => [(3 * (bx + cx) - ax - dx) / 4, (3 * (by + cy) - ay - dy) / 4];
+  const strand = (u: number, stray: number, late: number) => {
+    let [ax, ay, bx, by, cx, cy, dx, dy] = between(u).map((v, i) => v + (roll() - .5) * stray * [.7, 1.6, 1, 1, 1.4, 1.4, 2, 2][i]);
+    const skip = Math.min(.5, late / (Math.hypot(bx - ax, by - ay) + 1));
+    ax += (bx - ax) * skip; ay += (by - ay) * skip;
+    if (curl) return `M${run(ax, ay)}c${run(bx - ax, by - ay, cx - ax, cy - ay, dx - ax, dy - ay)}`;
+    const [mx, my] = bend([ax, ay, bx, by, cx, cy, dx, dy]);
+    return `M${run(Math.round(ax * 2) / 2, ay)}q${run(...[mx - ax, my - ay, dx - ax, dy - ay].map(Math.round))}`;
+  };
+  // Spread evenly, so that no bald patch is left to luck.
+  const many = (howMany: number, stray: number, late = 0, spread = part ? 1.2 : 3.5) => Array.from({ length: Math.round(howMany) }, (_, i) => strand((i + roll()) / Math.round(howMany), stray, late + roll() * spread)).join('');
+  // The ground starts a little way in, so that the hairline is made of hairs.
+  const root = ([ax, ay, bx, by]: Lock) => { const t = (part ? 0 : 1.6) / (Math.hypot(bx - ax, by - ay) + 1); return [ax + (bx - ax) * t, ay + (by - ay) * t]; };
+  const side = (l: Lock, back = false) => curl ? 'C' + run(...back ? [l[4], l[5], l[2], l[3]] : l.slice(2, 6)) : 'Q' + run(...bend(l)), [first, end] = [locks[0], locks[last]];
+  const ground = `M${run(...root(first))}${side(first)} ${locks.map(l => run(l[6], l[7])).join('L')}${side(end, true)} ${sweep(locks.map(root).reverse()).slice(1)}Z`;
+  // The light crosses the locks at one height: a line through the middle lock, from its root to its end.
+  const m = between(.5), dark = mix(colour, '#0a0506', .72), glossy = mix(colour, '#fff2dc', wet), lying = (list: Stop[]) => k.across(list, m[0], m[1], m[6], m[7]);
+  const band = lying([[0, mix(colour, '#0a0506', .35)], [shine, glossy], [clamp(shine + .2), colour], [1, mix(colour, '#0a0506', .4)]]);
+  return (bare ? '' : fill(ground, mix(colour, '#0a0506', .58))) + `<path d="${many(some * .34, wild * .5, part ? 1 : 4, 0)}" stroke="${band}" stroke-width="${k.quick ? 2.8 : 2.6}" stroke-linecap="butt" opacity=".5"/>` + ink(many(some * .5, wild * 1.2, part ? 0 : 2.4), dark, k.quick ? 1.2 : .6, .55)
+    + ink(many(some * .9, wild * 1.4, part ? 0 : .8), band, k.quick ? 1.1 : .6, .85) + (k.quick || some < 12 ? '' : ink(many(some * .06, wild * 2.4), mix(colour, '#fff2dc', .25), .3, .6));
+}
+/** A plait along a line of points: tufts that cross from one side to the other, each drawn hair by hair. */
+function plait(k: Paints, points: number[][], size: number, colour: string) {
+  let [body, light, dark] = ['', '', ''];
+  points.forEach(([x, y], i) => {
+    const [px, py] = points[Math.max(0, i - 1)], [qx, qy] = points[Math.min(points.length - 1, i + 1)], long = Math.hypot(qx - px, qy - py) / (i && i < points.length - 1 ? 2 : 1), way = Math.atan2(qy - py, qx - px);
+    for (const s of [1, -1]) {
+      const at = (u: number, v: number) => [x + Math.cos(way) * u * long - Math.sin(way) * v * s * size, y + Math.sin(way) * u * long + Math.cos(way) * v * s * size], off = s < 0 ? .5 : 0;
+      const lines = [0, .3, .62, 1].map(t => [at(off - .7, .05 + .15 * t), at(off + .15 * t, 1.75 - 1.6 * t), at(off + 1.1, -.2)].flat());
+      const [a, , , d] = lines;
+      body += `M${run(...a.slice(0, 2))}Q${run(...a.slice(2))}Q${run(...d.slice(2, 4), d[0], d[1])}Z`;
+      lines.slice(k.quick ? 2 : 0, 3).forEach(([ax, ay, bx, by, cx, cy], j) => { const d = `M${run(ax, ay)}q${run(bx - ax, by - ay, cx - ax, cy - ay)}`; if (j === 1) light += d; else dark += d; });
+    }
+  });
+  return ink(sweep(points), mix(colour, '#0a0506', .6), size * 1.3) + `<path d="${body}" fill="${colour}" stroke="${mix(colour, '#0a0506', .7)}" stroke-width=".6"/>` + ink(dark, mix(colour, '#0a0506', .4), .45, .7) + ink(light, mix(colour, '#fff2dc', .4), size * .09, .55);
+}
+/** The locks of one side and, in the mirror, of the other. */
+const both = (locks: Lock[]) => [...locks, ...locks.map(lock => lock.map((v, i) => i % 2 ? v : -v)).reverse()];
+/** Short hairs over a part of the face: a beard from stubble up. `where` says how dense it is, `way` which way it grows. */
+function bristle(k: Paints, { spot, h: end, width }: Head, colour: string, count: number, long: number, where: (x: number, y: number) => number, way: (x: number, y: number) => number, [x, y, w, h]: Box, seed = 5) {
+  const roll = dice(seed);
+  let [dark, light] = ['', ''];
+  for (let i = 0; i < count * (k.quick ? .4 : 1); i++) {
+    const px = x + roll() * w, py = y + roll() * h;
+    // None where the head turns away: seen from the side a hair is a splinter.
+    if (roll() > where(px, py) || py > end - 5 || Math.abs(px) > width(py) * .9) continue;
+    const [ax, ay] = spot(px, py), a = way(px, py) + (roll() - .5) * .7, reach = long * (.6 + roll() * .8), d = `M${run(ax, ay)}l${run(Math.cos(a) * reach, Math.sin(a) * reach)}`;
+    if (i % 4) dark += d; else light += d;
+  }
+  return hairs(dark, { colour: mix(colour, '#0a0506', .4), width: k.quick ? .5 : .26, opacity: .5 }) + hairs(light, { colour: mix(colour, '#fff2dc', .2), width: .26, opacity: .5 });
+}
+/** Hair cropped so short that the head shows through it. */
+const buzz = (k: Paints, at: Head, colour: string, high: number, count = 240) => bristle(k, at, colour, count, 1.3, (x, y) => ease(0, .16, Math.hypot(x / 38, Math.min(0, y - 6) / (high + 6)) - 1), x => -Math.PI / 2 + x * .03, [-38, -56, 76, 60], 11);
+/** Where a beard grows, and how it is combed: down the cheeks and in towards the chin. */
+const beard = (mouthHalf: number, high = 16) => (x: number, y: number) => {
+  const a = Math.abs(x), cheek = ease(high - 3 - a * .34 + 14, high + 6 - a * .34 + 14, y + (a > 26 ? (a - 26) * 1.4 : 0)), lips = (a / (mouthHalf + .6)) ** 2 + ((y - 34) / 5.4) ** 2;
+  return (a < 9 && y < 23.4 ? 0 : cheek) * (lips < 1 ? 0 : 1);
+};
+const combed = (x: number, y: number) => y < 30 && Math.abs(x) < 13 ? Math.PI / 2 - Math.sign(x) * .7 : Math.PI / 2 + x * .012;
 
 interface Champion {
   face: Face;
@@ -201,368 +746,389 @@ interface Champion {
   mask?: (k: Paints, rims: Rims) => string;
   /** Leaning of the head, in degrees. */
   tilt?: number;
+  /** Half the width of the neck, and how far down the skin shows: 0 under a high collar. */
+  neck?: [half: number, low: number];
+  /** How much broader and higher the shoulders are than the clothes were cut for. */
+  build?: number;
   /** Behind everything but the wall. */
   back?: (k: Paints, rims: Rims) => string;
   /** Behind the face, in the head's own space. */
   behind?: (k: Paints) => string;
-  body: (k: Paints, rims: Rims) => string;
-  /** On the skin, under the features: stubble, paint. */
-  marks?: (k: Paints) => string;
+  /** The clothes, which are a little out of focus, and the trimmings on them, which are not. */
+  body: (k: Paints, rims: Rims) => [cloth: string, trim: string];
+  /** On the skin, under the features: stubble, paint, the shade of the hair. */
+  marks?: (k: Paints, at: Head) => string;
   /** In front of the face, in the head's own space. */
-  hair: (k: Paints, rims: Rims) => string;
+  hair: (k: Paints, rims: Rims, at: Head) => string;
   /** In front of everything: hands and what they hold. */
   front?: (k: Paints, rims: Rims) => string;
 }
 
 const figure = (k: Paints, who: Champion, rims: Rims) => {
-  const inHead = (body: string) => place(120, 112, body, 1.18, who.tilt ?? 0);
-  return (who.back?.(k, rims) ?? '') + (who.behind ? inHead(who.behind(k)) : '') + neck(k, who.face.skin, who.face.shape[1] > 29 ? 23 : 17)
-    + who.body(k, rims) + inHead((who.mask?.(k, rims) ?? head(k, who.face, rims, who.marks?.(k))) + who.hair(k, rims)) + (who.front?.(k, rims) ?? '');
+  const { face, tilt = 0, neck: [half, low] = [face.shadow ? 24 : 28, 216], build = 1 } = who, inHead = (body: string) => place(120, 111, body, 1.2, tilt), at = model(face);
+  const worn = (body: string) => build === 1 ? body : `<g transform="translate(120 290) scale(${build}) translate(-120 -290)">${body}</g>`;
+  // The jaw keeps the lamp off the neck and the collar: its own outline, lower and lower, and away from the light.
+  const under = k.clip(`M${120 - half} 130V178L64 206V290H176V206L${120 + half} 178V130Z`);
+  const shade = who.mask ? '' : `<g clip-path="${under}">` + [3, 8, 14].map(down => place(120 + down * .4, 111 + down, `<use href="${k.shape(bust(face, at, rims, tilt).outline)}" fill="${mix(face.skin.ramp[0], '#050308', .4)}" opacity=".36"/>`, 1.2, tilt)).join('') + '</g>';
+  const [cloth, trim] = who.body(k, rims);
+  return (who.back?.(k, rims) ?? '') + (who.behind ? inHead(who.behind(k)) : '') + k.soft(throat(k, face, half, low) + worn(cloth) + shade, 1.2, [-12, 134, 264, 154]) + worn(trim)
+    + inHead((who.mask?.(k, rims) ?? head(k, face, at, rims, tilt, who.marks?.(k, at))) + who.hair(k, rims, at)) + (who.front?.(k, rims) ?? '');
 };
 
-const gold = '#d9a94a';
-const goldPaint = (k: Paints) => k.line([[0, '#fbe7ae'], [.45, '#d9a94a'], [1, '#7d5418']], 0, 0, 1, 1);
+const brass = (k: Paints) => k.line([[0, '#5c3f16'], [.25, '#d8b468'], [.42, '#fbeec4'], [.6, '#c08f3e'], [1, '#4a3010']], 0, 0, 1, 1);
+/** A small thing of metal, with its shade under it. */
+const button = (k: Paints, x: number, y: number, r: number, metal = brass(k)) => dot(x + .8, y + 1.2, r + .4, '#050308', .5) + dot(x, y, r, metal) + dot(x - r * .3, y - r * .4, r * .28, '#fff6dc', .8);
+
+/** A silk handkerchief, folded to three points in the breast pocket. */
+const kerchief = (k: Paints, x: number, y: number, colour: string, rims: Rims) => { const d = `M${x} ${y + 16}L${x + 3} ${y + 3} ${x + 9} ${y + 8} ${x + 13} ${y} ${x + 17} ${y + 6} ${x + 23} ${y + 3} ${x + 25} ${y + 19} ${x + 3} ${y + 23}Z`; return cast(k, d) + garment(k, d, colour, rims, [[x + 4, y + 4, x + 8, y + 22, 2.4, 1], [x + 14, y + 1, x + 13, y + 21, 2.4, 1], [x + 22, y + 4, x + 19, y + 20, 2, -1]], .4, false); };
 
 const club: Champion[] = [
   { // Aino Virtanen: ice-blonde, plaited like a crown, and never in a hurry.
     tilt: -3,
-    face: { skin: porcelain, shape: [34, 25, 9, 51], iris: '#7fb0c8', lids: [.28, .28], lashes: true, brow: ['#a87f4a', 3.2, 3, 3], age: .3, nose: 6.4, mouth: 'set', lip: '#b8605e', turn: 2 },
-    back: k => cue(k, [214, 300], [186, 20], '#e3bd7c', '#173c40'),
-    behind: k => fill('M-38 6C-46 -44 -24 -66 0 -66S46 -44 38 6L30 30H-30Z', mix('#d8b26c', '#3a2010', .55)),
+    face: { skin: porcelain, shape: [34.5, 28, 11.5, 50], iris: '#6a96ac', lids: [.44, .44], shadow: '#a0705a', brow: ['#a07848', 2.6, 1, 2.4], age: .05, bone: .1, lean: .2, nose: 5.9, mouth: [13.6, 1.05, 3.4, 3.7], lip: '#b8504f', turn: 8, nod: 1, brim: [36, 35, -2] },
+    neck: [24, 0], build: 1.08,
+    back: k => cue(k, [214, 300], [186, 20], '#cda468', '#173c40'),
+    behind: k => fill('M-37 6C-45 -40 -26 -62 0 -62S45 -40 37 6C32 14 -32 14 -37 6Z', '#5e4524') + plait(k, [[-31, 14], [-32, 24], [-32.4, 34], [-32, 44]], 6.7, '#ab8a54'),
     body: (k, rims) => {
-      const cloth = '#1d5a5c';
-      return garment(k, chest(96, 4), '#efe4d0', rims)
-        + fill('M101 176C108 190 132 190 139 176L146 204 120 214 94 204Z', '#f7efdf') + ink('M108 184 104 206M114 188 112 210M126 188 128 210M132 184 136 206', '#b7a488', 1.4, .8)
-        + garment(k, 'M44 284C46 250 56 226 78 202L120 262 162 202C184 226 194 250 196 284Z', cloth, rims) + ink('M80 204 120 262 160 204', '#8fd0c8', 1.6, .55)
-        + fill('M78 202 120 262 114 270 62 224ZM162 202 120 262 126 270 178 224Z', mix(cloth, '#000000', .28)) + dot(120, 276, 3.4, goldPaint(k))
-        + dot(120, 209, 7.5, goldPaint(k)) + dot(120, 209, 4.6, '#2f7f8c') + dot(118.4, 207.4, 1.4, '#fff', .9);
+      const collar = 'M95 170C106 184 134 184 145 170L151 204 120 214 89 204Z', vest = 'M44 284C46 250 56 226 78 204L120 262 162 204C184 226 194 250 196 284Z';
+      return [garment(k, chest(96, 4), '#cfc3ae', rims, creases(96), .3) + garment(k, collar, '#d8ccb8', rims, [100, 107, 114, 126, 133, 140].map((x, i): Fold => [x, 176, 120 + (x - 120) * 1.2, 210, 1.6, i % 2 ? 1 : -1]), .3, false) + cast(k, vest)
+        + garment(k, vest, '#1d565a', rims, [[78, 214, 100, 284, 5, 1], [162, 214, 140, 284, 5, 1], [66, 236, 74, 284, 4, -1], [174, 236, 166, 284, 4, -1]], .35), ink('M81 208 120 262 159 208', '#7fb8b2', .8, .28) + button(k, 120, 275, 2.8)
+        + dot(121, 211, 7.6, '#050308', .45) + dot(120, 209, 7, brass(k)) + dot(120, 209, 4.6, k.glow([[0, '#8fd8e0'], [.6, '#24707e'], [1, '#0a2a32']], .36, .3, .8))];
     },
-    hair: k => {
-      const colour = '#e0bd78', paint = hairPaint(k, colour);
-      const arc = Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (1.09 + i * .082); return [Math.cos(a) * 38, -20 + Math.sin(a) * 39]; });
-      return fill('M4 -60C-30 -64 -45 -38 -39 8 -38 -6 -34 -18 -26 -26 -16 -34 -6 -40 4 -46Z', paint) + fill('M4 -60C32 -64 45 -40 39 8 38 -6 35 -20 27 -28 19 -36 11 -41 4 -46Z', paint)
-        + strands('M0 -50C-18 -44 -30 -32 -35 -14M-4 -54C-24 -50 -36 -36 -38 -18M10 -50C22 -46 32 -34 35 -20', 'M-2 -47C-16 -41 -27 -31 -33 -18M14 -45C24 -39 31 -30 36 -12M8 -47C20 -42 28 -34 33 -24', colour)
-        + plait(k, arc, 10, colour);
-    },
-    front: (k, rims) => plait(k, [[82, 172], [77, 184], [72, 197], [69, 210], [67, 223], [66, 236], [67, 248]], 13, '#e0bd78') + fill('M60 254H74L72 262H62Z', '#1d5a5c') + fill('M62 262C58 274 62 282 67 288 73 282 76 274 72 262Z', '#d8b26c')
-      + fist(k, 202, 214, porcelain, '#efe4d0', rims, -5, 1, '#fff8ea') + `<g>${fill('M176 20 188 14 200 19 188 26Z', '#8cc0ee')}${fill('M176 20 188 26V40L177 33Z', '#4f8fd6')}${fill('M200 19 188 26V40L199 33Z', '#2c5f9e')}</g>`,
+    hair: k => mane(k, [[1, -37, -18, -35, -33, -25, -38, 0], [2, -57, -30, -57, -44, -34, -40, 3]], '#b8935a', { count: 27, shine: .5, wild: .8, part: true }) + mane(k, [[-2, -37, 13, -36, 31, -26, 35, 0], [-1, -57, 28, -57, 41, -34, 36.6, 3]], '#b8935a', { count: 27, seed: 9, shine: .45, wild: .8, part: true })
+      + plait(k, Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.05 + i * .106); return [Math.cos(a) * (i < 8 ? 37 : 35), -19 + Math.sin(a) * 41]; }), 6.6, '#c4a068'),
+    front: (k, rims) => plait(k, [[82, 176], [77, 187], [73, 199], [70, 211], [68, 223], [67, 235], [67, 247]], 8, '#c4a068') + ink('M62 256H73', '#1d565a', 6) + mane(k, [[63, 259, 60, 268, 62, 276, 66, 284], [72, 259, 75, 268, 73, 276, 69, 284]], '#c4a068', { count: 14 })
+      + fist(k, 202, 214, porcelain, '#cfc3ae', rims, -5, 1, '#e6dccb') + fill('M178 20 188 15 198 19 188 25Z', '#8ab4dc') + fill('M178 20 188 25V37L179 31Z', '#4a80bc') + fill('M198 19 188 25V37L197 31Z', '#28507e'),
   },
   { // Elsa Lindqvist: copper bob, one eyebrow, and a dinner jacket that has won before.
     tilt: 4,
-    face: { skin: fair, shape: [34, 24, 8, 50], iris: '#6f8f4a', lids: [.3, .22], lashes: true, brow: ['#7a3518', 3.4, 2.4, 4, 5], age: .3, nose: 6.2, mouth: 'smirk', lip: '#c22f3c', turn: -2 },
-    back: k => cue(k, [-24, 246], [268, 96], '#c98a4a', '#5a1420', '#4f8fd6', 6),
-    behind: k => fill('M-45 28C-52 -40 -28 -70 2 -70S52 -44 46 26C44 40 32 42 24 34H-24C-34 44 -44 42 -45 28Z', k.line([[0, '#a84a20'], [.4, '#6e2a12'], [1, '#34110a']])),
+    face: { skin: fair, shape: [33.5, 26.5, 10, 52], iris: '#64783f', lids: [.46, .38], shadow: '#8a5240', brow: ['#6e3318', 3, 1, 2.2, 2.6], age: .05, bone: .05, lean: .4, nose: 5.9, mouth: [13.6, 1.15, 2.4, 4.4], lip: '#a82c34', turn: -9, nod: 2, freckles: true, brim: [35, 35, -4] },
+    neck: [23, 266], build: 1.14,
+    back: k => cue(k, [-24, 246], [268, 96], '#b87a44', '#4a121c', '#4f7fb8', 5),
+    behind: k => fill('M-42 30C-48 -36 -28 -65 0 -65S50 -36 43 30C42 44 30 44 22 36H-22C-30 44 -42 44 -44 30Z', k.line([[0, '#6e2a12'], [.4, '#3a140a'], [1, '#160706']])),
     body: (k, rims) => {
-      const satin = k.line([[0, '#f4d48a'], [.4, '#c99a3e'], [1, '#6e4714']], 0, 0, .7, 1);
-      return garment(k, chest(100, 2), '#1c1a24', rims) + fill('M101 170C108 200 114 226 120 262 126 226 132 200 139 170Z', k.line([[0, fair[1]], [.5, fair[1]], [1, fair[2]]]))
-        + fill('M108 194C112 214 116 238 120 262 124 238 128 214 132 194 126 200 114 200 108 194Z', fair[2], .4)
-        + fill('M100 178C88 188 78 196 70 202L82 216 74 222 118 286H122C116 244 108 206 100 178Z', satin) + fill('M140 178C152 188 162 196 170 202L158 216 166 222 122 286H118C124 244 132 206 140 178Z', satin)
-        + ink('M100 180C108 208 116 246 120 280M140 180C132 208 124 246 120 280', '#fff0c0', 1.2, .6) + ink('M82 216 100 212M158 216 140 212', '#4a2f0c', 1.4, .7)
-        + dot(120, 212, 4.4, '#c22f3c') + dot(118.6, 210.6, 1.3, '#fff', .8) + ink('M103 188C108 202 114 208 120 208S132 202 137 188', gold, 1.6)
-        + fill('M172 236 192 230 194 240 175 246Z', '#c22f3c') + fill('M174 236 178 226 184 232 188 224 192 231Z', '#e0555e');
+      const left = 'M99 184C88 192 78 198 70 204L82 218 74 224 116 288H120C113 248 105 210 99 184Z', right = 'M141 184C152 192 162 198 170 204L158 218 166 224 124 288H120C127 248 135 210 141 184Z';
+      const satin = .9;
+      return [garment(k, open(100, 2, 270), '#25222e', rims, creases(100)) + cast(k, left) + cast(k, right)
+        + garment(k, left, '#a87a34', ['#ffe2a0'], [[86, 200, 108, 250, 4, 2.4], [80, 210, 104, 214, 1.6, -3]], satin) + garment(k, right, '#a87a34', rims, [[154, 200, 132, 250, 4, 2.4], [160, 210, 136, 214, 1.6, -3]], satin) + kerchief(k, 173, 224, '#a02432', rims),
+        ink('M103 192C108 206 114 212 120 212S132 206 137 192', '#d8b468', .9, .9) + button(k, 120, 215, 3.4, k.glow([[0, '#ff8a80'], [.5, '#a01c28'], [1, '#3a060c']], .4, .35, .7))];
     },
-    hair: k => {
-      const paint = hairPaint(k, '#c2561f');
-      return fill('M-39 -10C-50 12 -48 32 -38 44 -30 46 -25 36 -29 26 -35 14 -36 4 -33 -12ZM39 -16C51 10 49 32 40 44 31 47 26 36 30 24 36 12 36 0 33 -14Z', paint)
-        + fill('M-40 4C-49 -36 -30 -70 4 -69 38 -68 50 -36 41 6 40 -8 37 -20 28 -29 8 -25 -14 -30 -20 -46 -22 -30 -36 -18 -40 4Z', paint)
-        + strands('M-10 -60C0 -46 14 -38 30 -36M0 -64C12 -52 26 -46 36 -36M-24 -52C-34 -38 -40 -20 -42 0M-42 10C-45 22 -43 32 -38 38M41 12C44 22 43 32 40 38', 'M-18 -50C-8 -36 8 -30 26 -31M14 -64C28 -58 38 -46 42 -28M-20 -46C-26 -34 -34 -26 -38 -12M36 8C40 22 38 32 34 38', '#c2561f')
-        + [-1, 1].map(s => ink(`M${s * 38} 40V48`, gold, 1.4) + fill(`M${s * 38} 46 ${s * 38 + 4} 54 ${s * 38} 62 ${s * 38 - 4} 54Z`, goldPaint(k))).join('');
-    },
+    hair: k => mane(k, [[-8, -38, -23, -36, -36, -18, -30, 30], [-8, -52, -36, -58, -47, -18, -36, 40], [-7, -64, -46, -70, -55, -14, -43, 34]], '#a84a1e', { count: 54, shine: .38, part: true })
+      + mane(k, [[-11, -38, 4, -32, 32, -28, 31, 28], [-11, -52, 24, -62, 48, -24, 38, 38], [-10, -63.8, 38, -80, 60, -18, 44, 32]], '#a84a1e', { count: 70, seed: 9, shine: .36, part: true })
+      + [-1, 1].map(s => ink(`M${s * 36.6} 36V44`, '#d8b468', .8) + fill(`M${s * 36.6} 43 ${s * 36.6 + 2.6} 50 ${s * 36.6} 58 ${s * 36.6 - 2.6} 50Z`, brass(k))).join(''),
   },
   { // Magnus Holm: built like a harbour crane, gentle until the break.
-    face: { skin: fair, shape: [38, 34, 16, 55], iris: '#5a7fa8', lids: [.34, .34], brow: ['#8a4c20', 6, 4.4, 1.6], nose: 8.6, mouth: 'set', turn: 1 },
-    body: (k, rims) => garment(k, chest(130, -6), '#233a58', rims)
-      + ink('M36 216C30 240 28 262 28 284M206 216C212 240 214 262 214 284', '#0e1a2c', 3, .7)
-      + garment(k, 'M58 284C56 246 62 216 80 196L120 250 160 196C178 216 184 246 182 284Z', '#6b4426', rims) + ink('M81 198 120 250 159 198', '#d99a5a', 1.6, .6) + ink('M120 252V284', '#2f1a0e', 2)
-      + dot(120, 264, 3.6, goldPaint(k)) + ink('M66 240H92M148 240H174', '#2f1a0e', 2, .7)
-      + fill('M92 170C104 182 136 182 148 170L154 204C138 220 102 220 86 204Z', k.line([[0, '#3e5f88'], [.5, '#2a466a'], [1, '#101c30']])) + ink('M98 182 95 206M108 186 106 212M120 188V214M132 186 134 212M142 182 145 206', '#122036', 2, .7),
-    hair: k => {
-      const colour = '#b9702f', paint = hairPaint(k, colour);
-      const beard = 'M-39 2C-42 26 -40 44 -28 60 -18 74 -8 80 0 80S18 74 28 60C40 44 42 26 39 2 36 16 32 24 22 27 12 22 6 23 0 26 -6 23 -12 22 -22 27 -32 24 -36 16 -39 2ZM-13 33C-8 30.6 8 30.4 13 33 11 41 -11 41 -13 33Z';
-      return pierced(beard, paint)
-        + strands('M-34 26C-32 44 -24 58 -14 68M-24 32C-22 48 -14 62 -6 72M-16 44C-12 56 -6 66 0 74M14 46C12 58 6 68 4 74M-20 28C-14 26 -8 26 -3 29', 'M-29 28C-28 44 -20 56 -10 68M-8 46C-6 58 -2 66 0 72M22 34C22 50 14 62 8 72M31 24C32 42 26 54 18 64M20 28C14 26 8 26 3 29', colour, 1.8)
-        + fill('M-39 -2C-46 -44 -26 -68 2 -68S48 -44 39 -2C39 -14 36 -26 30 -34 14 -44 -14 -44 -30 -34 -36 -26 -39 -14 -39 -2Z', paint)
-        + strands('M-26 -38C-22 -52 -12 -60 2 -62M-14 -42C-10 -54 0 -60 14 -60M2 -43C8 -54 18 -56 24 -52M-36 -20C-36 -34 -32 -46 -24 -54', 'M-20 -40C-16 -54 -6 -60 8 -61M-6 -43C0 -54 10 -58 20 -56M14 -42C20 -50 28 -48 32 -42M34 -24C36 -34 34 -44 28 -52', colour, 1.8);
+    face: { skin: fair, shape: [38, 34, 16, 56], iris: '#4f6c86', lids: [.42, .46], brow: ['#7a4a22', 5, 2.4, 1.4], nose: 8.6, mouth: [12.6, .7, .2, .6], bone: 1, lean: .1, age: .5, turn: 7, nod: 3, brim: [38, 40, 2], stubble: ['#5a3014', 1] },
+    neck: [31, 0], build: 1.06,
+    body: (k, rims) => {
+      const vest = 'M58 284C56 246 62 216 82 198L120 252 158 198C178 216 184 246 182 284Z', roll = 'M91 172C104 184 136 184 149 172L156 204C138 220 102 220 84 204Z';
+      return [garment(k, chest(128, -4), '#27405e', rims, creases(128)) + cast(k, vest)
+        + garment(k, vest, '#5e3a20', rims, [[74, 214, 82, 280, 4, 1.8], [166, 214, 158, 280, 4, 1.8], [100, 236, 84, 284, 4, -1.6], [140, 236, 156, 284, 4, -1.6]], .45)
+        + cast(k, roll) + garment(k, roll, '#2c4868', rims, [96, 102, 108, 114, 120, 126, 132, 138, 144].map((x, i): Fold => [x, 174, 120 + (x - 120) * 1.25, 216, 1.5, i % 2 ? -1 : 1.6])),
+        ink('M84 201 120 254 156 201M120 256V284', '#1a0c06', 1.4, .8) + ink('M86.4 207 118 254M153.6 207 122 254', '#c08a54', .6, .7)
+        + button(k, 120, 266, 3) + ink('M68 242H92M148 242H172', '#1a0c06', 1.6, .7)];
     },
-    front: (k, rims) => cue(k, [30, 300], [44, 8], '#c98f4c', '#1a2434', '#4f8fd6', 6.5) + fist(k, 38, 208, fair, '#233a58', rims, 3, -1, '#3e5f88'),
+    hair: k => {
+      const colour = '#96592a', cheeks = both([[-36, 2, -42, 26, -39, 48, -24, 66], [-27, 19, -30, 38, -24, 58, -13, 75], [-15, 33, -18, 46, -14, 64, -7, 78], [-9, 39, -9, 50, -6, 66, -2, 80]]);
+      return mane(k, cheeks, colour, { count: 58, seed: 4, wild: 3, shine: .3, wet: .3 })
+        + mane(k, [[3, 23, -7, 22, -14, 26, -20, 37], [3, 26, -6, 27, -14, 31, -18, 42], [2, 29.6, -4, 29.4, -10, 31, -15, 41]], colour, { part: true, count: 26, wild: 1.4, shine: .35, wet: .3 }) + mane(k, [[-1, 23, 9, 22, 16, 26, 22, 37], [-1, 26, 8, 27, 16, 31, 20, 42], [0, 29.6, 6, 29.4, 12, 31, 17, 41]], colour, { part: true, count: 26, seed: 8, wild: 1.4, shine: .35, wet: .2 })
+        + mane(k, [[-37, 6, -42, -14, -42, -34, -34, -50], [-31, -26, -36, -42, -30, -56, -16, -64], [-14, -38, -15, -52, -8, -64, 2, -67], [8, -39, 9, -52, 13, -62, 18, -64], [27, -30, 34, -42, 34, -52, 28, -58], [37, 6, 42, -14, 43, -32, 35, -49]], colour, { count: 66, shine: .34, wet: .35, wild: 1.2 });
+    },
+    front: (k, rims) => cue(k, [28, 300], [44, 8], '#b8844a', '#1a2434', '#4f7fb8', 5.4) + fist(k, 38, 208, fair, '#27405e', rims, 3, -1, '#2c4868'),
   },
   { // Lena Brandt: raven hair with one silver streak, collar up, counting angles.
     tilt: -2,
-    face: { skin: porcelain, shape: [34, 26, 9, 53], iris: '#4f9a78', lids: [.44, .44], lashes: true, brow: ['#17121a', 3.8, 4.6, 3.4], age: .3, nose: 6.6, mouth: 'set', lip: '#6e1f33', turn: 3 },
-    behind: k => fill('M-39 16C-46 -42 -26 -68 0 -68S46 -44 40 14L30 24H-32Z', '#0f0c14'),
+    face: { skin: porcelain, shape: [33.5, 26, 9, 53], iris: '#3f7a60', lids: [.54, .52], shadow: '#6a4648', brow: ['#17121a', 2.9, 2.4, 2.6], age: .1, bone: .15, lean: .7, nose: 6, mouth: [12, 1.05, .1, .5], lip: '#6e1f33', turn: 10, brim: [36, 34, 2] },
+    neck: [24, 0], build: 1.08,
+    behind: () => fill('M-38 16C-45 -40 -26 -65 0 -65S45 -42 39 12C36 26 -34 26 -38 16Z', '#0b080d'),
     body: (k, rims) => {
-      const leather = '#6b1d2c';
-      return garment(k, chest(100, 6), leather, rims)
-        + fill('M96 172C108 184 132 184 144 172L152 208 128 284H112L88 208Z', k.line([[0, '#2c2a36'], [.5, '#1b1922'], [1, '#0c0b11']])) + ink('M98 184C110 194 130 194 142 184', '#4a475a', 1.6, .7)
-        + fill('M97 150C84 156 66 166 56 184L74 240 104 284H114C98 246 92 200 97 150Z', k.line([[0, '#a83a4c'], [.5, '#7a2434'], [1, '#3a0e18']], 0, 0, 1, .4))
-        + fill('M143 150C156 156 174 166 184 184L166 240 136 284H126C142 246 148 200 143 150Z', k.line([[0, '#7a2434'], [.5, '#5a1624'], [1, '#2a0a12']], 0, 0, 1, .4))
-        + ink('M56 184 74 240 104 284M97 152C92 200 98 246 114 282', '#e08a94', 1.4, .55) + ink('M184 184 166 240 136 284M143 150C156 156 174 166 184 184', rims[0], 2, .8)
-        + ink('M44 224C40 244 38 264 38 284M60 214C76 222 78 250 90 284M196 224C200 244 202 264 202 284', '#2a0810', 2.4, .6) + [0, 1, 2].map(i => dot(82 + i * 9, 228 + i * 17, 2.2, '#d8d4dc')).join('');
+      const roll = 'M95 172C108 184 132 184 145 172L153 208 128 288H112L87 208Z', left = 'M97 156C84 160 66 170 56 187L74 242 104 288H114C98 248 92 204 97 156Z', right = 'M143 156C156 160 174 170 184 187L166 242 136 288H126C142 248 148 204 143 156Z';
+      return [garment(k, chest(100, 6), '#5e1a28', rims, [...creases(100), [60, 218, 86, 286, 3, 1], [180, 218, 154, 286, 3, 1]], .6) + garment(k, roll, '#201e28', rims, [[97, 186, 142, 190, 3, 1], [96, 196, 146, 199, 3, -1], [100, 212, 116, 276, 4, 1]], .25)
+        + cast(k, left) + cast(k, right) + garment(k, left, '#74222f', ['#ffb0a0'], [[64, 186, 92, 262, 6, 1.4], [84, 166, 92, 220, 5, -1]], .8) + garment(k, right, '#6a1e2c', rims, [[176, 188, 148, 262, 6, 1.4], [156, 168, 148, 220, 5, -1]], .8),
+        ink('M58 188 76 241 106 286M182 188 164 241 134 286', '#1c060a', 1, .6) + ink('M60 187 78 240 108 285M180 187 162 240 132 285', '#d88a8a', .5, .24) + [0, 1, 2].map(i => button(k, 84 + i * 8, 232 + i * 17, 1.8, '#b8b4bc')).join('')];
     },
-    hair: k => {
-      const paint = k.line([[0, '#2c2734'], [.25, '#5a5468'], [.5, '#1c1822'], [1, '#0b090f']], 0, 0, 1, .5);
-      return fill('M-39 6C-41 -14 -38 -30 -30 -40L-27 -28C-33 -20 -35 -8 -35 6ZM39 6C42 -14 40 -30 32 -40L28 -26C34 -18 36 -6 35 8Z', '#1a161f')
-        + fill('M-32 -28C-40 -52 -18 -76 12 -72 38 -69 50 -44 44 -14 42 -2 41 2 39 6 39 -10 35 -22 26 -30 6 -28 -14 -34 -20 -44 -22 -38 -26 -32 -32 -28Z', paint)
-        + fill('M-18 -50C-6 -42 14 -34 34 -26 40 -18 41 -8 40 2 46 -14 42 -30 30 -40 14 -46 -4 -52 -18 -50Z', '#cfd2dc') + ink('M-10 -49C8 -43 24 -36 34 -28 40 -20 41 -10 40 0', '#8c90a0', 1.2)
-        + ink('M-12 -58C6 -56 26 -50 38 -34M-6 -64C14 -64 32 -56 41 -40M-22 -42C-24 -52 -18 -60 -8 -66', '#8a84a0', 1.6, .6);
-    },
-    front: (k, rims) => cue(k, [196, 300], [178, 26], '#8a4a3a', '#141018', '#4f8fd6') + fist(k, 189, 212, ['#4a4656', '#2c2936', '#17151d', '#050408', '#000000'], '#6b1d2c', rims, -4, 1, '#3a0e18'),
+    hair: k => mane(k, [[-26, -30, -34, -22, -36, -10, -38, 2], [-34, -40, -44, -24, -43, -8, -41, 5]], '#1c1722', { count: 24, wet: .3 }) + mane(k, [[31, -30, 38, -22, 39, -8, 36, 12], [34, -44, 46, -24, 44, -6, 39, 12]], '#1c1722', { count: 24, seed: 6, wet: .3 })
+      + mane(k, [[-32, -24, -21, -38, 12, -33, 35, -4], [-33, -34, -30, -58, 18, -54, 39, -10], [-33, -40, -32, -72, 22, -70, 43, -14], [-28, -50, -20, -76, 32, -74, 45, -22]], '#1c1722', { count: 76, shine: .42, wet: .42 })
+      + mane(k, [[-22, -45, -8, -52, 22, -46, 39, -10], [-20, -49, -4, -57, 26, -49, 41, -12]], '#aeb2bc', { count: 22, seed: 12, shine: .4, wet: .7, wild: 1 }),
+    front: (k, rims) => cue(k, [196, 300], [178, 26], '#7c4434', '#141018') + fist(k, 189, 212, glove('#2a2732'), '#5e1a28', rims, -4, 1, '#3a0e18', true),
   },
   { // Sir Edmund Clarke: velvet, a monocle, and forty years without raising his voice.
     tilt: 2,
-    face: { skin: fair, shape: [36, 28, 12, 54], iris: '#6a86a8', lids: [.5, .3], brow: ['#d8d4cc', 5.4, 3.4, 4, 4], nose: 8, mouth: 'smirk', turn: -1 },
-    back: k => cue(k, [226, 300], [206, 24], '#a8683a', '#1d1014', '#4f8fd6', 5.5),
-    behind: k => fill('M-42 14C-52 -34 -36 -68 0 -68S52 -36 42 14L34 26H-34Z', '#8c8a90'),
+    face: { skin: fair, shape: [36, 28, 12, 54], iris: '#5c7690', lids: [.52, .4], brow: ['#cfcbc4', 5, 2, 2.6, 2], bone: .7, lean: .7, nose: 8.2, mouth: [12, .5, -.2, 1], age: 1, turn: -8, nod: 2, brim: [37, 44, -2] },
+    neck: [27, 216], build: 1.1,
+    back: k => cue(k, [226, 300], [206, 24], '#985c34', '#1d1014', '#4f7fb8', 4.8),
+    behind: () => fill('M-37 10C-44 -34 -34 -64 0 -64S46 -34 38 10Z', '#47433f'),
     body: (k, rims) => {
-      const satin = k.line([[0, '#4a4656'], [.3, '#24212c'], [1, '#0d0b11']], 0, 0, 1, .7);
-      return garment(k, chest(108, 0), '#7a1a34', rims) + fill('M100 176 120 214 140 176 152 200 120 284 88 200Z', '#f6efe2') + ink('M112 222V270M128 222V270', '#c4b8a4', 1.2)
-        + fill('M101 176C84 184 66 194 58 208 66 236 88 262 116 286 112 246 100 210 101 176Z', satin) + fill('M139 176C156 184 174 194 182 208 174 236 152 262 124 286 128 246 140 210 139 176Z', satin)
-        + ink('M58 208C66 236 88 262 116 285', '#a8a2b8', 1.4, .5) + ink('M182 208C174 236 152 262 124 285', rims[0], 1.6, .6)
-        + fill('M120 206C108 194 92 194 90 202 88 212 92 220 98 220 106 219 114 214 120 210 126 214 134 219 142 220 148 220 152 212 150 202 148 194 132 194 120 206Z', k.line([[0, '#fbe7ae'], [.5, '#c9973c'], [1, '#6e4714']])) + ink('M98 200C106 204 112 208 118 209M142 200C134 204 128 208 122 209', '#6e4714', 1.4, .7) + `<rect x="114" y="200" width="12" height="15" rx="4" fill="#b9862f"/>`
-        + fill('M176 232 200 224 203 236 180 243Z', '#f6efe2') + fill('M178 233 184 218 190 228 198 214 200 226Z', '#fffaf0') + dot(120, 246, 2.6, '#24212c') + dot(120, 264, 2.6, '#24212c')
-        + ink('M36 238C44 232 52 236 50 244S36 250 38 260 54 262 52 252', '#a83452', 2, .6);
+      const satin = .7, left = 'M97 178C82 188 66 196 58 210 66 238 88 264 116 288 112 248 98 212 97 178Z', right = 'M143 178C158 188 174 196 182 210 174 238 152 264 124 288 128 248 142 212 143 178Z';
+      const bow = 'M120 208C108 196 92 196 90 204 88 214 92 222 98 222 106 221 114 216 120 212 126 216 134 221 142 222 148 222 152 214 150 204 148 196 132 196 120 208Z';
+      return [garment(k, chest(108), '#681830', rims, creases(108), .5) + garment(k, 'M96 174 120 208 144 174 156 204 120 288 84 204Z', '#d9d0c0', rims, [[108, 214, 112, 280, 2, 2], [132, 214, 128, 280, 2, 2], [98, 190, 116, 208, 3, 3]], .3)
+        + cast(k, left) + cast(k, right) + garment(k, left, '#24202c', ['#c8c0d8'], [[74, 208, 104, 270, 5, 2]], satin) + garment(k, right, '#24202c', rims, [[166, 208, 136, 270, 5, 2]], satin)
+        + cast(k, bow) + garment(k, bow, '#a8803a', rims, [[94, 208, 116, 209, 1.8, 3], [146, 208, 124, 209, 1.8, 3], [96, 216, 114, 212, 1.6, -2], [144, 216, 126, 212, 1.6, -2]], .9) + kerchief(k, 177, 217, '#d8cfc0', rims),
+        `<rect x="115" y="203" width="10" height="13" rx="3.6" fill="${brass(k)}"/>`
+        + button(k, 120, 246, 2.2, '#24202c') + button(k, 120, 264, 2.2, '#24202c')];
     },
-    hair: k => {
-      const colour = '#d5d2d0', paint = k.line([[0, '#c9c6c6'], [.3, '#ffffff'], [.6, '#c2bfc4'], [1, '#6f6d7a']], 0, 0, 1, .4);
-      return fill('M-40 -6C-44 14 -44 28 -36 42 -28 38 -23 32 -25 26 -32 18 -35 6 -34 -8ZM40 -6C44 14 44 28 36 42 28 38 24 32 26 24 33 16 35 6 34 -8Z', paint)
-        + fill('M-40 6C-58 -34 -40 -74 2 -73 44 -74 58 -36 41 6 41 -12 38 -26 32 -34 18 -48 -10 -50 -26 -40 -34 -30 -39 -14 -40 6Z', paint)
-        + strands('M-24 -42C-28 -56 -14 -68 6 -68M-10 -46C-10 -58 6 -66 20 -62M-42 -16C-44 -36 -36 -50 -26 -58', 'M-16 -44C-18 -58 -4 -66 12 -66M4 -46C8 -58 22 -60 32 -52M20 -42C28 -50 38 -44 42 -32M-39 2C-44 -20 -40 -36 -32 -48M-37 8C-40 20 -38 30 -34 36M37 8C40 20 38 30 34 36', colour)
-        + fill('M-1 25C-8 22 -14 24 -20 29 -26 33 -33 30 -34 23 -40 32 -32 40 -22 38 -12 37 -4 34 -1 30 2 34 10 37 20 38 30 40 38 32 32 23 31 30 24 33 18 29 12 24 6 22 -1 25Z', paint) + ink('M-6 27C-14 28 -20 36 -30 34M4 27C12 28 18 36 28 34', '#8f8c96', 1.2, .8)
-        + `<circle cx="16.5" cy="1" r="14" fill="#e8f4ff" fill-opacity=".16" stroke="${goldPaint(k)}" stroke-width="2.6"/>` + ink('M8 -5C10 -9 14 -11 18 -11', '#fff', 1.8, .8) + ink('M29 8C40 26 44 48 40 74', gold, 1.3);
+    hair: (k, _, at) => {
+      const colour = '#c6c2be', tache = { curl: true, part: true, count: 22, wild: 1.3, shine: .3, wet: .8 }, [mx, my] = at.spot(1, 24.5), [ex, ey] = at.spot(16, 1);
+      return mane(k, [[-37, 9, -42, -2, -43, -20, -40, -36], [-34, -5, -42, -18, -45, -38, -33, -53], [-31, -24, -38, -44, -30, -60, -12, -66], [-14, -41, -18, -56, -8, -68, 6, -70], [8, -42, 8, -58, 16, -68, 26, -64], [28, -30, 34, -46, 38, -56, 36, -56], [33, -8, 41, -20, 47, -36, 42, -48], [36, 9, 42, -4, 46, -20, 43, -34]], colour, { count: 80, shine: .4, wet: .75, wild: 1.3 })
+        + mane(k, [[mx + 2, my, mx - 8, my - 2.6, mx - 14, my + 4, mx - 23, my + 1], [mx + 2, my + 3, mx - 8, my + 4.6, mx - 15, my + 11, mx - 22, my + 4]], colour, tache) + mane(k, [[mx - 2, my, mx + 8, my - 2.6, mx + 15, my + 4, mx + 25, my + 1], [mx - 2, my + 3, mx + 8, my + 4.6, mx + 16, my + 12, mx + 24, my + 4]], colour, { ...tache, seed: 8 })
+        + `<circle cx="${n(ex)}" cy="${n(ey)}" r="12" fill="${k.line([[0, '#e8f4ff', .3], [.4, '#e8f4ff', .04], [1, '#e8f4ff', .12]], 0, 0, 1, 1)}" stroke="${brass(k)}" stroke-width="1.8"/>` + ink(`M${run(ex + 11.6, ey + 3)}C${run(ex + 20, ey + 24)} ${run(ex + 24, ey + 44)} ${run(ex + 20, ey + 70)}`, '#b8924a', .9);
     },
   },
 ];
 
 /** The club at dusk: walnut walls, a tall window on the city, and the lamp over the table. */
-const clubRoom = (k: Paints, sky: [string, string], city: string, lights: string) =>
-  fill('M0 0H240V280H0Z', k.line([[0, '#3a2418'], [.5, '#24150f'], [1, '#120a09']], 0, 0, 0, 1))
-  + fill('M22 240V84C22 26 66 -6 120 -6S218 26 218 84V240Z', '#5a3a20') + fill('M28 240V84C28 32 70 0 120 0S212 32 212 84V240Z', k.line([[0, sky[0]], [.8, sky[1]]], 0, 0, 0, 1))
-  + `<g clip-path="${k.clip('M28 240V84C28 32 70 0 120 0S212 32 212 84V240Z')}">` + fill(city, mix(sky[0], '#0a0a14', .45)) + ink(lights, '#ffd98a', 2.4, .8) + '</g>'
-  + ink('M120 0V240M28 92H212M76 12V240M164 12V240M28 160H212', '#4a2e1a', 3.4) + ink('M118.6 0V240M28 90.8H212M74.6 14V240M162.6 14V240', '#a8743e', 1, .6)
-  + fill('M0 0H240V280H0Z', k.glow([[0, '#ffc870', .55], [.5, '#f0963c', .18], [1, '#f0963c', 0]], .14, .1, .75)) + fill('M0 0H240V280H0Z', k.glow([[0, '#0a0508', 0], [.62, '#0a0508', 0], [1, '#0a0508', .75]], .5, .4, .78));
+const clubRoom = (k: Paints, sky: [string, string], city: string, lights: string, extra = '') => {
+  const pane = 'M28 240V84C28 32 70 0 120 0S212 32 212 84V240Z';
+  return k.soft(fill('M-10 -10H250V290H-10Z', k.line([[0, '#2e1c13'], [.5, '#1d110c'], [1, '#0e0807']], 0, 0, 0, 1))
+    + fill('M22 240V84C22 26 66 -6 120 -6S218 26 218 84V240Z', '#4a2f1a') + fill(pane, k.line([[0, sky[0]], [.8, sky[1]]], 0, 0, 0, 1))
+    + `<g clip-path="${k.clip(pane)}">` + fill(city, mix(sky[0], '#0a0a14', .45)) + ink(lights, '#ffd98a', 3.4, .9) + extra + '</g>'
+    + ink('M120 0V240M28 92H212M76 12V240M164 12V240M28 160H212', '#3a2415', 3.4) + ink('M118.6 0V240M28 90.8H212M74.6 14V240M162.6 14V240', '#94663a', 1, .6), 2.6, [-10, -10, 260, 300], true)
+    + fill('M0 0H240V280H0Z', k.glow([[0, '#ffc870', .5], [.5, '#f0963c', .15], [1, '#f0963c', 0]], .14, .1, .75)) + fill('M0 0H240V280H0Z', k.glow([[0, '#0a0508', 0], [.55, '#0a0508', .08], [1, '#0a0508', .8]], .5, .4, .78));
+};
 
 const clubRooms: ((k: Paints) => string)[] = [
   k => clubRoom(k, ['#1c3a5a', '#8fb4c0'], 'M20 240V150H40V132H48V120C48 108 66 108 66 120V132H74V150H90V240ZM56 112V96H58V112ZM150 240V170H166V140H172V128H176V140H182V120C182 100 206 100 206 120V240Z', 'M34 164V170M46 160V168M58 160V168M172 156V164M194 140V148M200 162V170'),
   k => clubRoom(k, ['#3a2a55', '#e08a5a'], 'M20 240V170H44V150H52V90H72V150H84V176H96V240ZM54 90 62 62 70 90ZM150 240V176H160L166 160 172 176H180V130L188 104 196 130V176H220V240Z', 'M60 104V112M62 128V136M188 142V150M206 186V192M34 180V186'),
   k => clubRoom(k, ['#1d3558', '#d89a6a'], 'M14 240V150L30 130 46 150V240ZM46 240V136L60 114 76 136V240ZM76 240V160L88 146 100 160V240ZM150 240V144L164 122 178 144V240ZM178 240V130L194 106 210 130V240Z', 'M28 156V164M56 142V150M66 142V150M164 150V158M188 138V146M200 138V146M194 162V170'),
   k => clubRoom(k, ['#232a48', '#b06a6a'], 'M20 240V170H34V150H92V170H100V240ZM40 240V176H48V240ZM60 240V176H68V240ZM182 240V110A10 10 0 1 1 188 110V240ZM184 92V40H186V92ZM150 240V180H176V240ZM194 240V166H220V240Z', 'M185 100V101M160 190V196M206 180V186M42 160H84'),
-  k => clubRoom(k, ['#2a2f52', '#c98a5a'], 'M176 240V96H174V90H178L188 58 198 90H202V96H200V240ZM20 240V170H34V156H42V170H60V150H66V170H96V240ZM150 240V180H176V240ZM200 240V176H222V240Z', 'M34 184V190M52 184V190M78 184V190M160 194V200M210 190V196') + dot(188, 106, 8, '#ffe2a0') + ink('M188 106V101M188 106H192', '#3a2a20', 1.6),
+  k => clubRoom(k, ['#2a2f52', '#c98a5a'], 'M176 240V96H174V90H178L188 58 198 90H202V96H200V240ZM20 240V170H34V156H42V170H60V150H66V170H96V240ZM150 240V180H176V240ZM200 240V176H222V240Z', 'M34 184V190M52 184V190M78 184V190M160 194V200M210 190V196', dot(188, 106, 8, '#ffe2a0') + ink('M188 106V101M188 106H192', '#3a2a20', 1.6)),
 ];
 
 // ----------------------------------------------------------------------------------------------- the pro tour
 
 /** A tour shirt: the player's colour, a shoulder panel, piping, an open collar. */
-const kit = (k: Paints, rims: Rims, half: number, colour: string, panel: string, trim: string, skin: Skin) => {
-  const d = chest(half);
-  return garment(k, d, colour, rims) + `<g clip-path="${k.clip(d)}">` + fill(`M${116 - half} 284V200L84 190 58 284ZM${124 + half} 284V200L156 190 182 284Z`, k.line([[0, mix(panel, '#ffffff', .15)], [1, mix(panel, '#05070c', .4)]]))
-    + ink('M84 190 58 286M156 190 182 286', trim, 3) + ink('M96 196C92 226 92 250 98 284M152 214C150 240 154 262 150 284', mix(colour, '#05070c', .6), 3, .35) + '</g>' + edge(k, d, rims, 2.6)
-    + fill('M100 168H140L132 200 121 232 108 200Z', k.line([[0, skin[1]], [.5, skin[1]], [1, skin[2]]])) + fill('M100 168H140L134 194C126 186 112 186 104 192Z', skin[3], .4)
-    + fill('M99 172C92 178 88 184 86 192L108 214 121 234 120 216C110 202 104 188 99 172Z', mix(panel, '#ffffff', .12)) + fill('M141 172C148 178 152 184 154 192L132 214 121 234 120 216C130 202 136 188 141 172Z', panel)
-    + ink('M86 192 108 214 121 234 132 214 154 192', trim, 1.8) + ink('M121 234V284', mix(colour, '#05070c', .5), 1.6, .8);
+const kit = (k: Paints, rims: Rims, half: number, colour: string, panel: string, trim: string): [string, string] => {
+  const d = open(half, 0, 232, 26), left = 'M93 172C87 180 83 188 81 196L106 219 121 236 119 218C107 206 99 192 93 172Z', right = 'M147 172C153 180 157 188 159 196L134 219 119 236 121 218C133 206 141 192 147 172Z';
+  return [garment(k, d, colour, rims, [...creases(half), [106, 238, 112, 286, 4, 1], [140, 236, 132, 286, 4, -1]]) + `<g clip-path="${k.within(k.shape(d))}">` + fill(`M${116 - half} 290V200L84 190 58 290Z`, k.line([[0, lit(panel, .7)], [.6, panel], [1, lit(panel, .7)]])) + fill(`M${124 + half} 290V200L156 190 182 290Z`, k.line([[0, lit(panel, .5)], [1, lit(panel, .2)]])) + '</g>'
+    + edge(k, d, rims) + cast(k, left) + cast(k, right) + garment(k, left, panel, rims, [[92, 190, 114, 224, 3, 1]], .3, false) + garment(k, right, panel, rims, [[148, 190, 126, 224, 3, 1]], .3, false),
+    piped('M80 206 58 288M160 206 182 288', trim) + piped('M82 197 106 220 120 235 134 220 158 197', trim, .8) + ink('M120 236V286', '#05070c', 1, .55)];
 };
 
 const tour: Champion[] = [
   { // Tom Hargreaves: a buzz cut, a nose that has met a door, and a towel for afterwards.
     tilt: -2,
-    face: { skin: fair, shape: [39, 35, 18, 55], iris: '#6d8a94', lids: [.42, .34], brow: ['#5c3a22', 6, 5, 1.4], nose: 9.6, mouth: 'smirk', turn: 1 },
-    marks: () => fill('M-39 6C-38 26 -34 48 0 58 34 48 38 26 39 6 34 22 26 26 16 26 8 24 -8 24 -16 26 -26 26 -34 22 -39 6Z', '#4a2a18', .5) + fill('M-15 26C-6 23 6 23 15 26 16 34 15 40 11 43 6 46 -6 46 -11 43 -15 40 -16 34 -15 26Z', '#e8b590', .55) + ink('M22 -19 27 -9', '#ffe6d4', 2.2, .9),
-    body: (k, rims) => kit(k, rims, 128, '#1f7a52', '#1b2430', '#c9d3e0', fair)
-      + fill('M100 170C80 180 66 190 60 206L52 284H88C88 250 96 216 112 200ZM140 170C160 180 174 190 180 206L188 284H152C152 250 144 216 128 200Z', k.line([[0, '#ffffff'], [.55, '#dfe6ee'], [1, '#8a97a8']])) + ink('M78 196C70 224 68 254 68 284M94 194C82 222 80 254 78 284M162 196C170 224 172 254 172 284M148 194C158 222 160 254 162 284', '#9aa7b8', 1.5, .8)
-      + ink('M53 268H88M187 268H152', '#2fa36f', 5),
-    hair: k => fill('M-39 -2C-44 -42 -28 -61 0 -61S44 -42 39 -2C38 -14 36 -22 32 -30 22 -39 10 -40 0 -40S-22 -39 -32 -30C-36 -22 -38 -14 -39 -2Z', k.line([[0, '#8a5c38'], [.35, '#a87448'], [.7, '#5c3a22'], [1, '#2c1a10']], 0, 0, 1, .5))
-      + ink('M-30 -36L-28 -42M-20 -42L-18 -48M-10 -44L-9 -51M0 -44V-52M10 -44L11 -51M20 -42L22 -48M29 -37L32 -42M-26 -48L-23 -53M-6 -54L-5 -58M14 -52L16 -57', '#2c1a10', 1.3, .5),
-    front: (k, rims) => cue(k, [130, 306], [226, 30], '#d9a860', '#14161c', '#4f8fd6', 6.5) + fist(k, 168, 226, fair, '#1f7a52', rims, 19, 1, '#c9d3e0'),
+    face: { skin: fair, shape: [39, 36, 18, 56], iris: '#5d7880', lids: [.48, .42], brow: ['#5c3a22', 5, 3.4, 1.2], nose: 9.4, bent: 2.2, mouth: [13, .75, -.2, 2.2], bone: 1, lean: .2, age: .5, turn: 8, nod: 4, stubble: ['#4e3022', .42], cropped: ['#3a2416', .8, 37] },
+    neck: [32, 236], build: 1.06,
+    body: (k, rims) => {
+      const [cloth, trim] = kit(k, rims, 128, '#1b6b48', '#1b2430', '#a9b3c0'), left = 'M100 174C80 184 66 194 60 208L50 288H88C88 254 96 220 112 204Z', right = 'M140 174C160 184 174 194 180 208L190 288H152C152 254 144 220 128 204Z';
+      const terry = (d: string, s: number) => cast(k, d) + garment(k, d, '#cfd4da', rims, [[120 - s * 40, 204, 120 - s * 46, 284, 4, 1], [120 - s * 26, 206, 120 - s * 36, 284, 4, -1], [120 - s * 54, 216, 120 - s * 60, 280, 3, 1]], .2);
+      return [cloth + trim + terry(left, 1) + terry(right, -1) + ink('M52 270H88M188 270H152', '#2a8a5e', 5), ''];
+    },
+    marks: (_, at) => ink(`M${run(...at.spot(20, -16))}L${run(...at.spot(24, -5))}`, '#f4d6c2', 1.3, .75),
+    hair: (k, _, at) => buzz(k, at, '#6a4528', 37, 120),
+    front: (k, rims) => cue(k, [130, 306], [226, 30], '#c8965a', '#14161c') + fist(k, 168, 226, fair, '#1b6b48', rims, 19, 1, '#a9b3c0'),
   },
   { // Rico Dela Cruz: the quickest hands on tour, and he knows you are watching them.
     tilt: 4,
-    face: { skin: tan, shape: [36, 31, 13, 53], iris: '#5a3820', lids: [.28, .36], brow: ['#17110f', 5.6, 2, 3.4, 3], nose: 8.2, mouth: 'grin', lip: '#9c5a46', turn: -2, age: .6 },
-    marks: () => pierced('M-36 4C-36 28 -30 51 0 53 30 51 36 28 36 4 33 22 26 29 17 27 8 24 -8 24 -17 28 -26 29 -33 22 -36 4ZM-17 30C-8 27 8 27 18 28 15 46 -13 47 -17 30Z', '#2a1c18', .34),
-    body: (k, rims) => kit(k, rims, 100, '#1f6fc4', '#ffc83a', '#ffffff', tan) + ink('M103 190C108 212 114 224 121 226S132 212 138 190', '#f2cf74', 2.2) + fill('M121 224 126 232 121 240 116 232Z', goldPaint(k)),
-    hair: k => {
-      const colour = '#2a2026', paint = k.line([[0, '#5c4c5a'], [.35, '#3a2e38'], [1, '#0d090c']], 0, 0, 1, .6);
-      return fill('M-36 4C-42 -18 -40 -34 -33 -42L-27 -30C-33 -22 -35 -8 -36 4ZM36 4C42 -18 40 -34 33 -42L28 -30C33 -22 35 -8 36 4Z', '#1c1519')
-        + fill('M-33 -30C-48 -54 -30 -84 2 -82 14 -92 46 -82 46 -56 46 -44 40 -36 32 -30 20 -38 -8 -44 -22 -36 -28 -34 -31 -32 -33 -30Z', paint)
-        + strands('M-26 -40C-32 -60 -14 -76 6 -74M-14 -42C-18 -58 0 -72 22 -70M2 -42C2 -56 16 -66 34 -62', 'M-20 -42C-26 -60 -8 -74 14 -72M-6 -43C-8 -58 10 -70 30 -66M12 -40C14 -52 26 -60 42 -52', colour, 2)
-        + dot(-37, 14, 2.4, '#eaf6ff');
-    },
-    front: (k, rims) => {
-      const finger = `<rect x="-14" y="-52" width="11.5" height="44" rx="5.6" fill="${k.line([[0, tan[0]], [.6, tan[1]], [1, tan[2]]])}" stroke="${tan[3]}" stroke-opacity=".5" stroke-width="1.1"/>`;
-      return place(48, 226, finger, 1, 4) + fist(k, 50, 224, tan, '#1f6fc4', rims, 4, -1, '#ffc83a')
-        + dot(44, 146, 26, k.glow([[0, '#fff3b8'], [.35, '#ffcf3a'], [.8, '#d18a12'], [1, '#8a5406']], .5, .5, .55)) + oval(40, 142, 10.5, 9.5, '#fffaf0', -14) + ink('M37.4 139.4 41 137V147', '#1b1620', 2.6) + oval(33, 131, 6, 3.6, '#fff', -34)
-        + ink('M12 138C16 118 30 108 46 110M78 152C74 172 60 180 44 180', '#fff', 2.6, .75) + ink('M6 150C6 122 24 102 48 102M84 140C86 166 68 188 40 188', '#ffc83a', 1.8, .6);
-    },
+    face: { skin: tan, shape: [36, 31, 13, 54], iris: '#4a2e1a', lids: [.4, .46], brow: ['#17110f', 4.6, 1.6, 2.6, 1.6], nose: 8.2, mouth: [14.4, .8, 3, 3.6, 5.2], lip: '#9c5a46', bone: .6, lean: .3, age: .3, turn: -7, nod: 2, brim: [38, 40], stubble: ['#1c1210', .5], cropped: ['#17100f', .8, 34] },
+    neck: [28, 240], build: 1.08,
+    body: (k, rims) => { const [cloth, trim] = kit(k, rims, 100, '#1d5fa8', '#d8a832', '#e6e2da'); return [cloth, trim + ink('M102 196C108 214 114 224 121 226S133 212 139 196', '#d8b468', 1.2) + fill('M121 224 125 231 121 238 117 231Z', brass(k))]; },
+    hair: (k, _, at) => buzz(k, at, '#17100f', 33, 70)
+      + mane(k, [[-31, -29, -40, -44, -36, -66, -14, -72], [-20, -36, -30, -56, -12, -80, 14, -78], [-4, -40, -14, -62, 10, -84, 34, -72], [14, -39, 8, -60, 28, -76, 45, -60], [30, -31, 30, -46, 40, -54, 46, -46]], '#241a1c', { count: 72, shine: .46, wet: .5 }) + button(k, ...at.solid(-1.75, 2).slice(0, 2).map((v, i) => v + [-1.8, 12.4][i]) as [number, number], 1.4, '#dfe9f2'),
+    front: (k, rims) => fist(k, 50, 224, tan, '#1d5fa8', rims, 4, -1, '#d8a832', false, true) + solids(k, 44, 148, 25, '#e0a21e') + oval(40, 145, 10, 9, '#f2ead8', -14) + ink('M37.8 142.6 40.8 140.4V149.4', '#1b1620', 2.2) + oval(33, 134, 5, 3, '#fff', -34)
+      + ink('M12 140C16 120 30 110 46 112M78 154C74 174 60 182 44 182', '#f2ead8', 1.6, .5) + ink('M7 152C7 124 24 105 48 105M83 142C85 168 68 190 42 190', '#e8b83a', 1, .5),
   },
   { // Khalid Al-Mansoori: reads the table once, and then reads you.
-    face: { skin: olive, shape: [36, 30, 12, 53], iris: '#6a4424', lids: [.36, .36], brow: ['#17100e', 5.6, 4, 3.4, 2], nose: 8.4, mouth: 'set', turn: 0, age: .8 },
-    marks: () => pierced('M-36 0C-36 28 -30 54 0 55 30 54 36 28 36 0 33 18 26 27 14 26.5 7 25 -7 25 -14 26.5 -26 27 -33 18 -36 0ZM-14 32C-6 29 6 29 14 32 13 41 -13 41 -14 32Z', '#17100e', .86),
-    body: (k, rims) => kit(k, rims, 112, '#8a2748', '#efdcb4', '#e8c88a', olive),
-    hair: k => fill('M-36 4C-41 -14 -40 -30 -34 -40L-28 -30C-33 -22 -35 -10 -36 4ZM36 4C41 -14 40 -30 34 -40L28 -30C33 -22 35 -10 36 4Z', '#241a17')
-      + fill('M-32 -30C-42 -52 -26 -70 2 -71 30 -71 44 -52 33 -30 30 -36 27 -38 22 -39 8 -42 -12 -42 -22 -39 -27 -38 -30 -36 -32 -30Z', k.line([[0, '#4a3830'], [.4, '#2e211d'], [1, '#0c0706']], 0, 0, 1, .6))
-      + strands('M-22 -46C-20 -58 -6 -66 10 -65M-8 -46C-4 -56 8 -62 22 -58', 'M-14 -46C-12 -58 2 -65 16 -62M8 -46C12 -54 22 -56 30 -50', '#3a2a24', 1.8),
-    front: (k, rims) => cue(k, [-20, 243], [262, 236], '#c98f4c', '#1a1014', '#4f8fd6', 6.5) + fist(k, 50, 242, olive, '#8a2748', rims, 88, 1, '#e8c88a') + fist(k, 190, 238, olive, '#8a2748', rims, -92, -1, '#e8c88a'),
+    face: { skin: olive, shape: [36, 31, 12, 54], iris: '#5a3a20', lids: [.42, .42], brow: ['#17100e', 5, 2.8, 2.6, 1], nose: 8.6, mouth: [12, .85, .4, .4], bone: .8, lean: .5, age: .4, turn: -5, nod: 5, brim: [38, 40], stubble: ['#140c0a', .85], cropped: ['#17100f', .8, 34] },
+    neck: [29, 236], build: 1.06,
+    body: (k, rims) => kit(k, rims, 112, '#7a2440', '#cdbd98', '#c8a878'),
+    hair: (k, _, at) => bristle(k, at, '#1a110e', 90, 1.6, beard(13, 17), combed, [-36, 8, 72, 50]) + buzz(k, at, '#1a110e', 33, 70)
+      + mane(k, [[-29, -31, -34, -42, -28, -54, -12, -61], [-18, -37, -22, -50, -8, -62, 8, -64], [2, -37, 2, -50, 14, -62, 26, -60], [20, -36, 22, -47, 32, -54, 36, -48], [30, -31, 34, -38, 38, -42, 37, -36]], '#241814', { count: 60, shine: .5, wet: .36, wild: 1.2 }),
+    front: (k, rims) => cue(k, [-20, 243], [262, 236], '#b8844a', '#1a1014', '#4f7fb8', 5) + fist(k, 50, 242, olive, '#7a2440', rims, 88, 1, '#c8a878') + fist(k, 190, 238, olive, '#7a2440', rims, -92, -1, '#c8a878'),
   },
   { // Li Wen: one ponytail, one glove, no wasted movement.
     tilt: 3,
-    face: { skin: ['#ffe4c8', '#efc29a', '#bd8258', '#693a28', '#b0504a'], shape: [34, 25, 9, 50], iris: '#4a3020', lids: [.36, .36], lashes: true, brow: ['#1a1318', 3.6, 3, 2.6], nose: 6, mouth: 'set', lip: '#b8413f', turn: -3, age: .2 },
-    behind: k => fill('M-8 -58C-40 -84 -86 -62 -92 -10 -96 24 -84 50 -100 76 -66 74 -52 44 -52 14 -52 -14 -40 -30 -18 -36Z', k.line([[0, '#4a3f4c'], [.5, '#1e171e'], [1, '#0d090d']], 0, 0, .7, 1)) + ink('M-20 -54C-54 -66 -78 -40 -82 -4 -84 24 -78 46 -86 66M-22 -46C-50 -52 -66 -28 -68 2 -68 28 -68 44 -78 62', '#7a6a7e', 1.8, .6) + fill('M-34 14C-42 -40 -26 -62 0 -62S42 -40 34 14Z', '#151015'),
-    body: (k, rims) => garment(k, chest(94, 4), '#c22c3a', rims) + `<g clip-path="${k.clip(chest(94, 4))}">` + fill('M20 284V214L88 196 66 284ZM220 284V214L152 196 174 284Z', k.line([[0, '#2a2430'], [1, '#100c14']])) + ink('M88 196 66 286M152 196 174 286', '#ffd866', 3) + '</g>'
-      + fill('M96 164C106 180 134 180 144 164L150 200C136 214 104 214 90 200Z', k.line([[0, '#e8505a'], [.5, '#c22c3a'], [1, '#6e1420']])) + ink('M90 200C104 214 136 214 150 200', '#ffd866', 2) + ink('M120 178V284', '#ffd866', 1.8) + fill('M117 214H123V226H117Z', '#ffe9a8'),
-    hair: k => fill('M-34 8C-44 -36 -26 -65 2 -65S46 -36 35 8C35 -8 34 -20 26 -32 14 -44 -12 -44 -25 -32 -33 -22 -34 -8 -34 8Z', k.line([[0, '#4a3f4c'], [.35, '#2e2630'], [1, '#0d090d']], 0, 0, 1, .5))
-      + strands('M-20 -40C-22 -52 -14 -58 -4 -60M28 -34C30 -46 20 -56 8 -60', 'M8 -44C10 -52 6 -58 0 -61', '#2e2630', 1.6)
-      + fill('M-35 -26C-22 -42 22 -42 35 -26L36 -16C22 -32 -22 -32 -36 -16Z', k.line([[0, '#e8505a'], [.6, '#c22c3a'], [1, '#7a1826']])) + ink('M-35 -25C-22 -41 22 -41 35 -25', '#ffd866', 1.6)
-      + ink('M-34 -12C-38 4 -36 16 -39 28M34 -12C38 4 36 14 38 24', '#1e171e', 2.4),
-    front: (k, rims) => cue(k, [184, 300], [190, -6], '#e3bd7c', '#8a1420', '#4f8fd6', 5.5) + fist(k, 187, 204, ['#5a5464', '#2c2834', '#18151e', '#070509', '#000000'], '#c22c3a', rims, 1, 1, '#ffd866'),
+    face: { skin: { ramp: ['#210e0a', '#52281a', '#8f5539', '#c18862', '#e0b48d', '#f0cda9', '#fce7cf'], lip: '#a84a44' }, shape: [35.5, 29, 11.5, 49], iris: '#3a2418', lids: [.56, .54], shadow: '#8a5444', brow: ['#1a1318', 3, 5, 1.2], nose: 6, mouth: [11.8, 1.05, -.6, -.4], lip: '#a83c3a', turn: -9, age: .05, bone: .05, lean: .1, brim: [36, 30] },
+    neck: [24, 0], build: 1.08,
+    behind: k => mane(k, [[-16, -50, -50, -72, -72, -30, -60, 40], [-14, -56, -62, -92, -96, -20, -78, 58], [-10, -58, -74, -100, -108, -10, -92, 70]], '#1c1519', { count: 60, shine: .3, wet: .4, wild: 4 }) + fill('M-34 14C-42 -40 -26 -63 0 -63S42 -40 34 14Z', '#120c10'),
+    body: (k, rims) => {
+      const roll = 'M94 168C106 182 134 182 146 168L152 202C138 216 102 216 88 202Z', d = chest(94, 4);
+      return [garment(k, d, '#a82632', rims, [...creases(94), [112, 220, 104, 284, 4, 1], [130, 220, 136, 284, 4, -1]], .4) + `<g clip-path="${k.within(k.shape(d))}">` + fill('M20 290V214L88 196 66 290Z', k.line([[0, '#141118'], [.6, '#2c2632'], [1, '#17131b']])) + fill('M220 290V214L152 196 174 290Z', '#0f0c13') + '</g>' + edge(k, d, rims)
+        + cast(k, roll) + garment(k, roll, '#b02a36', rims, [[98, 190, 140, 194, 3, 1], [96, 202, 146, 204, 3, -1]], .4, false), piped('M85 210 66 288M155 210 174 288', '#d8b050') + ink('M120 184V288', '#5a0e16', 2.6) + ink('M120 184V288', '#d8b050', .8, .9) + `<rect x="118" y="214" width="4" height="12" rx="1.6" fill="${brass(k)}"/>`];
+    },
+    hair: k => mane(k, [[-34, -10, -40, -26, -34, -52, -8, -62], [-31, -22, -30, -40, -20, -56, -2, -64], [0, -30, 0, -44, -2, -56, 0, -64], [30, -22, 32, -40, 18, -58, 4, -64], [34, -10, 42, -26, 36, -54, 8, -63]], '#1c1519', { count: 66, shine: .5, wet: .42, wild: 1 })
+      + garment(k, 'M-36 -25C-24 -39 22 -39 36 -25L37 -15C24 -29 -24 -29 -37 -15Z', '#b02a36', ['#b02a36'], [[-30, -28, 0, -34, 2, 1]], .5, false) + ink('M-36 -24.4C-24 -38.4 22 -38.4 36 -24.4', '#d8b050', .9, .9)
+      + mane(k, [[-33, -14, -37, 0, -36, 14, -38, 30], [-35, -14, -39, 0, -39, 14, -41, 28]], '#1c1519', { count: 10, wild: 2 }) + mane(k, [[33, -14, 37, 0, 35, 14, 37, 26], [35, -14, 39, 0, 38, 14, 40, 24]], '#1c1519', { count: 10, wild: 2 }),
+    front: (k, rims) => cue(k, [184, 300], [190, -6], '#cda468', '#7a141e') + fist(k, 187, 204, glove('#2a2630'), '#a82632', rims, 1, 1, '#c8a040', true),
   },
   { // Jack Monroe: world champion. The belt goes where he goes.
     tilt: -4,
-    face: { skin: tan, shape: [37, 31, 13, 55], iris: '#5a7f94', lids: [.4, .4], brow: ['#3a2c26', 5, 3, 3.4, 4], nose: 8.6, mouth: 'smirk', turn: 2 },
-    behind: k => fill('M-40 0C-56 -40 -34 -72 0 -72S56 -40 42 0C46 26 56 46 48 70L22 62H-22L-46 72C-56 46 -44 26 -40 0Z', k.line([[0, '#6a5244'], [.5, '#33251f'], [1, '#120c0a']])),
-    marks: () => fill('M-37 2C-37 28 -30 52 0 56 30 52 37 28 37 2 34 20 26 26 15 26 7 24 -7 24 -15 26 -26 26 -34 20 -37 2Z', '#3a2820', .5) + fill('M-13 33C-6 30 6 30 14 29 12 40 -12 41 -13 33Z', '#d9a271', .7),
-    body: (k, rims) => garment(k, chest(112), '#22202c', rims) + fill('M101 170 120 262 139 170Z', '#f2f0f6') + fill('M101 168H139L120 226Z', k.line([[0, tan[1]], [.5, tan[1]], [1, tan[2]]]))
-      + fill('M100 168C82 178 68 186 60 200L70 226 62 232 114 286H120C112 250 104 208 100 168ZM140 168C158 178 172 186 180 200L170 226 178 232 126 286H120C128 250 136 208 140 168Z', k.line([[0, '#8a78e0'], [.45, '#5a48b0'], [1, '#2a2060']])) + ink('M60 200 70 226 62 232 114 286M180 200 170 226 178 232 126 286', '#cfc6ff', 1.6, .8)
-      + star(158, 208, 7, '#ffd866') + star(166, 230, 4.6, '#ffffff'),
-    hair: k => {
-      const colour = '#54402f', paint = hairPaint(k, colour);
-      return fill('M-37 0C-52 -40 -34 -74 2 -74 38 -74 54 -40 38 2 38 -14 36 -28 26 -38 8 -46 -12 -46 -24 -38 -34 -28 -36 -14 -37 0Z', paint)
-        + fill('M-36 -14C-46 6 -40 28 -48 52 -52 62 -58 66 -62 66 -44 72 -34 56 -34 36 -34 20 -36 6 -34 -12ZM36 -14C48 6 42 28 50 52 54 62 58 64 62 64 46 72 36 56 36 36 36 20 38 6 34 -12Z', paint)
-        + strands('M-24 -44C-24 -58 -8 -68 8 -68M-8 -46C-6 -58 8 -66 22 -62M-42 -4C-40 20 -44 40 -48 54M42 -2C44 20 44 38 50 52', 'M-16 -46C-16 -60 0 -68 14 -66M6 -46C10 -56 22 -60 32 -54M-38 4C-38 28 -40 46 -46 60M38 6C40 28 42 46 48 58', colour, 2)
-        + ink('M-30 -40C-34 -56 -20 -68 -4 -70M-39 -6C-37 16 -40 34 -43 48', '#d8d2cc', 2.6, .85)
-        + `<g transform="rotate(2)">` + fill('M-30 1C-31 -4 -8 -5 -5 0 -4 12 -10 18 -18 18 -26 18 -30 10 -30 1ZM30 1C31 -4 8 -5 5 0 4 12 10 18 18 18 26 18 30 10 30 1Z', k.line([[0, '#3a2414', .92], [.6, '#c9742c', .74], [1, '#ffcf7a', .6]], 0, 0, .2, 1)) + ink('M-30 1C-31 -4 -8 -5 -5 0 -4 12 -10 18 -18 18 -26 18 -30 10 -30 1ZM30 1C31 -4 8 -5 5 0 4 12 10 18 18 18 26 18 30 10 30 1ZM-5 1Q0 -3 5 1M-30 0 -39 -3M30 0 39 -3', '#e8c26a', 1.8) + ink('M-26 10 -18 0M12 14 24 0', '#fff', 2.4, .4) + '</g>';
+    face: { skin: tan, shape: [37, 32, 13, 56], iris: '#4c6a7a', lids: [.44, .44], brow: ['#3a2c26', 4.4, 2, 2.4, 2], nose: 8.6, mouth: [12.8, .8, .2, 2.6], bone: .8, lean: .5, age: .7, turn: 8, nod: 2, brim: [37, 42, 1], stubble: ['#2c1e18', .5] },
+    neck: [29, 262], build: 1.06,
+    behind: () => fill('M-38 -10C-46 -46 -26 -64 0 -64S48 -46 42 -10C43 20 48 42 53 58 44 54 34 44 24 38H-24C-34 44 -42 52 -52 58C-46 40 -38 20 -38 -10Z', '#1c130e'),
+    body: (k, rims) => {
+      const left = 'M99 172C81 182 67 190 59 204L69 230 61 236 114 290H120C112 254 104 212 99 172Z', right = 'M141 172C159 182 173 190 181 204L171 230 179 236 126 290H120C128 254 136 212 141 172Z';
+      return [garment(k, open(112, 0, 280), '#26242e', rims, creases(112).slice(4), .3) + garment(k, 'M100 184 122 270 140 184 146 200 128 290H112L94 200Z', '#d8d4d0', rims, [[104, 206, 116, 276, 3, 1]], .3)
+        + cast(k, left) + cast(k, right) + garment(k, left, '#4a3c90', ['#d8d0ff'], [[76, 204, 104, 266, 5, 1.4], [68, 228, 96, 226, 2, -1]], .8) + garment(k, right, '#4a3c90', rims, [[164, 204, 136, 266, 5, 1.4], [172, 228, 144, 226, 2, -1]], .8),
+        ink('M61 205 71 231 64 236 114 287M179 205 169 231 176 236 126 287', '#a89ce0', .7, .26) + star(158, 212, 6, brass(k)) + star(165, 232, 4, '#d8dce4')];
     },
-    front: (k, rims) => fill('M20 214C40 196 66 190 88 196L70 290H4Z', k.line([[0, '#4a2a1c'], [.5, '#7a4a30'], [1, '#2a160e']])) + place(48, 240, `<ellipse rx="38" ry="31" fill="${goldPaint(k)}" stroke="#5c3a0c" stroke-width="2"/><ellipse rx="30" ry="23.5" fill="${k.glow([[0, '#fff0b8'], [.7, '#d9a94a'], [1, '#8a5c1c']], .4, .35, .8)}" stroke="#7d5418" stroke-width="1.6"/>` + star(0, -1, 15, '#8a5c1c') + star(-.8, -2.2, 14, '#fff3c4') + dot(-34, 0, 2.6, '#c8202f') + dot(34, 0, 2.6, '#c8202f') + dot(0, 27.4, 2.6, '#7fd0ff') + dot(0, -27.4, 2.6, '#7fd0ff'), 1, -16)
-      + cue(k, [214, 300], [206, 20], '#f0e6d2', '#0e1014', '#4f8fd6', 5.5) + fist(k, 209, 220, tan, '#22202c', rims, -2, 1, '#8a78e0'),
+    hair: (k, _, at) => {
+      const colour = '#4a3626', [lx, ly] = at.spot(-16, 2), [rx, ry] = at.spot(16, 2), lens = (x: number, y: number, s: number) => `M${run(x - s * 12.4, y - 7)}C${run(x - s * 6, y - 9.4, x + s * 9, y - 9, x + s * 11.4, y - 5)}S${run(x + s * 7, y + 11.4, x - s * 1, y + 11.4)}S${run(x - s * 13.4, y + 2, x - s * 12.4, y - 7)}Z`;
+      const name = k.shape(lens(lx, ly, 1) + lens(rx, ry, -1));
+      return mane(k, [[-6, -46, -26, -42, -38, -20, -36, 8], [-5, -54, -34, -56, -46, -20, -42, 30], [-4, -62, -44, -68, -58, -10, -54, 62]], colour, { part: true, count: 28, shine: .34, wet: .4, wild: 2.6 })
+        + mane(k, [[-10, -46, 10, -46, 35, -24, 36, 8], [-9, -54, 26, -60, 48, -20, 42, 30], [-7, -62.4, 40, -80, 60, -10, 56, 62]], colour, { part: true, count: 28, seed: 8, shine: .32, wet: .4, wild: 2.6 }) + mane(k, [[-12, -56, -32, -50, -44, -16, -44, 34], [-12, -58, -34, -54, -47, -16, -47, 34]], '#a8a09a', { count: 12, wild: 1.4, bare: true })
+        + `<use href="${name}" x="1.4" y="3" stroke="#1a0c08" stroke-width="2.4" opacity=".3"/><use href="${name}" fill="${k.line([[0, '#20140c', .9], [.5, '#8a5a24', .72], [1, '#e8b060', .5]], 0, 0, .1, 1)}" stroke="${brass(k)}" stroke-width="1.2"/>` + ink(`M${run(lx - 8, ly + 6)}L${run(lx + 2, ly - 6)}M${run(rx - 8, ry + 7)}L${run(rx + 4, ry - 7)}`, '#fff4e0', 2.2, .22)
+        + `<path d="M${run(lx + 11.4, ly - 4)}Q${run((lx + rx) / 2, ly - 8, rx - 11.4, ry - 4)}M${run(lx - 12.4, ly - 6)}L-39 -4M${run(rx + 12.4, ry - 6)}L40 -4" stroke="${brass(k)}" stroke-width="1.2"/>`;
+    },
+    front: (k, rims) => {
+      const strap = 'M20 218C40 200 66 194 88 200L70 292H4Z';
+      return k.soft(garment(k, strap, '#4a2c1e', rims, [[26, 222, 78, 208, 3, 1]], .5), .5, [0, 190, 96, 96]) + place(48, 244, `<ellipse cx="2" cy="4" rx="38" ry="31" fill="#050308" opacity=".5"/><ellipse rx="37" ry="30" fill="${brass(k)}"/><ellipse rx="35" ry="28" stroke="#4a3010" stroke-width="3.4" stroke-dasharray="1.2 2.4"/><ellipse rx="29" ry="22.5" fill="${k.glow([[0, '#fbeec4'], [.45, '#cf9f4c'], [1, '#5c3f16']], .36, .26, .85)}" stroke="#4a3010" stroke-width="1.2"/>`
+        + star(1, 1.4, 14.6, '#3a2408') + star(0, 0, 14, k.line([[0, '#fff6d8'], [.5, '#d8b468'], [1, '#8a6024']], 0, 0, 1, 1)) + [[-33, 0, '#a01c28'], [33, 0, '#a01c28'], [0, 26, '#3a78a8'], [0, -26, '#3a78a8']].map(([x, y, c]) => button(k, +x, +y, 2.2, String(c))).join(''), 1, -16)
+        + cue(k, [214, 300], [206, 20], '#dccfb4', '#0e1014') + fist(k, 209, 220, tan, '#26242e', rims, -2, 1, '#5a4aa0');
+    },
   },
 ];
+
+/** A ball of one colour under the lamp, with the room in its polish. */
+const solids = (k: Paints, x: number, y: number, r: number, colour: string) => dot(x, y, r, k.glow([[0, lit(colour, 1.35)], [.45, colour], [.85, lit(colour, .35)], [1, lit(colour, .16)]], .36, .3, .78));
 
 function star(x: number, y: number, r: number, colour: string) {
   const points = Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (i / 5 - .5), q = i % 2 ? r * .44 : r; return `${n(x + Math.cos(a) * q)} ${n(y + Math.sin(a) * q)}`; });
   return fill(`M${points.join('L')}Z`, colour);
 }
 
-/** The arena before the final: floodlights, a slash of the host's colour, its skyline and the crowd. */
-function floodlit(k: Paints, accent: string, second: string, city: string) {
-  const crowd = Array.from({ length: 46 }, (_, i) => dot((i * 53) % 244, 176 + (i * 29) % 66, 2 + i % 4 * .8, [accent, '#dfe9ff', second][i % 3], .1 + i % 5 * .07)).join('');
-  const lamps = [14, 34, 54, 186, 206, 226].map(x => dot(x, 13, 6, '#fff', .95) + dot(x, 13, 16, k.glow([[0, '#eaf4ff', .7], [1, '#eaf4ff', 0]]))).join('');
-  return fill('M0 0H240V280H0Z', k.line([[0, mix(second, '#0a1120', .62)], [.55, '#101a2c'], [1, '#070b14']], 0, 0, .3, 1))
-    + fill('M150 0H214L96 280H20Z', k.line([[0, accent, .9], [1, accent, .35]], 0, 0, 0, 1)) + fill('M226 0H236L118 280H106Z', accent, .5) + fill('M132 0H140L6 280H-6Z', '#fff', .22)
-    + fill(city, '#0b1322', .82) + crowd
-    + fill('M34 6-30 280H110ZM206 6 130 280H270Z', k.line([[0, '#eaf4ff', .3], [1, '#eaf4ff', 0]], 0, 0, 0, 1)) + fill('M0 6H68V20H0ZM172 6H240V20H172Z', '#141c2a') + lamps
-    + oval(120, 110, 110, 120, k.glow([[0, accent, .3], [1, accent, 0]]));
+/** The arena before the final: floodlights, a slash of the host's colour, its skyline and the crowd, all out of focus. */
+function floodlit(k: Paints, accent: string, second: string, city: string, extra = '') {
+  // The crowd is points of light: a line of no length with a round end is a dot.
+  const crowd = [accent, '#dfe9ff', second].map((colour, seat) => ink(Array.from({ length: 11 }, (_, i) => `M${((i * 3 + seat) * 53) % 244} ${176 + ((i * 3 + seat) * 29) % 66}h.1`).join(''), colour, 7 + seat, .3)).join('');
+  const lamps = ink('M14 13h.1M34 13h.1M54 13h.1M186 13h.1M206 13h.1M226 13h.1', '#fff', 15);
+  return k.soft(fill('M-10 -10H250V290H-10Z', k.line([[0, mix(second, '#0a1120', .7)], [.55, '#0d1524'], [1, '#060a12']], 0, 0, .3, 1))
+    + fill('M150 -10H214L96 290H20Z', k.line([[0, accent, .6], [1, accent, .2]], 0, 0, 0, 1)) + fill('M226 0H236L118 280H106Z', accent, .35) + fill('M132 0H140L6 280H-6Z', '#fff', .16)
+    + fill(city, '#0b1322', .82) + extra + crowd + fill('M0 6H68V20H0ZM172 6H240V20H172Z', '#141c2a') + lamps, 2.6, [-10, -10, 260, 300], true)
+    + fill('M34 6-30 280H110ZM206 6 130 280H270Z', k.line([[0, '#eaf4ff', .3], [1, '#eaf4ff', 0]], 0, 0, 0, 1)) + fill('M0 0H240V280H0Z', k.glow([[0, accent, .14], [.55, '#060a12', .1], [1, '#060a12', .72]], .5, .42, .78));
 }
 const arenas: ((k: Paints) => string)[] = [
   k => floodlit(k, '#3fbf86', '#c9d3e0', 'M0 280V150H18V96H30V150H40V72H54V150H66V180H176V140L190 128V110H200V128L214 140V60H228V140H240V280Z'),
-  k => floodlit(k, '#ffc83a', '#2a7fd6', 'M0 280V130H22V90H48V160H62V180H180V120H204V74H222V140H240V280Z') + fill('M30 200C34 160 30 130 24 112L28 111C38 132 40 164 38 200ZM26 112C10 98 -4 102 -14 114 0 108 14 108 26 114 20 122 14 132 14 142 20 128 26 120 28 114 40 116 48 124 52 136 52 120 42 110 30 110 38 100 48 96 58 98 48 88 32 94 26 112Z', '#0b1322'),
+  k => floodlit(k, '#ffc83a', '#2a7fd6', 'M0 280V130H22V90H48V160H62V180H180V120H204V74H222V140H240V280Z', fill('M30 200C34 160 30 130 24 112L28 111C38 132 40 164 38 200ZM26 112C10 98 -4 102 -14 114 0 108 14 108 26 114 20 122 14 132 14 142 20 128 26 120 28 114 40 116 48 124 52 136 52 120 42 110 30 110 38 100 48 96 58 98 48 88 32 94 26 112Z', '#0b1322')),
   k => floodlit(k, '#c23a62', '#e8c88a', 'M0 280V140C0 110 10 80 18 60 28 80 36 110 36 140V170H50V200H176V150C176 110 188 70 198 46 210 70 220 110 220 150V120H240V280Z'),
-  k => floodlit(k, '#e8404e', '#ffb03a', 'M0 280V120H16V80L26 70 36 80V120H52V190H184V180L200 120V60H204V34H207V60H211V120L226 180H240V280Z') + dot(205.5, 110, 15, '#0b1322') + dot(205.5, 66, 9, '#0b1322'),
-  k => floodlit(k, '#8a78f0', '#ffb03a', 'M0 280V120H24V70H50V160H64V200H178V110H196V50H224V130H240V280Z') + star(30, 48, 17, '#ffd866') + star(210, 40, 13, '#ffd866'),
+  k => floodlit(k, '#e8404e', '#ffb03a', 'M0 280V120H16V80L26 70 36 80V120H52V190H184V180L200 120V60H204V34H207V60H211V120L226 180H240V280Z', dot(205.5, 110, 15, '#0b1322') + dot(205.5, 66, 9, '#0b1322')),
+  k => floodlit(k, '#8a78f0', '#ffb03a', 'M0 280V120H24V70H50V160H64V200H178V110H196V50H224V130H240V280Z', star(30, 48, 17, '#ffd866') + star(210, 40, 13, '#ffd866')),
 ];
 
 // ----------------------------------------------------------------------------------------------- the arcade
 
 const cyan = '#7fd3e3', pink = '#e79ac6', amber = '#f2c879', mint = '#9be3b4', violet = '#c3b6ff';
-/** Skin after midnight: the same tones with the blue of the room in them. */
-const night = (skin: Skin) => skin.map((tone, i) => mix(tone, '#2b2758', [.2, .34, .5, .5, .3][i])) as Skin;
+/** Skin after midnight: the same tones with the blue of the room in them, most of all in the shadows. */
+const night = ({ ramp, lip }: Skin): Skin => ({ ramp: ramp.map((tone, i) => mix(tone, '#2b2758', [.4, .42, .4, .34, .26, .2, .16][i])), lip: mix(lip, '#4a3570', .3) });
 /** A tube of light: a wide faint line under a thin one. */
 const tube = (d: string, colour: string, width = 2, strength = 1) => ink(d, colour, width * 3.6, .16 * strength) + ink(d, colour, width, .92 * strength);
-/** Dark cloth with a lit seam, for a room where only the seams show. */
-const cloak = (k: Paints, d: string, colour: string, rims: Rims) => garment(k, d, colour, rims) + `<g opacity=".25">${edge(k, d, rims, 7)}</g>`;
 
 const arcade: Champion[] = [
   { // Vex: half a head of hair and all of the nerve.
     tilt: 5,
-    face: { skin: night(porcelain), shape: [34, 24, 8, 50], iris: '#7fd3e3', lids: [.34, .26], lashes: true, brow: ['#a85f8c', 3.6, 3.4, 4, 4], nose: 6, mouth: 'smirk', lip: '#c25f92', turn: -2, age: .2 },
-    behind: k => fill('M20 -50C52 -60 66 -20 58 14 54 36 62 48 70 58 48 60 36 46 34 20Z', k.line([[0, '#9a5486'], [1, '#3c2348']])),
-    marks: () => fill('M-30 8H-22V12H-30ZM-26 14H-18V18H-26Z', cyan, .7),
-    body: (k, rims) => cloak(k, chest(98, 4), '#232845', rims) + fill('M101 170C106 200 112 220 120 240 128 220 134 200 139 170Z', k.line([[0, night(porcelain)[1]], [1, night(porcelain)[2]]])) + fill('M101 170H139C136 184 126 190 118 190 110 190 104 184 101 170Z', '#1a1838', .5)
-      + fill('M99 150C84 158 62 168 48 190L66 246 104 288H118C102 246 96 200 99 150ZM141 150C156 158 178 168 192 190L174 246 136 288H122C138 246 144 200 141 150Z', k.line([[0, '#3a4170'], [.5, '#262c4e'], [1, '#141830']]))
-      + tube('M48 190 66 246 104 286M99 154C96 200 102 246 116 284', pink, 1.8) + tube('M192 190 174 246 136 286M141 154C144 200 138 246 124 284', cyan, 1.8)
-      + ink('M102 186C110 194 130 194 138 186', '#141830', 6) + [106, 113, 120, 127, 134].map((x, i) => dot(x, 188 + [0, 3, 4, 3, 0][i], 2, '#c9d6ee')).join('')
-      + pierced('M58 226H62V222H66V218H78V222H82V226H86V238H82V234H78V238H66V234H62V238H58ZM66 224V228H70V224ZM74 224V228H78V224Z', amber),
-    hair: k => {
-      const colour = '#d583b4';
-      return fill('M-34 6C-43 -20 -38 -48 -12 -58L-6 -40C-22 -36 -30 -20 -34 6Z', '#4a2f58') + ink('M-36 -14 -28 -22M-36 -24 -25 -33M-32 -36 -19 -43M-38 -4 -31 -12', pink, 1.1, .45)
-        + fill('M-18 -40C-34 -72 -8 -100 26 -92 62 -84 74 -44 58 -8 52 8 54 24 64 36 42 34 32 16 34 -4 30 -22 16 -34 -18 -40Z', k.line([[0, '#f0b4d6'], [.35, colour], [.7, '#94549a'], [1, '#4a3478']], 0, 0, 1, .8))
-        + strands('M-14 -46C-20 -70 2 -86 26 -80M-4 -42C-6 -62 14 -76 36 -68M12 -36C16 -52 32 -58 46 -48M40 -30C48 -14 44 4 46 18', 'M-10 -43C-16 -64 6 -80 30 -74M4 -39C4 -54 22 -66 42 -58M24 -32C30 -42 42 -42 52 -30M36 -20C42 -4 38 12 48 26', colour, 2)
-        + tube('M-41 18V30M-41 34V38', cyan, 2.2);
+    face: { skin: night(porcelain), shape: [34, 27, 9.5, 51], iris: '#5fa8b8', lids: [.5, .44], shadow: '#6a4a8c', brow: ['#8a4f78', 3, 5, 2, 1.4], nose: 5.9, mouth: [12, 1.1, -.2, 3], lip: '#b0558a', turn: -9, age: .05, bone: .1, lean: .5, brim: [36, 38], cropped: ['#3a2648', .7, 36] },
+    neck: [23, 250], build: 1.08,
+    behind: k => mane(k, [[20, -50, 48, -52, 48, 6, 66, 52], [24, -40, 42, -30, 36, 14, 46, 54], [18, -30, 32, -10, 28, 14, 34, 24]], '#8a4a86', { count: 24, shine: .3, wet: .2 }),
+    marks: () => fill('M-30 9H-23V12H-30ZM-26 14H-19V17H-26Z', cyan, .6),
+    body: (k, rims) => {
+      const left = 'M99 152C84 160 62 170 48 192L66 248 104 290H118C102 248 96 202 99 152Z', right = 'M141 152C156 160 178 170 192 192L174 248 136 290H122C138 248 144 202 141 152Z';
+      return [garment(k, open(98, 4, 250), '#232845', rims, creases(98), .5) + cast(k, left) + cast(k, right) + garment(k, left, '#343b66', [pink], [[58, 196, 92, 268, 6, 1.4], [82, 172, 92, 224, 5, -1]], .8) + garment(k, right, '#343b66', [cyan], [[182, 196, 148, 268, 6, 1.4], [158, 172, 148, 224, 5, -1]], .8),
+        tube('M49 193 67 248 104 288M98 194C99 222 105 256 116 286', pink, .9, .36) + tube('M191 193 173 248 136 288M142 194C141 222 135 256 124 286', cyan, .9, .36)
+        + ink('M98 187C107 197 133 197 142 187', '#10142a', 5) + [103, 111.5, 120, 128.5, 137].map((x, i) => button(k, x, 190 + [0, 3.4, 4.6, 3.4, 0][i], 1.7, '#b4c0d8')).join('') + pierced('M60 228H64V224H68V220H80V224H84V228H88V240H84V236H80V240H68V236H64V240H60ZM68 226V230H72V226ZM76 226V230H80V226Z', amber, .85)];
     },
-    front: (k, rims) => lightCue(k, [34, 304], [62, 14], cyan) + fist(k, 46, 214, night(porcelain), '#2f3560', rims, 7, -1, '#4a5488'),
+    hair: (k, _, at) => buzz(k, at, '#4a2f58', 34, 90) + mane(k, [[-16, -38, -8, -52, 24, -42, 36, 6], [-20, -42, -14, -66, 34, -56, 46, 20], [-22, -46, -26, -84, 42, -78, 56, 36], [-14, -58, -14, -98, 56, -92, 68, 40], [8, -66, 24, -96, 74, -76, 72, 30]], '#b4689a', { count: 96, shine: .4, wet: .42, wild: 2.4 }) + place(...at.solid(-1.75, 2).slice(0, 2) as [number, number], tube('M-1.6 13V21M-1.6 24.4V26', cyan, 1.2)),
+    front: (k, rims) => lightCue(k, [34, 304], [62, 14], cyan) + fist(k, 46, 214, night(porcelain), '#2f3560', rims, 7, -1, '#434c7a'),
   },
   { // DJ Kilo: drops the needle, then the eight.
     tilt: -4,
-    face: { skin: night(brown), shape: [37, 31, 13, 54], iris: '#6a4a30', lids: [.3, .3], brow: ['#1a1428', 5.4, 2.4, 3.4, 3], nose: 9.4, mouth: 'grin', turn: 1, age: .6 },
-    behind: k => [-34, -24, -13, -2, 9, 20, 31].map((a, i) => place(a * .7, -44, `<rect x="-6.5" y="-38" width="13" height="46" rx="6.4" fill="${k.line([[0, '#5a4a78'], [.45, '#352b52'], [1, '#1a1630']])}" stroke="#15122a" stroke-width="1.2"/>` + ink('M-4 -28H4M-4 -20H4M-4 -12H4', '#15122a', 1.2, .6), 1, a * 1.7 + (i % 2) * 4)).join(''),
-    marks: () => pierced('M-37 4C-37 28 -30 53 0 55 30 53 37 28 37 4 33 20 27 25 16 25 7 23 -7 23 -16 25 -27 25 -33 20 -37 4ZM-18 30C-8 26 8 26 19 28 17 44 -15 45 -18 30Z', '#1a1428', .8),
-    body: (k, rims) => cloak(k, chest(118), '#2e2550', rims) + fill('M84 178C70 184 64 196 66 210 88 236 152 236 174 210 176 196 170 184 156 178 146 206 94 206 84 178Z', k.line([[0, '#5a4690'], [.5, '#3d3068'], [1, '#1d1838']])) + tube('M66 210C88 236 152 236 174 210', pink, 1.8)
-      + ink('M104 222V250M136 222V252', amber, 2.6) + place(120, 256, `<rect x="-30" y="-14" width="60" height="38" rx="5" fill="#1a1c34"/>` + tube('M-27 -14H27Q30 -14 30 -11V24H-30V-11Q-30 -14 -27 -14Z', amber, 1.8) + `<rect x="-20" y="-6" width="40" height="15" rx="7" fill="#2c2f52"/>` + dot(-11, 1.5, 5, '#e8ecf6') + dot(11, 1.5, 5, '#e8ecf6') + dot(-11, 1.5, 2, '#1a1c34') + dot(11, 1.5, 2, '#1a1c34')),
-    hair: k => fill('M-37 2C-42 -36 -26 -60 0 -60S42 -36 37 2C36 -12 34 -24 28 -33 16 -42 -16 -42 -28 -33 -34 -24 -36 -12 -37 2Z', k.line([[0, '#4a3d6c'], [.5, '#2a2244'], [1, '#141026']]))
-      + ink('M-45 0C-50 -48 -28 -70 0 -70S50 -48 45 0', '#171a30', 11) + ink('M-46 -4C-49 -48 -28 -72 0 -72S49 -48 46 -4', amber, 2, .9) + ink('M-40 -30C-34 -54 -18 -64 0 -65', '#fff2d2', 2, .4)
-      + [-1, 1].map(s => `<rect x="${s < 0 ? -58 : 38}" y="-16" width="20" height="42" rx="9" fill="${k.line([[0, '#4a4f7c'], [.5, '#2a2e50'], [1, '#15182c']])}"/>` + tube(`M${s * 57} -4V14`, amber, 2.6) + fill(`M${s * 40} -14C${s * 34} -6 ${s * 34} 16 ${s * 40} 24Z`, '#15182c')).join(''),
-    front: (k, rims) => lightCue(k, [226, 300], [204, 16], pink) + fist(k, 214, 216, night(brown), '#3d3068', rims, -5, 1, '#5a4690'),
+    face: { skin: night(brown), shape: [37, 32, 13, 55], iris: '#4a3222', lids: [.38, .38], brow: ['#120e1c', 4.6, 1.8, 2.4, 1.4], nose: 9.8, mouth: [14.6, 1.1, 3, 3, 5], bone: .7, lean: .1, turn: 8, age: .2, stubble: ['#100c1a', .85], cropped: ['#120e1c', .95, 34] },
+    neck: [30, 0], build: 1.05,
+    behind: k => {
+      // Short twisted locks of all lengths, rooted in the crown and pushed up by the band of the headphones.
+      const locks = [[-30, -30, -54, -43], [-28, -36, -55, -58], [-24, -42, -44, -66], [-19, -46, -37, -79], [-13, -48, -23, -81], [-6, -50, -12, -91], [1, -50, 0, -83], [7, -50, 12, -90], [13, -48, 25, -84], [19, -46, 34, -74], [24, -42, 46, -70], [28, -36, 52, -55], [30, -30, 56, -45]], all = locks.map(([x, y, tx, ty]) => `M${x} ${y}Q${n(x + (tx - x) * .3)} ${n(y + (ty - y) * .8)} ${tx} ${ty}`).join('');
+      const turns = locks.flatMap(([x, y, tx, ty]) => [.62, .8, .97].map(t => { const [cx, cy, a] = [x + (tx - x) * (.6 * t * (1 - t) + t * t), y + (ty - y) * (1.6 * t * (1 - t) + t * t), Math.atan2(ty - y, tx - x) + 1]; return `M${run(cx - Math.cos(a) * 4, cy - Math.sin(a) * 4)}q${run(Math.cos(a) * 4 - Math.sin(a) * 2, Math.sin(a) * 4 + Math.cos(a) * 2, Math.cos(a) * 8, Math.sin(a) * 8)}`; })).join('');
+      const again = (d: string, colour: string, width: number, extra = '') => `<use href="${k.shape(d)}" stroke="${colour}" stroke-width="${width}"${extra}/>`;
+      return again(all, '#0c0916', 10) + again(all, '#241c38', 8.4) + again(all, '#51446e', 2.6, ' x="-1.4" y="-.8" opacity=".55"') + again(turns, '#0c0916', 1.3, ' opacity=".8"') + again(turns, '#7a6c9c', .5, ' x="-.5" y="-1.1" opacity=".45"') + fill('M-42 -14C-47 -50 -27 -73 0 -73S47 -50 42 -14Z', '#15101f');
+    },
+    body: (k, rims) => {
+      const cowl = 'M86 178C70 184 64 198 66 212 88 238 152 238 174 212 176 198 170 184 154 178 146 206 94 206 86 178Z', deck = 'M94 242H146Q150 242 150 246V290H90V246Q90 242 94 242Z';
+      return [garment(k, chest(118), '#2c2450', rims, creases(118), .25) + cast(k, cowl) + garment(k, cowl, '#43357a', rims, [[74, 200, 118, 226, 4, 1.4], [166, 200, 124, 228, 4, 1.4], [80, 190, 116, 214, 3, -1]], .3) + cast(k, deck) + garment(k, deck, '#1c1f3a', rims, [], .6),
+        ink('M104 226V244M136 226V244', amber, 1.8, .9) + tube('M94 243H146Q149 243 149 246V288M91 288V246Q91 243 94 243', amber, 1.2) + `<rect x="100" y="250" width="40" height="15" rx="7" fill="#262a4a"/>` + [109, 131].map(x => dot(x, 257.5, 5.4, k.glow([[.3, '#c8d0e0'], [1, '#6a7090']])) + dot(x, 257.5, 2, '#12142a')).join('') + ink('M116 257.5H124', '#6a7090', 3)];
+    },
+    hair: (k, rims, at) => bristle(k, at, '#120e1c', 80, 1.4, beard(15.6, 16), combed, [-37, 8, 74, 50]) + ink('M-43 0C-48 -48 -28 -69 0 -69S48 -48 43 0', '#12142a', 9) + ink('M-45.4 -2C-50 -49 -28 -71.6 0 -71.6S50 -49 45.4 -2', '#6a70a0', 1.4, .7) + ink('M-41 -20C-36 -52 -20 -64 -4 -66.4', '#c8d0e8', 1.6, .35)
+      + [-1, 1].map(s => { const cup = `M${s * 36} -15C${s * 42} -19 ${s * 54} -17 ${s * 56} -6V16C${s * 54} 27 ${s * 42} 28 ${s * 36} 24Z`; return ink(`M${s * 37} -13C${s * 32} -4 ${s * 32} 14 ${s * 37} 22`, '#0e1022', 6) + garment(k, cup, '#343a62', rims, [[s * 48, -12, s * 48, 22, 4, 1]], .7, false) + tube(`M${s * 53} -4V14`, amber, 1.8); }).join(''),
+    front: (k, rims) => lightCue(k, [226, 300], [204, 16], pink) + fist(k, 214, 216, night(brown), '#3a2f64', rims, -5, 1, '#54448a'),
   },
   { // Nova Ray: sees the line before the balls stop rolling.
     tilt: -3,
-    face: { skin: night(tan), shape: [35, 25, 9, 51], iris: '#7fc8a0', lids: [.3, .3], lashes: true, brow: ['#7a8ab0', 3.4, 2.4, 3.4], nose: 6.4, mouth: 'smile', lip: '#c2688a', turn: 2, age: .2 },
-    behind: k => fill('M-44 40C-54 -40 -34 -72 0 -72S54 -40 44 40L30 48C24 40 -24 40 -30 48Z', k.line([[0, '#6a78a8'], [.5, '#3a4470'], [1, '#1c2240']])),
-    body: (k, rims) => cloak(k, chest(98, 4), '#7d87ad', rims) + fill('M94 172C106 184 134 184 146 172L152 200C136 214 104 214 88 200Z', k.line([[0, '#4a5488'], [1, '#1c2240']])) + tube('M88 200C104 214 136 214 152 200', mint, 1.8) + tube('M120 208V284', mint, 1.6)
-      + fill('M22 240C40 226 62 214 88 204L106 222C80 236 58 256 46 284H22Z', '#2a3054', .85) + tube('M46 284C58 256 80 236 106 222', mint, 1.5, .8) + star(166, 238, 12, mint) + star(166, 238, 6, '#2a3054'),
-    hair: k => {
-      const colour = '#a9b6dc', paint = k.line([[0, '#8e9cc8'], [.28, '#dfe6f8'], [.55, colour], [1, '#4f5b8c']], 0, 0, 1, .3);
-      return fill('M-36 -20C-50 0 -46 30 -42 46 -34 48 -28 44 -28 36 -34 20 -36 4 -33 -16ZM36 -20C50 0 46 30 42 46 34 48 28 44 28 36 34 20 36 4 33 -16Z', paint)
-        + fill('M-37 -16C-50 -44 -30 -74 0 -74S50 -44 37 -16C20 -22 -20 -22 -37 -16Z', paint) + strands('M-26 -22C-32 -46 -20 -62 -4 -68M-10 -24C-14 -46 -6 -60 4 -68M22 -24C28 -42 20 -58 8 -66M-39 6C-39 20 -38 30 -36 42', 'M-18 -23C-24 -46 -12 -62 0 -68M6 -24C8 -46 6 -58 2 -68M30 -21C38 -40 28 -58 12 -68M38 4C41 20 40 32 38 42', colour, 1.6)
-        + fill('M-42 -11C-20 -17 20 -17 42 -11L40 11C24 15 10 12 0 7 -10 12 -24 15 -40 11Z', k.line([[0, mint, .5], [.5, '#4a9a86', .26], [1, mint, .42]])) + tube('M-42 -11C-20 -17 20 -17 42 -11L40 11C24 15 10 12 0 7 -10 12 -24 15 -40 11Z', mint, 1.6) + ink('M-34 5 -22 -10M-28 8 -16 -9', '#eefaf4', 2, .5)
-        + fill('M-48 -13H-39V13H-48ZM39 -13H48V13H39Z', '#2a3054') + tube('M-43.5 -6V6M43.5 -6V6', mint, 2);
+    face: { skin: night(tan), shape: [35, 28.5, 11.5, 51], iris: '#5fa080', lids: [.38, .38], shadow: '#4a4a78', brow: ['#66749a', 2.6, 1.8, 2.4], nose: 6.2, mouth: [14, 1.1, 3, 3.4, 4.4], lip: '#a85a80', turn: 9, age: .05, bone: .1, lean: .1, brim: [36, 36] },
+    neck: [24, 0], build: 1.08,
+    behind: () => fill('M-42 38C-50 -40 -32 -68 0 -68S50 -40 42 38C34 46 24 40 20 34H-20C-26 42 -36 46 -42 38Z', '#2a3258'),
+    body: (k, rims) => {
+      const d = chest(98, 4), collar = 'M94 174C106 186 134 186 146 174L152 202C136 217 104 217 88 202Z', sash = 'M22 290V242C40 228 62 216 88 206L106 224C80 238 58 258 46 290Z';
+      return [garment(k, d, '#7680a4', rims, creases(98).slice(4), .7) + cast(k, sash) + garment(k, sash, '#2a3054', rims, [[30, 262, 84, 218, 4, 1]], .4) + cast(k, collar) + garment(k, collar, '#3c4676', rims, [[96, 194, 142, 198, 3, 1]], .5, false),
+        tube('M88 202C104 217 136 217 152 202', mint, 1.2) + tube('M120 214V286', mint, 1) + tube('M46 288C58 258 80 238 106 224', mint, 1, .8) + star(166, 240, 11, mint) + star(166, 240, 6, '#2a3054')];
     },
-    front: (k, rims) => lightCue(k, [-14, 282], [262, 196], mint) + fist(k, 66, 257, night(tan), '#7d87ad', rims, 72, 1, '#dfe6f8') + fist(k, 190, 219, night(tan), '#5f6a96', rims, -104, -1, '#a9b6dc'),
+    hair: k => {
+      const colour = '#8f9cc4', glass = 'M-42 -10C-20 -16 20 -16 42 -10L40 11C24 15 10 12 1 7 -9 12 -24 15 -40 11Z';
+      return mane(k, [[0, -60, -26, -44, -34, -20, -29, 40], [0, -64, -38, -62, -45, -20, -36, 44], [0, -68, -46, -72, -52, -10, -43, 42]], colour, { count: 15, shine: .42, wet: .6, wild: 1.2 }) + mane(k, [[0, -60, 26, -44, 34, -20, 29, 40], [0, -64, 38, -62, 45, -20, 36, 44], [0, -68, 46, -72, 52, -10, 43, 42]], colour, { count: 15, seed: 8, shine: .42, wet: .5, wild: 1.2 })
+        + mane(k, [[-6, -66, -34, -54, -36, -36, -35, -18], [-4, -66, -16, -50, -17, -34, -16, -19], [2, -66, 2, -50, 2, -34, 2, -20], [6, -66, 18, -50, 19, -34, 18, -19], [8, -66, 36, -54, 37, -36, 36, -18]], colour, { count: 28, seed: 5, shine: .5, wet: .7, wild: 1 })
+        + place(1, 3, ink(glass, '#0e1022', 3, .35)) + fill(glass, k.line([[0, mint, .42], [.45, '#4a9a86', .2], [1, mint, .34]])) + tube(glass, mint, 1.1) + fill('M-34 9-20 -12H-12L-24 11ZM-9 6 1 -13H4L-5 8Z', '#eefaf4', .2)
+        + [-1, 1].map(s => fill(`M${s * 39} -12H${s * 47}V13H${s * 39}Z`, k.line([[0, '#4a5488'], [1, '#161b36']])) + tube(`M${s * 43.5} -5V6`, mint, 1.4)).join('');
+    },
+    front: (k, rims) => lightCue(k, [-14, 282], [262, 196], mint) + fist(k, 66, 257, night(tan), '#7680a4', rims, 72, 1, '#aab4d0') + fist(k, 190, 219, night(tan), '#5f6a96', rims, -104, -1, '#8f9cc4'),
   },
   { // Glitch: nobody has seen the face. The mask is having a good time.
     tilt: 4,
-    face: { skin: night(fair), shape: [36, 28, 12, 52], iris: cyan, lids: [0, 0], brow: ['#000000', 1, 0, 0], nose: 7, mouth: 'set' },
-    behind: k => fill('M-54 60C-66 -10 -58 -84 4 -88 62 -84 66 -10 54 60Z', k.line([[0, '#4d4488'], [.45, '#342d62'], [1, '#17142e']])),
-    body: (k, rims) => cloak(k, chest(112), '#342d62', rims) + fill('M70 186C64 206 88 238 120 240 152 238 176 206 170 186 158 210 82 210 70 186Z', '#211c42') + tube('M98 226V262M142 226V256', violet, 2.2) + dot(98, 266, 3.4, violet) + dot(142, 260, 3.4, violet)
-      + [[30, 236, 30, cyan], [38, 243, 16, pink], [176, 228, 34, pink], [186, 236, 22, cyan], [70, 262, 20, violet], [150, 270, 30, cyan]].map(([x, y, w, c]) => `<rect x="${x}" y="${y}" width="${w}" height="3.4" fill="${c}" opacity=".7"/>`).join(''),
+    face: { skin: night(fair), shape: [36, 28, 12, 52], iris: cyan, lids: [0, 0], brow: ['#0c0a16', 1, 0, 0], nose: 7, mouth: [10, 1, 0, 0] },
+    neck: [20, 0],
+    behind: k => fill('M-54 60C-66 -10 -58 -84 4 -88 62 -84 66 -10 54 60Z', k.line([[0, '#2e2856'], [1, '#100e22']])),
+    body: (k, rims) => {
+      const yoke = 'M70 186C64 206 88 238 120 240 152 238 176 206 170 186 158 210 82 210 70 186Z';
+      return [garment(k, chest(112), '#322b5e', rims, [...creases(112), [92, 240, 70, 288, 5, 1], [150, 240, 168, 288, 5, 1]]) + cast(k, yoke) + garment(k, yoke, '#2a244e', rims, [[78, 206, 118, 232, 5, 1.2], [162, 206, 122, 234, 5, 1.2]]),
+        [98, 142].map((x, i) => ink(`M${x} 226C${x + 2} 240 ${x - 2} 250 ${x} ${264 - i * 6}`, '#0c0a1a', 3.4, .5) + ink(`M${x} 226C${x + 2} 240 ${x - 2} 250 ${x} ${264 - i * 6}`, violet, 1.6) + button(k, x, 267 - i * 6, 2.8, violet)).join('')
+        + [[30, 236, 30, cyan], [38, 243, 16, pink], [176, 228, 34, pink], [186, 236, 22, cyan], [70, 262, 20, violet], [150, 270, 30, cyan]].map(([x, y, w, c]) => `<rect x="${x}" y="${y}" width="${w}" height="2.4" fill="${c}" opacity=".55"/>`).join('')];
+    },
     mask: (k, rims) => {
       const shell = 'M-38 -34C-26 -46 26 -46 38 -34 42 -8 40 20 28 42 18 54 -18 54 -28 42 -40 20 -42 -8 -38 -34Z';
-      const pixels = (rows: string[], x: number, y: number, size: number) => rows.map((row, j) => [...row].map((cell, i) => cell === '#' ? `M${n(x + i * size)} ${n(y + j * size)}h${size - .7}v${size - .7}h${.7 - size}Z` : '').join('')).join('');
-      const grin = pixels(['#..........#', '##.#.##.#.##', '.##########.', '..#.##.##...'], -25.2, 16, 4.2);
+      const pixels = (rows: string[], x: number, y: number, size: number) => rows.map((row, j) => [...row].map((cell, i) => cell === '#' ? `M${run(x + i * size, y + j * size)}h${size - .7}v${size - .7}h${n(.7 - size)}Z` : '').join('')).join('');
+      const smile = pixels(['#..........#', '##.#.##.#.##', '.##########.', '..#.##.##...'], -25.2, 16, 4.2);
       const sight = pixels(['#...#', '.#.#.', '..#..', '.#.#.', '#...#'], -29, -19, 4.6) + pixels(['#####', '#...#', '#.#.#', '#...#', '#####'], 6, -19, 4.6);
-      return fill(shell, k.line([[0, '#3a4070'], [.3, '#1c2040'], [1, '#0f1226']], 0, 0, 1, .7)) + `<g clip-path="${k.clip(shell)}">` + ink('M-40 -30H40M-40 -24H40M-40 -18H40M-40 -12H40M-40 -6H40M-40 0H40M-40 6H40M-40 12H40M-40 18H40M-40 24H40M-40 30H40M-40 36H40M-40 42H40', '#8a94d0', .8, .16) + '</g>'
-        + place(-2.6, .8, fill(sight + grin, pink, .75)) + place(2.6, -.8, fill(sight + grin, '#5fb6cc', .8)) + fill(sight + grin, '#eef4fb')
-        + edge(k, shell, rims, 3) + ink('M-26 -34C-14 -39 4 -39 14 -37', '#dfe6ff', 2.6, .4)
-        + `<g>${[[-52, -8, 24, 5, cyan], [30, -28, 26, 4, pink], [34, 22, 22, 5, cyan], [-56, 28, 26, 4, pink]].map(([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity=".85"/>`).join('')}</g>`;
+      // Curved glass: the light of the face behind it, the lamp in front of it.
+      return fill(shell, k.glow([[0, '#262c54'], [.6, '#141832'], [1, '#090b18']], .42, .4, .75)) + `<g clip-path="${k.clip(shell)}">` + oval(-14, -6, 26, 20, k.glow([[0, pink, .3], [1, pink, 0]])) + oval(16, 24, 26, 18, k.glow([[0, cyan, .26], [1, cyan, 0]]))
+        + ink('M-40 -30H40M-40 -24H40M-40 -18H40M-40 -12H40M-40 -6H40M-40 0H40M-40 6H40M-40 12H40M-40 18H40M-40 24H40M-40 30H40M-40 36H40M-40 42H40', '#8a94d0', .7, .13) + '</g>'
+        + k.soft(fill(sight + smile, '#c8b4e8', .8), 2, [-44, -30, 88, 72]) + place(-1.6, .5, fill(smile, pink, .75)) + place(1.6, -.5, fill(sight, '#5fb6cc', .8)) + fill(sight + smile, '#e6ecf4') + edge(k, shell, rims)
+        + fill('M-31 -35C-14 -42 10 -42 24 -37 6 -36 -20 -30 -34 -14Z', '#dfe6ff', .16) + [[-50, -8, 20, 3.4, cyan], [32, -28, 22, 3, pink], [34, 22, 18, 3.4, cyan], [-52, 28, 20, 3, pink]].map(([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" opacity=".6"/>`).join('');
     },
     hair: (k, rims) => {
       const hood = 'M-54 62C-70 -6 -60 -86 4 -90 64 -86 70 -6 54 62 44 58 34 54 28 48 44 24 48 -14 38 -36 22 -52 -22 -52 -38 -36 -48 -14 -44 24 -28 48 -34 54 -44 58 -54 62Z';
-      return fill(hood, k.line([[0, '#5a509c'], [.3, '#4a4186'], [.6, '#2f2958'], [1, '#17142e']], 0, 0, 1, .4)) + edge(k, hood, rims, 3) + tube('M-29 49C-45 24 -49 -14 -39 -37 -22 -53 22 -53 39 -37 49 -14 45 24 29 49', violet, 1.6)
-        + ink('M4 -88V-54M-34 -70C-30 -62 -26 -56 -24 -52M42 -70C38 -62 34 -56 32 -50', '#17142e', 2, .7);
+      return ink('M-29 49C-45 24 -49 -14 -39 -37 -22 -53 22 -53 39 -37 49 -14 45 24 29 49', '#07060f', 7, .5) + garment(k, hood, '#443b7a', rims, [[4, -88, 2, -54, 4, -1.2], [-36, -72, -26, -48, 5, 1.2], [44, -70, 32, -46, 5, 1.2], [-58, -30, -46, 20, 5, 1], [58, -30, 47, 22, 5, 1], [-52, 40, -36, 22, 4, -1], [52, 40, 38, 24, 4, -1]], .3, false)
+        + tube('M-29 49C-45 24 -49 -14 -39 -37 -22 -53 22 -53 39 -37 49 -14 45 24 29 49', violet, 1.1);
     },
-    front: (k, rims) => lightCue(k, [212, 304], [224, 22], violet) + fist(k, 214, 218, ['#5a6296', '#363c66', '#1e2240', '#0f1226', '#0f1226'], '#342d62', rims, 2, 1, '#5a509c'),
+    front: (k, rims) => lightCue(k, [212, 304], [224, 22], violet) + fist(k, 214, 218, glove('#363c66'), '#322b5e', rims, 2, 1, '#544a90', true),
   },
   { // The Operator: runs the building, the scoreboard and, some nights, the player.
-    face: { skin: night(fair), shape: [35, 28, 11, 56], iris: '#c99a50', lids: [.42, .42], brow: ['#6a6486', 4.4, 5, 2.6], nose: 7.6, mouth: 'set', turn: 0, age: 1 },
-    back: () => [56, 74, 92].map((r, i) => `<circle cx="120" cy="108" r="${r}" fill="none" stroke="${[amber, violet, amber][i]}" stroke-width="${[2.4, 1.4, 1.8][i]}" stroke-dasharray="${['74 14', '4 9', '110 34'][i]}" opacity="${[.85, .6, .5][i]}" transform="rotate(${[-20, 0, 60][i]} 120 108)"/>`).join(''),
-    body: (k, rims) => cloak(k, chest(114, -6), '#1d2038', rims) + fill('M100 172 120 210 140 172 150 200 120 286 90 200Z', '#5b628c') + fill('M113 200H127L124 216 132 268 120 286 108 268 116 216Z', k.line([[0, '#d6a858'], [.5, '#a87c3a'], [1, '#5c4226']])) + fill('M112 196H128L125 210H115Z', '#c2964c')
-      + fill('M97 128C78 142 60 162 54 190L76 238 112 286H118C100 246 90 196 97 128ZM143 128C162 142 180 162 186 190L164 238 128 286H122C140 246 150 196 143 128Z', k.line([[0, '#3c4270'], [.5, '#262a4a'], [1, '#12152a']])) + tube('M97 130C78 143 60 163 54 190L76 238 112 284M143 130C162 143 180 163 186 190L164 238 128 284', amber, 1.7)
-      + tube('M30 284V246L46 230V214M210 284V246L194 230V214M44 284V256L58 242', violet, 1.4, .7) + dot(46, 212, 3, violet) + dot(194, 212, 3, violet),
-    marks: () => tube('M-34 -26H-24L-18 -34V-44M-36 -14H-30M20 -48V-36L28 -28H36', amber, 1.3, .9) + dot(-18, -45, 1.8, amber) + dot(20, -49, 1.8, amber),
-    hair: k => fill('M-30 -40C-20 -54 14 -56 26 -44 14 -49 -16 -48 -30 -40Z', '#fff', .12)
-      + `<circle cx="17" cy="0" r="13.5" fill="${k.glow([[0, amber, .5], [.7, '#c08a3c', .3], [1, amber, .14]])}"/>` + tube('M3.5 0A13.5 13.5 0 1 1 30.5 0 13.5 13.5 0 1 1 3.5 0M17 -13.5V-8M17 13.5V8M30.5 0H25', amber, 1.8) + ink('M30 -4 39 -7M3.5 -2 -1 -3', amber, 1.8)
-      + `<rect x="-45" y="-9" width="11" height="24" rx="5" fill="#262a4a"/>` + tube('M-39.5 -3V9', cyan, 2) + ink('M-40 13C-40 32 -32 42 -18 42', '#4a5080', 3) + dot(-16, 41.6, 3.6, '#262a4a') + dot(-16, 41.6, 1.7, cyan),
-    front: (k, rims) => lightCue(k, [30, 304], [22, 20], amber) + fist(k, 27, 226, ['#4a4f7c', '#2e3358', '#191c36', '#0c0e1e', '#0c0e1e'], '#262a4a', rims, -2, -1, '#3c4270'),
+    face: { skin: night(fair), shape: [35, 29, 11, 57], iris: '#a87e40', lids: [.5, .5], brow: ['#4a4560', 3.6, 3.6, 1.8], nose: 8, mouth: [11.8, .6, -.4, -.2], turn: -6, nod: 4, bone: .9, lean: 1, age: .8 },
+    neck: [28, 0], build: 1.05,
+    back: () => [56, 74, 92].map((r, i) => `<circle cx="120" cy="108" r="${r}" stroke="${[amber, violet, amber][i]}" stroke-width="${[1.6, 1, 1.2][i]}" stroke-dasharray="${['74 14', '4 9', '110 34'][i]}" opacity="${[.7, .5, .4][i]}" transform="rotate(${[-20, 0, 60][i]} 120 108)"/>`).join(''),
+    body: (k, rims) => {
+      const left = 'M97 142C80 152 62 170 56 194L77 242 112 290H118C100 250 92 202 97 142Z', right = 'M143 142C160 152 178 170 184 194L163 242 128 290H122C140 250 148 202 143 142Z', tie = 'M112 198H128L124.4 212 132 270 120 290 108 270 115.6 212Z';
+      return [garment(k, chest(114, -4), '#1d2038', rims, creases(114), .3) + garment(k, 'M98 174 120 206 142 174 152 202 120 290 88 202Z', '#5b628c', rims, [[96, 186, 116, 206, 3, 1], [144, 186, 124, 206, 3, 1]], .3) + cast(k, tie) + garment(k, tie, '#a07838', rims, [[114, 200, 126, 212, 2.4, 1], [118, 216, 114, 276, 3, 1]], .8)
+        + cast(k, left) + cast(k, right) + garment(k, left, '#2c3156', [amber], [[66, 196, 98, 262, 6, 1.4]], .6) + garment(k, right, '#2c3156', [amber], [[174, 196, 142, 262, 6, 1.4]], .6),
+        tube('M57 194 78 242 112 288M183 194 162 242 128 288', amber, .9, .36) + tube('M30 284V246L46 230V214M210 284V246L194 230V214M44 284V256L58 242', violet, 1, .7) + dot(46, 212, 2.2, violet) + dot(194, 212, 2.2, violet)];
+    },
+    marks: () => tube('M-34 -24H-25L-18 -33V-44M-35 -14H-30M18 -48V-37L26 -29H34', amber, .9, .8) + dot(-18, -45, 1.4, amber) + dot(18, -49, 1.4, amber),
+    hair: (k, _, at) => {
+      const [x, y] = at.spot(15, .6), ring = `M${run(x - 13, y)}A13 13 0 1 1 ${run(x + 13, y)}A13 13 0 1 1 ${run(x - 13, y)}Z`;
+      return fill(ring, k.glow([[0, amber, .26], [.75, '#c08a3c', .2], [1, amber, .4]])) + ink(ring, '#0c0a16', 3, .4) + tube(ring + `M${run(x, y - 13)}v5M${run(x, y + 13)}v-5M${run(x + 13, y)}h-5`, amber, 1.2) + ink(`M${run(x + 12, y - 4)}L37 -6`, amber, 1.2)
+        + `<rect x="-43" y="-8" width="10" height="23" rx="5" fill="${k.line([[0, '#4a5080'], [1, '#161a34']])}"/>` + tube('M-38.4 -3V9', cyan, 1.4) + ink('M-38 14C-38 32 -31 42 -17 42.6', '#12142a', 3) + ink('M-38.6 14C-38.6 32 -31 41 -17 41.8', '#6a70a0', .8, .8) + dot(-15, 42, 3.4, '#1c2040') + dot(-15, 42, 1.4, cyan);
+    },
+    front: (k, rims) => lightCue(k, [30, 304], [22, 20], amber) + fist(k, 27, 226, glove('#2e3358'), '#262a4a', rims, -2, -1, '#3c4270', true),
   },
 ];
 
 /** The arcade's cue: a dark stick with a tube of light for a shaft. */
 function lightCue(k: Paints, from: number[], to: number[], colour: string) {
-  const part = (share: number) => `${n(from[0] + (to[0] - from[0]) * share)} ${n(from[1] + (to[1] - from[1]) * share)}`;
-  return cue(k, from, to, '#3a4068', '#14172a', colour, 6) + tube(`M${part(.4)}L${part(.93)}`, colour, 2.6) + ink(`M${part(.42)}L${part(.9)}`, '#eef4fb', 1, .8);
+  const part = (share: number) => run(from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share);
+  return cue(k, from, to, '#3a4068', '#14172a', colour, 5) + tube(`M${part(.4)}L${part(.93)}`, colour, 2) + ink(`M${part(.42)}L${part(.9)}`, '#eef4fb', .8, .8);
 }
 
-/** A district after dark: a horizon, a floor of light, and its landmark drawn in tubes. */
+/** A district after dark, out of focus: a horizon, a floor of light, and its landmark drawn in tubes. */
 function district(k: Paints, colour: string, dusk: string, landmark: string) {
-  return fill('M0 0H240V280H0Z', k.line([[0, '#10132a'], [.55, mix(dusk, '#14172e', .45)], [.72, mix(dusk, '#14172e', .15)], [1, '#0e1022']], 0, 0, 0, 1))
+  return k.soft(fill('M-10 -10H250V290H-10Z', k.line([[0, '#10132a'], [.55, mix(dusk, '#14172e', .45)], [.72, mix(dusk, '#14172e', .15)], [1, '#0e1022']], 0, 0, 0, 1))
     + dot(120, 96, 78, k.line([[0, mix(colour, dusk, .35), .5], [1, dusk, .1]], 0, 0, 0, 1)) + ink('M40 100H200M44 114H196M50 128H190M60 142H180', '#14172e', 3, .8)
-    + landmark + fill('M0 196H240V280H0Z', '#11142a') + ink('M0 196H240M0 210H240M0 230H240M0 258H240M120 196-60 280M120 196 0 280M120 196 60 280M120 196V280M120 196 180 280M120 196 240 280M120 196 300 280', mix(colour, '#1a1e3c', .5), 1.3, .8)
-    + fill('M0 0H240V280H0Z', k.glow([[0, '#0b0d1c', 0], [.65, '#0b0d1c', 0], [1, '#0b0d1c', .7]], .5, .42, .8));
+    + landmark + fill('M-10 196H250V290H-10Z', '#11142a') + ink('M0 196H240M0 210H240M0 230H240M0 258H240M120 196-60 280M120 196 0 280M120 196 60 280M120 196V280M120 196 180 280M120 196 240 280M120 196 300 280', mix(colour, '#1a1e3c', .5), 1.3, .8), 1.7, [-10, -10, 260, 300], true)
+    + fill('M0 0H240V280H0Z', k.glow([[.5, '#0b0d1c', 0], [1, '#0b0d1c', .75]], .5, .42, .8));
 }
 const districts: ((k: Paints) => string)[] = [
   k => district(k, pink, '#54346c', tube('M36 28A52 52 0 1 1 35.9 28M36 80 20 196M36 80 52 196M36 28V132M-16 80H88M0 43 73 117M73 43 0 117', cyan, 1.8, .7) + [[36, 28], [88, 80], [73, 43], [73, 117], [0, 43], [0, 117]].map(([x, y]) => `<rect x="${x - 6}" y="${y - 4}" width="12" height="9" rx="3" fill="#171b2e" stroke="${amber}" stroke-width="1.6"/>`).join('') + tube('M176 40H188V28H212V40H224V64H212V52H188V64H176Z', amber, 1.8, .7)),
@@ -571,6 +1137,7 @@ const districts: ((k: Paints) => string)[] = [
   k => district(k, violet, '#2c4478', tube('M10 196V70H46V196M46 196V112H70V196M176 196V96H200V196M200 196V52H232V196M216 52V28', violet, 1.8, .7) + ink('M18 86H38M18 104H38M18 122H38M54 126H62M184 112H192M208 70H224M208 90H224M208 110H224M54 146H62M184 134H192', cyan, 2.4, .5) + tube('M20 40 44 28 68 40 44 52ZM44 28V52', pink, 1.6, .6)),
   k => district(k, amber, '#3a3a80', [6, 34, 182, 210].map((x, i) => `<rect x="${x}" y="${[70, 40, 48, 84][i]}" width="24" height="160" fill="#171b34"/>` + tube(`M${x} 196V${[70, 40, 48, 84][i]}H${x + 24}V196`, i % 2 ? amber : violet, 1.6, .7) + [0, 1, 2, 3, 4].map(j => dot(x + 7, 100 + j * 18, 2.2, (i + j) % 3 ? amber : cyan, .8) + ink(`M${x + 13} ${100 + j * 18}H${x + 19}`, violet, 1.8, .6)).join('')).join('')),
 ];
+
 
 // ----------------------------------------------------------------------------------------------- Toon Town
 
@@ -680,30 +1247,43 @@ const painted: Record<Exclude<Experience, 'cartoon'>, { cast: Champion[]; rooms:
 const worldOf = (world: Experience): Experience => world === 'cartoon' || Object.keys(painted).includes(world) ? world : 'premium';
 const seat = (boss: number) => Math.min(4, Math.max(0, Math.trunc(boss) || 0));
 
-/** One champion in their own room. */
+/** One champion in their own room. A small picture is all head, so it leaves out what the hands are doing. */
 function character(k: Paints, world: Experience, boss: number) {
   if (world === 'cartoon') return inked(towns[boss](k) + toons[boss](k).join(''));
   const { cast, rooms, lights } = painted[world];
-  return rooms[boss](k) + figure(k, cast[boss], lights[boss]);
+  return rooms[boss](k) + figure(k, k.detail === 'small' ? bare(cast[boss]) : cast[boss], lights[boss]);
 }
+const bare = (who: Champion): Champion => ({ ...who, back: undefined, front: undefined });
 
 /** The finished picture. The arcade has no pure white or black in it, not even in an eye. */
 const frame = (k: Paints, world: Experience, box: string, body: string, attributes = '') => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${attributes} aria-hidden="true">${k.defs()}${body}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"${attributes} fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k.defs()}${body}</svg>`;
   return world === 'neon' ? svg.replace(/#fff(fff)?(?=")/g, '#eef2f8').replace(/#000(000)?(?=")/g, '#0b0d18') : svg;
 };
 
-/** A champion's portrait: a bust on its own backdrop, for the ladder and the introduction. */
-export function bossPortrait(world: Experience, boss: number, uid: string): string {
-  const w = worldOf(world), b = seat(boss), k = paints(`${uid}-p${b}`);
-  return frame(k, w, '0 0 240 280', character(k, w, b) + (w === 'cartoon' ? '' : fill('M0 190H240V280H0Z', k.line([[0, '#0a0810', 0], [1, '#0a0810', .6]], 0, 0, 0, 1))));
+/** Modelling a head takes a moment, so each picture is made once; after that only the ids are new. */
+const finished = new Map<string, string>();
+function once(name: string, uid: string, make: () => string) {
+  if (!finished.has(name)) finished.set(name, make());
+  return finished.get(name)!.split('~').join(uid);
 }
 
-/** The same champion cropped to the head, for the scoreboard. */
-export function bossFace(world: Experience, boss: number, uid: string): string {
-  const w = worldOf(world), b = seat(boss), k = paints(`${uid}-f${b}`);
-  const [x, y, size] = w === 'cartoon' ? [[40, 38, 160], [14, 24, 204], [22, 8, 196], [36, 36, 168], [18, 10, 204]][b] : [50, 34, 142];
-  return frame(k, w, '0 0 100 100', `<g transform="scale(${(100 / size).toFixed(4)}) translate(${-x} ${-y})">${character(k, w, b)}</g>`);
+/** A champion's portrait: a bust on its own backdrop, for the ladder and the introduction. */
+export function bossPortrait(world: Experience, boss: number, uid: string): string {
+  const w = worldOf(world), b = seat(boss);
+  return marked(once(`${w} ${b}`, `${uid}-p${b}`, () => {
+    const k = paints('~');
+    return frame(k, w, '0 0 240 280', character(k, w, b) + (w === 'cartoon' ? '' : fill('M0 190H240V280H0Z', k.line([[0, '#0a0810', 0], [1, '#0a0810', .6]], 0, 0, 0, 1))));
+  }), rivalKey(w, b), 'portrait');
+}
+
+/** The same champion cropped to the head, for the scoreboard. A large circle asks for the sculpture made for it. */
+export function bossFace(world: Experience, boss: number, uid: string, use: Use = 'face'): string {
+  const w = worldOf(world), b = seat(boss);
+  return marked(once(`${w} ${b} face`, `${uid}-f${b}`, () => {
+    const k = paints('~', 'small'), [x, y, size] = w === 'cartoon' ? [[40, 38, 160], [14, 24, 204], [22, 8, 196], [36, 36, 168], [18, 10, 204]][b] : [48, 32, 144];
+    return frame(k, w, '0 0 100 100', `<g transform="scale(${(100 / size).toFixed(4)}) translate(${-x} ${-y})">${character(k, w, b)}</g>`);
+  }), rivalKey(w, b), use);
 }
 
 /** A jagged line from one point to another; the teeth are the same every time. */
@@ -711,57 +1291,88 @@ function bolt(from: number[], to: number[], jag: number) {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]], reach = Math.hypot(dx, dy);
   return 'M' + [0, .8, -.6, 1, -.9, .5, 0].map((side, i) => `${n(from[0] + dx * i / 6 - dy / reach * side * jag)} ${n(from[1] + dy * i / 6 + dx / reach * side * jag)}`).join('L');
 }
+/** Lightning: every stretch breaks in two, a little less each time, and now and then throws off a branch. */
+function lightning(from: number[], to: number[], stray: number, seed: number) {
+  const roll = dice(seed);
+  let points = [from, to], branches = '';
+  for (let round = 0, wide = stray; round < 5; round++, wide *= .54) points = points.flatMap((point, i) => {
+    if (!i) return [point];
+    const [ax, ay] = points[i - 1], [bx, by] = point, reach = Math.hypot(bx - ax, by - ay) || 1, off = (roll() - .5) * 2 * wide, mid = [(ax + bx) / 2 - (by - ay) / reach * off, (ay + by) / 2 + (bx - ax) / reach * off];
+    if (round === 3 && roll() > .5) branches += `M${run(...mid)}l${run((bx - ax) * .9 - (by - ay) * (roll() - .5) * 2.4, (by - ay) * .9 + (bx - ax) * (roll() - .5) * 2.4)}l${run((bx - ax) * .6, (by - ay) * .8)}`;
+    return [mid, point];
+  });
+  return [`M${points.map(([x, y]) => run(x, y)).join('L')}`, branches];
+}
 
 /** Who meets on each world's poster, the light on either side, the cloth, the rail and the colours of the balls. */
-const bouts: Record<Experience, { pair: [number, number]; sleeves: [string, string]; skins: [Skin, Skin]; dark: string; sides: [string, string]; spark: string; cloth: string; rail: string; balls: string[] }> = {
-  premium: { pair: [1, 4], sleeves: ['#1c1a24', '#7a1a34'], skins: [fair, fair], dark: '#120a0c', sides: ['#1f5a78', '#c4702a'], spark: '#ffe9b0', cloth: '#1f6f5c', rail: '#5a3420', balls: ['#e8b93a', '#b8323c', '#2a5fa8', '#6a3a8a', '#d9702a'] },
-  cartoon: { pair: [2, 4], sleeves: ['#8c4a2f', '#ff9233'], skins: [fair, fair], dark: '#33298a', sides: ['#f0568c', '#8a63f5'], spark: '#ffe066', cloth: '#37b264', rail: '#f59e2e', balls: ['#ffd23f', '#ff4d5e', '#3b8cf0', '#9a5cf0', '#ff9233'] },
-  neon: { pair: [0, 3], sleeves: ['#2f3560', '#342d62'], skins: [night(porcelain), ['#5a6296', '#363c66', '#1e2240', '#0f1226', '#0f1226']], dark: '#0d0f1c', sides: ['#9a4a82', '#3a7f96'], spark: '#d8ecf6', cloth: '#1f5560', rail: '#1b2036', balls: ['#e8c45c', '#e0606c', '#5b8fe0', '#9a78d8', '#e8955a'] },
-  arena: { pair: [1, 4], sleeves: ['#1f6fc4', '#22202c'], skins: [tan, tan], dark: '#070b14', sides: ['#1f6fc4', '#6a4fd0'], spark: '#eaf6ff', cloth: '#1873be', rail: '#1c222c', balls: ['#f5c400', '#d62828', '#1f8a4a', '#6a2fa0', '#f07a1a'] },
+interface Bout { pair: [number, number]; sleeves: [string, string]; dark: string; sides: [string, string]; spark: string; cloth: string; rail: string; balls: string[] }
+const bouts: Record<Experience, Bout> = {
+  premium: { pair: [1, 4], sleeves: ['#25222e', '#681830'], dark: '#120a0c', sides: ['#1f5a78', '#c4702a'], spark: '#ffe9b0', cloth: '#1f6f5c', rail: '#5a3420', balls: ['#d8a832', '#a02a34', '#24548c', '#5c3478', '#c06426'] },
+  cartoon: { pair: [2, 4], sleeves: ['#8c4a2f', '#ff9233'], dark: '#33298a', sides: ['#f0568c', '#8a63f5'], spark: '#ffe066', cloth: '#37b264', rail: '#f59e2e', balls: ['#ffd23f', '#ff4d5e', '#3b8cf0', '#9a5cf0', '#ff9233'] },
+  neon: { pair: [0, 3], sleeves: ['#2f3560', '#322b5e'], dark: '#0d0f1c', sides: ['#9a4a82', '#3a7f96'], spark: '#d8ecf6', cloth: '#1f5560', rail: '#1b2036', balls: ['#e8c45c', '#e0606c', '#5b8fe0', '#9a78d8', '#e8955a'] },
+  arena: { pair: [1, 4], sleeves: ['#1d5fa8', '#26242e'], dark: '#070b14', sides: ['#1f6fc4', '#6a4fd0'], spark: '#eaf6ff', cloth: '#1873be', rail: '#1c222c', balls: ['#e8b810', '#c02828', '#1c7a42', '#5f2a90', '#d86c18'] },
 };
+/** Where the two cues meet, the balls the clash throws up (x, y, size, colour) and those still on the cloth. */
+const clash = [420, 128], airborne = [[352, 34, 11, 0], [398, 20, 9, 1], [452, 30, 12, 2], [488, 58, 8, 3], [366, 78, 8, 4]], resting = [[300, 264, 12, 0], [336, 276, 13, 1], [506, 262, 12, 2], [548, 278, 14, 3], [470, 284, 14, 4], [404, 268, 13, -1]];
+const rays18 = Array.from({ length: 18 }, (_, i) => { const [x, y] = clash, a = i * Math.PI / 9 + .1, far = 260; return `M${x} ${y}L${n(x + Math.cos(a) * far)} ${n(y + Math.sin(a) * far)} ${n(x + Math.cos(a + .11) * far)} ${n(y + Math.sin(a + .11) * far)}Z`; }).join('');
+const rails = 'M176 300 236 232H606L666 300Z', bed = 'M214 300 252 242H590L628 300Z';
+const across = (bx: number, by: number, r: number, colour: string) => `<path d="M${n(bx - r * .86)} ${n(by + r * .16)}L${n(bx + r * .86)} ${n(by - r * .16)}" stroke="${colour}" stroke-width="${n(r * .85)}" stroke-linecap="butt"/>`;
+const rival = (body: string, at: number, turn: number) => `<g transform="translate(${at} 8) rotate(${turn} 105 240) scale(.88)">${body}</g>`;
+
+/** Toon Town's poster, in ink. */
+function toonPoster(k: Paints): string {
+  const { pair, dark, sides, spark, cloth, rail, balls } = bouts.cartoon, [x, y] = clash;
+  const ball = (bx: number, by: number, r: number, c: number) => inked(dot(bx, by, r, c % 2 === 1 ? '#f6f1e4' : balls[c] ?? '#f8f4ea'), 3.4) + (c % 2 === 1 ? across(bx, by, r, balls[c]) : '') + dot(bx - r * .35, by - r * .4, r * .24, '#fff');
+  const strike = (d: string, width: number) => ink(d, line, width + 7) + ink(d, spark, width);
+  const flying = airborne.map(([bx, by, r, c]) => ink(`M${n(bx + (x - bx) * .5)} ${n(by + (y - by) * .5)}L${n(bx + (x - bx) * .16)} ${n(by + (y - by) * .16)}`, balls[c], r * .5, .9) + ball(bx, by, r, c)).join('');
+  const flash = inked(fill(Array.from({ length: 20 }, (_, i) => { const a = i * Math.PI / 10, r = i % 2 ? 15 : 34 + i % 3 * 5; return (i ? 'L' : 'M') + n(x + Math.cos(a) * r) + ' ' + n(y + Math.sin(a) * r); }).join('') + 'Z', '#fff8d8'));
+  return fill('M0 0H640V300H0Z', sides[1]) + fill('M0 0H452L404 300H0Z', sides[0]) + faint(.4, fill(rays18, '#fff3b0')) + fill('M0 0H640V300H0Z', k.line([[0, dark, .8], [.36, dark, .25], [.5, dark, 0]]))
+    + rival(inked(toons[pair[0]](k)[0]), 208, 5) + rival(inked(toons[pair[1]](k)[0]), 424, -5) + inked(fill(rails, rail) + fill(bed, cloth))
+    + resting.map(([bx, by, r, c]) => fill(`M${bx - r} ${by + r}Q${bx} ${by + r * 1.6} ${bx + r * 1.4} ${by + r}Q${bx} ${by + r * .4} ${bx - r} ${by + r}Z`, '#000', .3) + ball(bx, by, r, c)).join('')
+    + strike(bolt([x + 22, -8], [x, y], 11), 4) + strike(bolt([x, y], [x - 12, 238], 9), 3.4) + strike(bolt([x, y], [x - 66, 60], 7), 2) + strike(bolt([x, y], [x + 70, 70], 7), 2)
+    + inked(candy([318, 296], [474, 28], '#ffd98a', '#e0314b')) + inked(candy([522, 296], [366, 28], '#9df3ff', '#7453e6')) + flash + flying + inked(mitt(350, 236, '#c98a4a', 30)) + inked(mitt(490, 236, '#ff9233', -30));
+}
+
+/** The poster of the painted worlds: the same meeting, with real light on it. */
+function paintedPoster(k: Paints, w: Exclude<Experience, 'cartoon'>): string {
+  const { pair, sleeves, dark, sides, spark, cloth, rail, balls } = bouts[w], { cast, lights } = painted[w], [x, y] = clash;
+  const ball = (bx: number, by: number, r: number, c: number) => {
+    const colour = c < 0 ? '#e9e2d2' : balls[c], striped = c % 2 === 1;
+    return solids(k, bx, by, r, striped ? '#e9e2d2' : colour) + (striped ? `<g clip-path="${k.clip(`M${bx - r} ${by}A${r} ${r} 0 1 1 ${bx + r} ${by}A${r} ${r} 0 1 1 ${bx - r} ${by}Z`)}">${across(bx, by, r * 1.1, colour)}${dot(bx, by, r, k.glow([[.4, '#050308', 0], [1, '#050308', .75]], .36, .3, .78))}</g>` : '')
+      + oval(bx - r * .34, by - r * .42, r * .26, r * .17, '#fff', -34);
+  };
+  const grip = (at: number[], turn: number, i: 0 | 1) => place(at[0], at[1], fist(k, 0, 0, w === 'neon' && i ? glove('#363c66') : cast[pair[i]].face.skin, sleeves[i], lights[pair[i]], turn, i ? 1 : -1, '', w === 'neon' && i === 1), .86);
+  const stick = (from: number[], to: number[], wood: string, wrap: string, tubes: string) => w === 'neon' ? lightCue(k, from, to, tubes) : cue(k, from, to, wood, wrap, '#4f7fb8', 5);
+  const crowd = w === 'arena' ? Array.from({ length: 50 }, (_, i) => dot((i * 97) % 640, 120 + (i * 31) % 100, 2.6 + i % 3 * 1.2, [sides[0], '#dfe9ff', '#a898ff'][i % 3], .14 + i % 4 * .08)).join('') + [250, 280, 310, 540, 570, 600].map(lx => dot(lx, 12, 8, '#fff')).join('') : '';
+  const floor = w === 'neon' ? ink('M0 214H640M0 232H640M0 262H640M320 214-60 300M320 214 90 300M320 214 220 300M320 214 420 300', '#3a4478', 1.4, .8) + tube('M250 214V120H282V214M282 150H312V214M566 214V96H600V214M600 140H632V214', violet, 1.6, .6) : '';
+  const shades = w === 'premium' ? [286, 420, 554].map(lx => ink(`M${lx} 0V14`, '#8a6a34', 2) + fill(`M${lx - 26} 30Q${lx - 20} 12 ${lx} 12T${lx + 26} 30Z`, k.line([[0, '#123a2a'], [.3, '#4a9a78'], [.5, '#1d5a42'], [1, '#081c14']])) + ink(`M${lx - 25} 30H${lx + 25}`, '#fff0c0', 2.4, .9)).join('') : '';
+  const cones = w === 'premium' ? [286, 420, 554].map(lx => fill(`M${lx - 26} 31H${lx + 26}L${lx + 90} 240H${lx - 90}Z`, k.line([[0, '#ffdf9a', .3], [1, '#ffdf9a', 0]], 0, 0, 0, 1))).join('') : '';
+  const wall = fill('M0 0H640V300H0Z', dark) + fill('M0 0H640V300H0Z', k.glow([[0, sides[1], .8], [1, sides[1], 0]], .84, .4, .42)) + fill('M0 0H640V300H0Z', k.glow([[0, sides[0], .8], [1, sides[0], 0]], .46, .4, .36))
+    + k.soft(floor + crowd + shades, 2.2, [160, -8, 488, 316]) + cones + fill(rays18, k.glow([[0, spark, .26], [1, spark, 0]], .5, .5, .4));
+  const table = fill(rails, k.line([[0, lit(rail, 1.7)], [.2, rail], [1, lit(rail, .3)]], 0, 0, 0, 1)) + ink('M236 232.6H606', lit(rail, 2.4), 1, .7) + fill('M248 238H594L590 243H252Z', '#050308', .5) + fill(bed, k.glow([[0, lit(cloth, 1.45)], [.45, lit(cloth, .9)], [1, lit(cloth, .28)]], .5, .1, .75));
+  const strokes = [lightning([x + 22, -8], [x, y], 20, 3), lightning([x, y], [x - 12, 238], 18, 8), lightning([x, y], [x - 70, 56], 14, 5), lightning([x, y], [x + 74, 66], 14, 12)], arcs = strokes.map(([d]) => d).join(''), forks = strokes.map(([, d]) => d).join('');
+  const air = k.soft(ink(arcs, sides[1], 9, .55) + ink(arcs + forks, mix(spark, sides[1], .3), 3.4, .7), 2.6, [326, -12, 192, 264]) + ink(forks, spark, .6, .8) + ink(arcs, spark, 1.7) + ink(arcs, '#fff', .7);
+  const flying = airborne.map(([bx, by, r, c]) => ink(`M${run(bx + (x - bx) * .46, by + (y - by) * .46)}L${run(bx, by)}`, k.across([[0, balls[c], 0], [1, balls[c], .5]], bx + (x - bx) * .46, by + (y - by) * .46, bx, by), r * 1.3) + ball(bx, by, r, c)).join('');
+  return wall + rival(figure(k, bare(cast[pair[0]]), lights[pair[0]]), 208, 5) + rival(figure(k, bare(cast[pair[1]]), lights[pair[1]]), 424, -5) + fill('M0 214H640V300H0Z', k.line([[0, dark, 0], [.5, dark]], 0, 0, 0, 1)) + table
+    + resting.map(([bx, by, r, c]) => oval(bx + r * .5, by + r * .86, r * 1.35, r * .42, k.glow([[.2, '#050308', .75], [1, '#050308', 0]])) + ball(bx, by, r, c)).join('')
+    + air + stick([318, 296], [474, 28], '#cda468', '#4a121c', pink) + stick([522, 296], [366, 28], '#a86c3a', '#17141c', cyan)
+    + dot(x, y, 64, k.glow([[0, '#fff', .95], [.1, spark, .85], [.4, sides[1], .28], [1, sides[1], 0]])) + flying + grip([350, 236], 30, 0) + grip([490, 236], -30, 1)
+    + fill('M0 0H640V300H0Z', k.line([[0, dark, .95], [.26, dark, .7], [.44, dark, 0]])) + fill('M0 210H640V300H0Z', k.line([[0, dark, 0], [1, dark, .55]], 0, 0, 0, 1));
+}
 
 /** The poster: two rivals over one table, their cues crossed and the air between them alight. Quiet on the left, for words. */
 export function showdownKeyArt(world: Experience, uid: string): string {
-  const w = worldOf(world), k = paints(`${uid}-k`), { pair, sleeves, skins, dark, sides, spark, cloth, rail, balls } = bouts[w];
-  const toon = w === 'cartoon', [x, y] = [420, 128];
-  const rival = (boss: number, at: number, turn: number) => {
-    const body = toon ? inked(toons[boss](k)[0]) : figure(k, { ...painted[w].cast[boss], back: undefined, front: undefined }, painted[w].lights[boss]);
-    return `<g transform="translate(${at} 8) rotate(${turn} 105 240) scale(.88)">${body}</g>`;
-  };
-  const ball = (bx: number, by: number, r: number, colour: string, striped = false) => {
-    const shape = dot(bx, by, r, striped ? '#f6f1e4' : colour);
-    const band = striped ? `<path d="M${n(bx - r * .86)} ${n(by + r * .16)}L${n(bx + r * .86)} ${n(by - r * .16)}" stroke="${colour}" stroke-width="${n(r * .85)}"/>` : '';
-    return toon ? inked(shape, 3.4) + band + dot(bx - r * .35, by - r * .4, r * .24, '#fff')
-      : shape + band + dot(bx, by, r, k.glow([[0, '#fff', .55], [.3, '#fff', .06], [.65, '#000', .06], [1, '#000', .6]], .34, .28, .78));
-  };
-  const burst = Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9 + .1, far = 260; return `M${x} ${y}L${n(x + Math.cos(a) * far)} ${n(y + Math.sin(a) * far)} ${n(x + Math.cos(a + .11) * far)} ${n(y + Math.sin(a + .11) * far)}Z`; }).join('');
-  const strike = (d: string, width: number) => toon ? ink(d, line, width + 7) + ink(d, spark, width) : ink(d, sides[1], width * 4.5, .25) + ink(d, mix(spark, sides[1], .35), width * 2, .6) + ink(d, spark, width);
-  const flying = [[352, 34, 11, 0], [398, 20, 9, 1], [452, 30, 12, 2], [488, 58, 8, 3], [366, 78, 8, 4]].map(([bx, by, r, c]) =>
-    ink(`M${n(bx + (x - bx) * .5)} ${n(by + (y - by) * .5)}L${n(bx + (x - bx) * .16)} ${n(by + (y - by) * .16)}`, balls[c], r * .5, toon ? .9 : .55) + ball(bx, by, r, balls[c], c % 2 === 1)).join('');
-  const stick = (from: number[], to: number[], colours: [string, string]) => toon ? inked(candy(from, to, ...colours)) : w === 'neon' ? lightCue(k, from, to, colours[1]) : cue(k, from, to, colours[0], colours[1], '#4f8fd6', 6);
-  const grip = (at: number[], turn: number, i: 0 | 1) => toon ? inked(mitt(at[0], at[1], ['#c98a4a', '#ff9233'][i], turn)) : place(at[0], at[1], fist(k, 0, 0, skins[i], sleeves[i], painted[w].lights[pair[i]], turn, i ? 1 : -1), .86);
-  const rails = 'M176 300 236 232H606L666 300Z';
-  const table = fill(rails, toon ? rail : k.line([[0, mix(rail, '#ffffff', .25)], [.4, rail], [1, mix(rail, '#07060c', .5)]], 0, 0, 0, 1)) + fill('M214 300 252 242H590L628 300Z', toon ? cloth : k.glow([[0, mix(cloth, '#ffffff', .32)], [.5, cloth], [1, mix(cloth, '#07060c', .6)]], .5, .1, .75));
-  const crowd = w === 'arena' ? Array.from({ length: 60 }, (_, i) => dot((i * 97) % 640, 120 + (i * 31) % 100, 2 + i % 3, [sides[0], '#dfe9ff', '#a898ff'][i % 3], .1 + i % 4 * .07)).join('') + [250, 280, 310, 540, 570, 600].map(lx => dot(lx, 12, 7, '#fff') + dot(lx, 12, 24, k.glow([[0, spark, .7], [1, spark, 0]]))).join('') : '';
-  const floor = w === 'neon' ? ink('M0 214H640M0 232H640M0 262H640M320 214-60 300M320 214 90 300M320 214 220 300M320 214 420 300', '#3a4478', 1.4, .8) + tube('M250 214V120H282V214M282 150H312V214M566 214V96H600V214M600 140H632V214', violet, 1.6, .6) : '';
-  const lamps = w === 'premium' ? [286, 420, 554].map(lx => ink(`M${lx} 0V14`, '#8a6a34', 2) + fill(`M${lx - 26} 30Q${lx - 20} 12 ${lx} 12T${lx + 26} 30Z`, k.line([[0, '#2f7a5c'], [1, '#0f3328']])) + fill(`M${lx - 26} 30H${lx + 26}L${lx + 90} 240H${lx - 90}Z`, k.line([[0, '#ffdf9a', .4], [1, '#ffdf9a', 0]], 0, 0, 0, 1))).join('') : '';
-  const split = `M0 0H452L404 300H0Z`;
-  const wall = toon ? fill('M0 0H640V300H0Z', sides[1]) + fill(split, sides[0]) + faint(.4, fill(burst, '#fff3b0')) + fill('M0 0H640V300H0Z', k.line([[0, dark, .8], [.36, dark, .25], [.5, dark, 0]]))
-    : fill('M0 0H640V300H0Z', dark) + fill('M0 0H640V300H0Z', k.glow([[0, sides[1], .95], [1, sides[1], 0]], .84, .4, .42)) + fill(split, k.glow([[0, sides[0], .9], [1, sides[0], 0]], .72, .4, .62)) + floor + crowd + lamps + fill(burst, k.glow([[0, spark, .5], [1, spark, 0]], .5, .5, .4));
-  const air = strike(bolt([x + 22, -8], [x, y], 11), 4) + strike(bolt([x, y], [x - 12, 238], 9), 3.4) + strike(bolt([x, y], [x - 66, 60], 7), 2) + strike(bolt([x, y], [x + 70, 70], 7), 2);
-  const flash = toon ? inked(fill(Array.from({ length: 20 }, (_, i) => { const a = i * Math.PI / 10, r = i % 2 ? 15 : 34 + i % 3 * 5; return (i ? 'L' : 'M') + n(x + Math.cos(a) * r) + ' ' + n(y + Math.sin(a) * r); }).join('') + 'Z', '#fff8d8')) : dot(x, y, 70, k.glow([[0, '#fff', .95], [.16, spark, .8], [.5, sides[1], .3], [1, sides[1], 0]]));
-  const body = wall + rival(pair[0], 208, 5) + rival(pair[1], 424, -5) + (toon ? inked(table) : table)
-    + [[300, 264, 12, 0], [336, 276, 13, 1], [506, 262, 12, 2], [548, 278, 14, 3], [470, 284, 14, 4], [404, 268, 13, -1]].map(([bx, by, r, c]) => fill(`M${bx - r} ${by + r}Q${bx} ${by + r * 1.6} ${bx + r * 1.4} ${by + r}Q${bx} ${by + r * .4} ${bx - r} ${by + r}Z`, '#000', .3) + ball(bx, by, r, balls[c] ?? '#f8f4ea', c % 2 === 1)).join('')
-    + air + stick([318, 296], [474, 28], toon ? ['#ffd98a', '#e0314b'] : ['#e3bd7c', w === 'neon' ? pink : '#5a1420']) + stick([522, 296], [366, 28], toon ? ['#9df3ff', '#7453e6'] : ['#b9743f', w === 'neon' ? cyan : '#17141c'])
-    + flash + flying + grip([350, 236], 30, 0) + grip([490, 236], -30, 1)
-    + (toon ? '' : fill('M0 0H640V300H0Z', k.line([[0, dark, .95], [.26, dark, .7], [.44, dark, 0]])) + fill('M0 210H640V300H0Z', k.line([[0, dark, 0], [1, dark, .55]], 0, 0, 0, 1)));
-  return frame(k, w, '0 0 640 300', body, ' preserveAspectRatio="xMidYMid slice"');
+  const w = worldOf(world);
+  return once(`${w} poster`, `${uid}-k`, () => {
+    const k = paints('~', 'poster');
+    return frame(k, w, '0 0 640 300', w === 'cartoon' ? toonPoster(k) : paintedPoster(k, w), ' preserveAspectRatio="xMidYMid slice"');
+  });
 }
 
 // ----------------------------------------------------------------------------------------------- the icons
 
 /** Icons are drawn thick, with an outline dark enough for light panels and a glow of colour for dark ones. */
-const icon = (k: Paints, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">${k.defs()}<g stroke="#1a1430" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+const icon = (k: Paints, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">${k.defs()}<g stroke="#1a1430" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 
 export function powerIcon(power: ShotPower, uid: string): string {
   const k = paints(`${uid}-${power}`);

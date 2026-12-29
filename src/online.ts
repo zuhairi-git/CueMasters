@@ -236,7 +236,7 @@ export class OnlineGame {
         place.textContent = '#' + entry.rank;
         const face = document.createElement('span');
         face.className = 'ladder-avatar';
-        face.innerHTML = avatarMarkup(readAvatar(entry.avatar) ?? 'member-1');
+        face.innerHTML = avatarMarkup(readAvatar(entry.avatar) ?? 'member-1', 'face');
         const who = document.createElement('span');
         who.className = 'ladder-name';
         who.textContent = String(entry.name).slice(0, 24);
@@ -279,7 +279,7 @@ export class OnlineGame {
       // Every other second a different face lights up on the radar, in a new portrait.
       if (tick++ % 2 === 0) {
         const face = faces[(tick >> 1) % faces.length];
-        face.innerHTML = avatarMarkup(avatarId(Math.floor(Math.random() * members.length), Math.floor(Math.random() * skinTones.length)));
+        face.innerHTML = avatarMarkup(avatarId(Math.floor(Math.random() * members.length), Math.floor(Math.random() * skinTones.length)), 'face');
         face.classList.remove('is-blip');
         void face.offsetWidth;
         face.classList.add('is-blip');

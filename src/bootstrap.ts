@@ -14,6 +14,7 @@ import { installExternalLinks, isNative, wakeOnlineService } from './platform';
 import { experience, experienceChosen, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { installPlayerProfile } from './player-profile';
+import { installPeople, peopleAtTable } from './people/page';
 import { syncOnLaunch } from './cloud-save';
 import { pageInHistory } from './page-state';
 
@@ -38,6 +39,7 @@ async function start() {
   installDialogDismissal();
   installAppSettings();
   installPlayerProfile();
+  installPeople(tvPreference() === 'on');
   applyLobbyBackdrop();
   applyPanel();
   installFeel();
@@ -102,6 +104,8 @@ async function start() {
       choices[0].focus();
     });
   }
+  // The table is about to need the whole device: nobody new is drawn from here on.
+  peopleAtTable(true);
   // From the tap in the lobby until the table is drawn, the loading screen shows which match is on its way.
   const match = matchLoader(matchCard());
   // An invite, or a match in progress, comes straight here without drawing the lobby.

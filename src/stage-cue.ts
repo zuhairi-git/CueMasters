@@ -1,4 +1,5 @@
-import { alpha, linear } from './stage-canvas';
+import { alpha, linear, seeded } from './stage-canvas';
+import { mix } from './table-finishes';
 import { world } from './worlds';
 
 const flat = world.paint.style === 'flat' ? world.paint : undefined;
@@ -25,18 +26,28 @@ export function paintCue(ctx: CanvasRenderingContext2D, style: string, lift: num
     ctx.lineTo(from, half(from));
     ctx.closePath();
   };
-  ctx.save();
-  ctx.translate(-6, 12 + lift * 16);
-  ctx.fillStyle = flat ? alpha(flat.line, .3) : '#00000040';
-  body(-reach, 0);
-  ctx.fill();
-  if (!flat) {
-    ctx.translate(0, 5);
-    ctx.fillStyle = '#00000026';
+  if (flat) {
+    ctx.save();
+    ctx.translate(-6, 12 + lift * 16);
+    ctx.fillStyle = alpha(flat.line, .3);
     body(-reach, 0);
     ctx.fill();
+    ctx.restore();
+  } else {
+    // The butt is held higher than the tip, so the shadow drifts away from it and grows softer.
+    ctx.fillStyle = '#00000015';
+    for (let soft = 0; soft < 7; soft++) {
+      const tip = 2.5 + soft * 1.1, butt = 7 + soft * 4.2, drop = 9 + lift * 14, end = -reach + 14 - soft * 7;
+      ctx.beginPath();
+      ctx.moveTo(-6 + soft, drop - tip);
+      ctx.lineTo(end, drop + 24 - butt);
+      ctx.lineTo(end - 5, drop + 24);
+      ctx.lineTo(end, drop + 24 + butt);
+      ctx.lineTo(-6 + soft, drop + tip);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
-  ctx.restore();
 
   if (glow) {
     ctx.save();
@@ -84,14 +95,33 @@ export function paintCue(ctx: CanvasRenderingContext2D, style: string, lift: num
   }
 
   const finish = finishes[style] ?? finishes['Classic Maple'];
+  // Polished and round: a crisp line of lamp light above the middle, shade underneath and a little cloth light at the edge.
   const round = ([light, middle, dark]: [string, string, string], half: number) =>
-    linear(ctx, 0, -half, 0, half, [[0, middle], [.24, light], [.42, middle], [1, dark]]);
+    linear(ctx, 0, -half, 0, half, [[0, mix(middle, dark, .55)], [.16, middle], [.27, light], [.33, '#ffffff'], [.4, light], [.56, middle], [.86, dark], [1, mix(dark, middle, .3)]]);
+  const grain = (from: number, to: number, color: string, lines: number, seed: number) => {
+    const next = seeded(seed);
+    ctx.save();
+    body(from, to);
+    ctx.clip();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = .8;
+    ctx.beginPath();
+    for (let i = 0; i < lines; i++) {
+      const x = from + next() * (to - from), y = (next() - .5) * 20, run = 60 + next() * 190;
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + run / 2, y + (next() - .5) * 3, x + run, y * .92);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
   body(-820, 0);
   ctx.fillStyle = round(finish.shaft, 8);
   ctx.fill();
   body(-reach, -820);
   ctx.fillStyle = round(finish.butt, 12);
   ctx.fill();
+  grain(-820, -26, alpha(finish.shaft[2], .3), 26, 31);
+  grain(-reach, -820, alpha(finish.butt[2], .55), 30, 57);
   // Four long points of butt wood run up into the shaft, edged with veneer.
   for (const [grow, color] of [[2.4, finish.inlay], [0, finish.butt[1]]] as const) {
     ctx.fillStyle = color;
@@ -104,20 +134,23 @@ export function paintCue(ctx: CanvasRenderingContext2D, style: string, lift: num
   }
   for (const [x, thick] of [[-824, 7], [-842, 3], [-1012, 6], [-1026, 2.5], [-1196, 6]]) {
     body(x - thick, x);
-    ctx.fillStyle = linear(ctx, 0, -12, 0, 12, [[0, finish.ring], [.3, '#ffffff'], [.55, finish.ring], [1, '#4a3a20']]);
+    ctx.fillStyle = linear(ctx, 0, -12, 0, 12, [[0, mix(finish.ring, '#2a2010', .5)], [.2, finish.ring], [.33, '#ffffff'], [.48, finish.ring], [.8, mix(finish.ring, '#2a2010', .7)], [1, mix(finish.ring, '#2a2010', .4)]]);
     ctx.fill();
   }
   // Linen wrap between the rings.
   ctx.save();
   body(-1190, -1032);
   ctx.clip();
-  ctx.fillStyle = '#0b0d1259';
+  ctx.fillStyle = linear(ctx, 0, -12, 0, 12, [[0, '#0b0d12'], [.32, '#4b4f58'], [.6, '#23262d'], [1, '#07080b']]);
   ctx.fillRect(-1190, -14, 158, 28);
-  ctx.strokeStyle = '#ffffff24';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  for (let x = -1200; x < -1030; x += 5) { ctx.moveTo(x, -14); ctx.lineTo(x + 5, 14); }
-  ctx.stroke();
+  // Irish linen: pale flecks in a tight spiral, dark between the turns.
+  for (const [color, wide, shift] of [['#00000070', 1.6, 0], ['#e9e4d63a', 1, 1.7]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    ctx.beginPath();
+    for (let x = -1196 + shift; x < -1030; x += 3.6) { ctx.moveTo(x, -14); ctx.lineTo(x + 1.8, 14); }
+    ctx.stroke();
+  }
   ctx.restore();
   for (const x of [-930, -880]) {
     ctx.fillStyle = finish.inlay;
@@ -130,12 +163,21 @@ export function paintCue(ctx: CanvasRenderingContext2D, style: string, lift: num
     ctx.fill();
   }
   body(-reach, -reach + 14);
-  ctx.fillStyle = '#0a0a0c';
+  ctx.fillStyle = linear(ctx, 0, -13, 0, 13, [[0, '#050506'], [.33, '#4a4c52'], [.6, '#141416'], [1, '#020203']]);
   ctx.fill();
-  body(-26, -7);
-  ctx.fillStyle = linear(ctx, 0, -5, 0, 5, [[0, '#d9cfb8'], [.35, '#fffdf2'], [1, '#a89c80']]);
+  // Ivory ferrule, a leather pad, then the tip: domed, and blue with chalk.
+  body(-26, -8);
+  ctx.fillStyle = linear(ctx, 0, -5, 0, 5, [[0, '#b9ae93'], [.32, '#fffdf4'], [.6, '#e9dfc8'], [1, '#8f8468']]);
   ctx.fill();
-  body(-7, 0);
-  ctx.fillStyle = '#4aa8c4';
+  body(-8.4, -6.6);
+  ctx.fillStyle = '#2b1d14';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-6.8, -4.1);
+  ctx.lineTo(-2.4, -3.8);
+  ctx.quadraticCurveTo(.8, 0, -2.4, 3.8);
+  ctx.lineTo(-6.8, 4.1);
+  ctx.closePath();
+  ctx.fillStyle = linear(ctx, 0, -4, 0, 4, [[0, '#35809a'], [.36, '#7cc8dd'], [1, '#235a70']]);
   ctx.fill();
 }

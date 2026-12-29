@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadSource } from './load-source.mjs';
+import { loadSource, sourceUrl } from './load-source.mjs';
 
 const { bossFace, bossPortrait, powerIcon, showdownKeyArt, specialIcon } = await loadSource('showdown-art');
 const worlds = ['premium', 'cartoon', 'neon', 'arena'];
@@ -78,4 +78,52 @@ test('The arcade keeps its promise: no pure black or white, nothing fully satura
       assert.ok(!(max > 200 && min < 40), hex + ' is cut with grey');
     }
   }
+});
+
+test('The painted cast is drawn in code and stays cheap: few blurs, kept to their own corner, and no pictures', () => {
+  // Every filtered group is a buffer the phone has to fill: a portrait has at most eight, a scoreboard face three.
+  const budget = [['portrait', bossPortrait, 8], ['face', bossFace, 3]];
+  for (const world of worlds) {
+    for (const [what, draw, most] of budget) for (const boss of seats) {
+      const svg = draw(world, boss, 'x'), name = `${world} ${boss} ${what}`;
+      const filtered = [...svg.matchAll(/ filter="url/g)].length;
+      assert.ok(filtered <= (world === 'cartoon' ? 0 : most), `${name} has ${filtered} filtered groups`);
+      assert.doesNotMatch(svg, /<image|data:|https?:(?!\/\/www\.w3\.org)/, name + ' borrows no picture');
+    }
+    assert.ok([...showdownKeyArt(world, 'x').matchAll(/ filter="url/g)].length <= (world === 'cartoon' ? 0 : 10), world + ' poster');
+  }
+  for (const [name, svg] of gallery('b')) {
+    for (const [filter] of svg.matchAll(/<filter [^>]*>/g)) assert.match(filter, /filterUnits="userSpaceOnUse" x="[-\d.]+" y="[-\d.]+" width="[\d.]+" height="[\d.]+"/, name + ' says how far a filter reaches');
+    for (const [, blur] of svg.matchAll(/stdDeviation="([\d.]+)"/g)) assert.ok(+blur <= 3, `${name}: a blur of ${blur} is dear`);
+    assert.doesNotMatch(svg, /<animate|<script|<style/, name + ' holds still');
+  }
+});
+
+test('Light on an edge is a glow, not a wire, and every jaw shades the neck below it', () => {
+  for (const world of worlds.filter(world => world !== 'cartoon')) for (const boss of seats) {
+    const svg = bossPortrait(world, boss, 'x'), name = `${world} ${boss}`;
+    const edges = [...svg.matchAll(/<use href="#[^"]+" stroke-width="([\d.]+)" opacity="([\d.]+)"\/>/g)].map(([, width, opacity]) => [+width, +opacity]);
+    assert.ok(edges.length, name + ' has light behind them');
+    for (const [width, opacity] of edges) assert.ok(width >= 5 && opacity <= .2, `${name}: an edge ${width} wide at ${opacity} is a line`);
+    // The outline of the head is used again, lower and darker, on the neck and collar: all but the one behind a mask.
+    const outline = /<g clip-path="url\(#[^)]+\)"><g transform="[^"]+"><use href="(#[^"]+)" fill="#[0-9a-f]{6}" opacity/.exec(svg)?.[1];
+    if (`${world} ${boss}` === 'neon 3') assert.equal(outline, undefined);
+    else assert.ok(outline && svg.includes(`<use href="${outline}"/></clipPath>`), name + ' has a shaded neck');
+  }
+});
+
+test('Only the ids differ between two copies of a champion, and chance has no part in it', async () => {
+  // A second copy of the module has drawn nothing yet, so it cannot answer from memory.
+  const fresh = await import(await sourceUrl('showdown-art') + '#fresh'), luck = Math.random;
+  assert.notEqual(fresh.bossPortrait, bossPortrait);
+  Math.random = () => assert.fail('a portrait is the same every time');
+  try {
+    for (const world of worlds) {
+      for (const boss of seats) {
+        assert.equal(fresh.bossPortrait(world, boss, 'one'), bossPortrait(world, boss, 'one'));
+        assert.equal(bossPortrait(world, boss, 'one').replaceAll('one-p', 'two-p'), bossPortrait(world, boss, 'two'));
+      }
+      assert.equal(fresh.showdownKeyArt(world, 'one'), showdownKeyArt(world, 'one'));
+    }
+  } finally { Math.random = luck; }
 });

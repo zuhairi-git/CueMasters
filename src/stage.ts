@@ -4,7 +4,7 @@ import { paintCue } from './stage-cue';
 import { StageEffects, type Burst } from './stage-fx';
 import { guidePlan, paintForecast, paintGuides, powerColor } from './stage-guides';
 import { paintRoom, type RoomTones } from './stage-room';
-import { clothColor, frameX, frameY, paintTable, tableHalf } from './stage-table';
+import { clothColor, frameX, frameY, lampHeight, lampRow, paintTable, tableHalf } from './stage-table';
 import { StageView } from './stage-view';
 import { length, magnetReach, pockets, radius, width, type BallOrientation } from './physics';
 import { ballColor } from './svg-ball';
@@ -229,12 +229,14 @@ export class StageTable {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+  /** Whether this device is spared the finer shading, which costs time in every frame. */
+  private get plain() { return this.quality === 'Low' || this.quality === 'TV'; }
+
   private shadows(ctx: CanvasRenderingContext2D, state: TableState) {
     const r = radius * 1000;
     state.balls.forEach((ball, i) => {
       if (ball.pocketed || state.pocketDrops?.get(i)) return;
       const x = ball.x * 1000, y = -ball.z * 1000;
-      const lx = ball.x / (width / 2), ly = -ball.z / (length / 2);
       if (flat) {
         ctx.fillStyle = alpha(neon ? '#05060c' : flat.line, neon ? .5 : .32);
         ctx.beginPath();
@@ -242,28 +244,56 @@ export class StageTable {
         ctx.fill();
         return;
       }
-      // A soft cast shadow leans away from the lamps, over a tight dark one where the ball sits.
-      const cx = x + lx * r * .5, cy = y + ly * r * .5;
-      ctx.fillStyle = radial(ctx, cx, cy, r * .4, r * 1.62, [[0, '#00000085'], [.5, '#00000048'], [1, '#00000000']]);
+      // Every lamp throws its own soft shadow away from itself, the nearest the darkest. A slow
+      // device draws the one of the lamp overhead. The cloth is darkest where the ball sits on it.
+      const lamps = this.plain ? [Math.max(lampRow[0], Math.min(lampRow[lampRow.length - 1], y))] : lampRow;
+      const share = lamps.map(lamp => (1 + (x * x + (y - lamp) ** 2) / lampHeight ** 2) ** -1.5);
+      const light = share.reduce((sum, part) => sum + part, 0);
+      lamps.forEach((lamp, k) => {
+        const away = Math.hypot(x, y - lamp), lean = away / lampHeight, dark = .66 * share[k] / light;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(y - lamp, x));
+        ctx.translate(r * lean, 0);
+        ctx.scale(Math.hypot(1, lean), 1);
+        ctx.fillStyle = radial(ctx, 0, 0, r * .3, r * 1.42, [[0, alpha('#000000', dark)], [.42, alpha('#000000', dark * .74)], [.72, alpha('#000000', dark * .24)], [1, '#00000000']]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.42, 0, 7);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.fillStyle = radial(ctx, x, y, r * .8, r * 1.42, [[0, '#000000a8'], [.33, '#00000060'], [.62, '#0000001a'], [1, '#00000000']]);
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.62, 0, 7);
-      ctx.fill();
-      ctx.fillStyle = radial(ctx, x + lx * r * .1, y + ly * r * .1, r * .7, r * 1.16, [[0, '#000000a0'], [1, '#00000000']]);
-      ctx.beginPath();
-      ctx.arc(x + lx * r * .1, y + ly * r * .1, r * 1.16, 0, 7);
+      ctx.arc(x, y, r * 1.42, 0, 7);
       ctx.fill();
     });
+  }
+  /** Where two balls all but touch, light no longer reaches between them. */
+  private crevices(ctx: CanvasRenderingContext2D, balls: TableState['balls'], spot: (x: number, z: number) => [number, number], r: number) {
+    for (let i = 0; i < balls.length; i++) for (let k = i + 1; k < balls.length; k++) {
+      const a = balls[i], b = balls[k], apart = Math.hypot(b.x - a.x, b.z - a.z) / radius;
+      if (a.pocketed || b.pocketed || apart > 2.5 || apart < 1) continue;
+      const [ax, ay] = spot(a.x, a.z), [bx, by] = spot(b.x, b.z), dark = .56 * Math.min(1, (2.5 - apart) / .5);
+      ctx.setTransform(1, 0, 0, 1, (ax + bx) / 2, (ay + by) / 2);
+      ctx.rotate(Math.atan2(by - ay, bx - ax));
+      ctx.scale(.52, 1);
+      ctx.fillStyle = radial(ctx, 0, 0, 0, r, [[0, alpha('#000000', dark)], [.4, alpha('#000000', dark * .54)], [1, '#00000000']]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, 7);
+      ctx.fill();
+    }
   }
 
   private balls(ctx: CanvasRenderingContext2D, state: TableState, now: number, tx: number, ty: number, unit: number) {
     const { landscape } = this.view;
     const pixels = radius * 2000 * unit;
     const size = Math.max(8, Math.min(budgets[this.quality].ball, Math.ceil(pixels)));
+    const spot = (x: number, z: number): [number, number] => [tx + (landscape ? z : x) * 1000 * unit, ty + (landscape ? x : -z) * 1000 * unit];
     state.balls.forEach((ball, i) => {
       const drop = state.pocketDrops?.get(i);
       if (ball.pocketed && !drop) return;
       const x = drop?.x ?? ball.x, z = drop?.z ?? ball.z;
-      const sx = tx + (landscape ? z : x) * 1000 * unit, sy = ty + (landscape ? x : -z) * 1000 * unit;
+      const [sx, sy] = spot(x, z);
       const special = !drop && state.specials?.find(entry => entry.ball === i);
       if (special) this.halo(ctx, sx, sy, pixels / 2, specialColors[special.kind]);
       if (i === 0 && state.armed && !drop) this.halo(ctx, sx, sy, pixels / 2 * (1 + (neon || this.fx.calm ? 0 : .08 * Math.sin(now * 9))), powerColors[state.armed]);
@@ -275,8 +305,13 @@ export class StageTable {
       ctx.globalAlpha = drop ? Math.max(0, Math.min(1, drop.opacity)) : 1;
       if (sprite) ctx.drawImage(asImage(sprite), sx - across / 2, sy - across / 2, across, across);
       ctx.globalAlpha = 1;
-      if (special) this.badge(ctx, sx + pixels * .4, sy - pixels * .42, pixels * .33, special.kind);
     });
+    if (!flat && !this.plain) this.crevices(ctx, state.balls, spot, pixels / 2);
+    for (const { ball, kind } of state.specials ?? []) {
+      if (!state.balls[ball] || state.balls[ball].pocketed || state.pocketDrops?.get(ball)) continue;
+      const [sx, sy] = spot(state.balls[ball].x, state.balls[ball].z);
+      this.badge(ctx, sx + pixels * .4, sy - pixels * .42, pixels * .33, kind);
+    }
   }
   private halo(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
