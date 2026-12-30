@@ -29,7 +29,7 @@ function studio({ low = false, verdict, shelf = memoryShelf(), hire, has = key =
   const errands = [], timers = new Map(), idle = [], workers = [], verdicts = [];
   let last = 0, worker;
   const people = createPeople({
-    quality: { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 }, preset: 'quick', low }, has, shelf,
+    quality: { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320, card: 400 }, preset: 'quick', low }, has, shelf,
     hire: hire ?? (() => {
       worker = { gone: false, postMessage(errand) { errands.push(errand); }, terminate() { this.gone = true; } };
       workers.push(worker);
@@ -206,10 +206,28 @@ test('on a TV or on Low only the people in sight are drawn', async () => {
   await calm();
   assert.deepEqual(room.asked(), ['below avatar']);
   const phone = { dpr: 3, mobile: true }, desk = { dpr: 1, mobile: false };
-  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 }, preset: 'quick', low: false });
-  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260 }, preset: 'fine', low: false });
+  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320, card: 400 }, preset: 'quick', low: false });
+  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260, card: 260 }, preset: 'fine', low: false });
   assert.deepEqual(peopleQuality('Ultra', desk, true), peopleQuality('Low', phone, false));
-  assert.deepEqual(peopleQuality('Low', phone, false), { widths: { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200 }, preset: 'quick', low: true });
+  assert.deepEqual(peopleQuality('Low', phone, false), { widths: { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200, card: 200 }, preset: 'quick', low: true });
+});
+
+test('the mode cards hang in the lobby like the poster, with whoever the player is now', async () => {
+  const room = studio(), card = room.mark('member-7-tone-2', { use: 'card' }), face = room.mark('member-7-tone-2');
+  await calm();
+  assert.deepEqual(room.asked(), ['member-7-tone-2 card']);
+  room.people.play(true);
+  assert.deepEqual([card.shows, face.shows], ['nobody', 'drawing'], 'nobody sees it in a match, so nobody paints it');
+  await room.reply();
+  assert.equal(room.mark('member-7-tone-2', { use: 'face' }).wears, undefined, 'a figure without a wall is no portrait');
+  room.people.play(false);
+  await calm();
+  assert.equal(card.wears, 'member-7-tone-2');
+  assert.equal(studio({ verdict: 'unable' }).mark('globe', { use: 'card' }).shows, 'drawing', 'a device that cannot sculpt draws them at once');
+  const home = await read('home.ts'), page = await read('people/page.ts');
+  assert.match(home, /modeArt\(id, experience, 'mode-' \+ id, playerAvatar\(0\)\)/);
+  assert.match(home, /if \(showsPlayer\(id\)\) onAvatarChange\(draw\);/, 'another player, or another outfit, changes the cards');
+  assert.match(page, /\[mine, robotAvatar, 'globe'\]\.map\(\(key\): Person => \(\{ key, use: 'card' \}\)\)/, 'and they are sculpted before anyone scrolls to them');
 });
 
 test('people who have left the page are not drawn', async () => {
@@ -661,6 +679,30 @@ test('the rivals of the poster stay in their groups inside its drawing: shadows,
   } finally { Object.assign(URL, { createObjectURL, revokeObjectURL }); }
 }));
 
+test('who meets whom on a mode card stays in the scene as well, and is drawn there where no sculpture comes', t => fakePage(page => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { body, Element } = page, { createObjectURL, revokeObjectURL } = URL;
+  Object.assign(URL, { createObjectURL: () => 'blob:1', revokeObjectURL() {} });
+  try {
+    const seen = [], art = new Element('span'), svg = new Element('svg'), place = key => { const group = new Element('g', { person: key, use: 'card' }); group.innerHTML = '<path/>'; group.append(new Element('path')); return group; };
+    const [you, globe] = [place('member-3-tone-2'), place('globe')];
+    art.append(svg); svg.append(you, globe); body.append(art);
+    watchPage({ seen: mark => seen.push(mark), moved() {} }, body, () => true);
+    page.sight(art, true);
+    assert.deepEqual(seen.map(mark => [mark.key, mark.use, mark.visible()]), [['member-3-tone-2', 'card', true], ['globe', 'card', true]]);
+    seen[0].dress({ ...sheets, body: new Element('canvas') }, false);
+    page.blob({});
+    const { attributes } = you.children.at(-1);
+    assert.deepEqual([attributes.x, attributes.y, attributes.width, attributes.height], ['0', '0', '180', '150'], 'the whole of its place');
+    for (const mark of seen) {
+      mark.wait(false);
+      assert.match(mark === seen[0] ? you.innerHTML : globe.innerHTML, /^<(defs|g)[ >].*<\/g>$/s, 'the portrait, or the drawn globe');
+      mark.wait(true);
+    }
+    assert.deepEqual([you.innerHTML, globe.innerHTML], ['<path/>', '<path/>']);
+  } finally { Object.assign(URL, { createObjectURL, revokeObjectURL }); }
+}));
+
 test('a sculpture is a body, a head and, for those who blink, the shut eyes where the eyes are', () => fakePage(() => {
   const member = figure(sheets, { key: 'member-7-tone-2', use: 'avatar' }), [body, head] = member.children;
   assert.deepEqual([body.className, body.width, body.height], ['person-body', 200, 200]);
@@ -741,7 +783,7 @@ test('only people of the roster are marked, by name and use, and everyone else i
 });
 
 test('everyone but Toon Town is in the roster, and has a wall to be waited for at', async () => {
-  const everyone = [...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))), ...club.map((_, member) => 'member-' + (member + 1)), robotAvatar];
+  const everyone = [...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))), ...club.map((_, member) => 'member-' + (member + 1)), robotAvatar, 'globe'];
   assert.deepEqual([...roster].sort(), [...everyone].sort());
   assert.ok(artVersion > 1);
   for (const key of everyone) for (const colour of wallOf(key)) assert.match(colour, /^#[0-9a-f]{6}$/, key);
@@ -754,7 +796,7 @@ test('everyone but Toon Town is in the roster, and has a wall to be waited for a
 
 test('the roster the page reads and the cast the worker draws are the same people', async () => {
   const cast = await loadSource('people/cast');
-  const keys = [robotAvatar, ...['premium', 'arena', 'neon', 'cartoon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))),
+  const keys = [robotAvatar, 'globe', ...['premium', 'arena', 'neon', 'cartoon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))),
     ...club.flatMap((_, member) => skinTones.map((_, tone) => `member-${member + 1}-tone-${tone + 1}`)), 'member-3-tone-2-wear-4', 'member-30-tone-1-wear-10', 'member-3-tone-2-wear-11'];
   for (const key of keys) assert.equal(drawn(key), cast.has(key), key + ': name everyone in cast.ts in the list of roster.ts too');
   for (const key of roster) assert.ok(keys.some(one => one === key || one.startsWith(key + '-tone-')), key + ' is nobody');

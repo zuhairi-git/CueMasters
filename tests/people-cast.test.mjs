@@ -87,6 +87,22 @@ describe('the cast', { concurrency: true }, () => {
     await assert.rejects(draw(['robot', 'poster']), /No sculpture of robot/);
   });
 
+  test('on a mode card everyone is a cut-out in the right size, empty-handed, and turned to the other', async () => {
+    const width = 60, high = 50, keys = [...Array.from({ length: 49 }, (_, i) => `member-${i + 1}-tone-${i % 6 + 1}` + (i % 3 ? '' : '-wear-' + (i % 9 + 2))), 'robot', 'globe'];
+    await Promise.all(keys.map(async key => {
+      const [{ body, face, blink }] = await draw([key, 'card', 'quick', width]), solid = alphas(body), at = (x, y) => solid[y * width + x];
+      assert.deepEqual([body.width, body.height, face.width, blink.width], [width, high, 1, 1], key);
+      assert.ok(body.data.every(value => value >= 0 && value <= 255), key + ': a broken number');
+      const share = solid.filter(alpha => alpha > 250).length / (width * high);
+      assert.ok(share > .2 && share < .7, key + ': ' + share);
+      for (let x = 0; x < width; x++) assert.equal(at(x, 0), 0, key + ': no hat is cut off');
+      for (let y = 0; y < high * .6; y++) assert.equal(at(0, y) + at(width - 1, y), 0, key + ': nor anything beside the head');
+      assert.ok(at(width / 2, Math.round(high * .42)) > 250, key + ': the head is in the middle');
+    }));
+    const { portrait } = await source;
+    for (const [key, use] of [['premium-1', 'card'], ['globe', 'avatar'], ['globe', 'poster']]) assert.throws(() => portrait(key, 24, 'quick', { use }), /No sculpture of/, key + ' has no ' + use);
+  });
+
   test('the same person is the same picture every time, whoever was drawn in between', async () => {
     const fresh = await draw(['member-12-tone-5', 'avatar'], ['member-12-tone-5', 'face']);
     // The second tone wears the shape of the first; the second face is made after somebody else.
@@ -137,7 +153,7 @@ describe('the cast', { concurrency: true }, () => {
 
   test('there is a sculpture of every key, and of nobody else', async () => {
     const { has, portrait } = await source;
-    for (const key of [...rivals, 'robot', ...members.flatMap(key => [1, 2, 3, 4, 5, 6].map(tone => `${key}-tone-${tone}`))]) assert.ok(has(key), key);
+    for (const key of [...rivals, 'robot', 'globe', ...members.flatMap(key => [1, 2, 3, 4, 5, 6].map(tone => `${key}-tone-${tone}`))]) assert.ok(has(key), key);
     for (const key of ['', 'premium', 'premium-5', 'cartoon-0', 'robot-1', 'member-1', 'member-0-tone-1', 'member-50-tone-1', 'member-1-tone-1-wear-11', 'hollow-10', 'member-1-tone-0', 'member-1-tone-7', 'member-01-tone-1', 'constructor', 'toString-tone-1', '__proto__-tone-1']) {
       assert.equal(has(key), false, key);
       assert.throws(() => portrait(key, side, 'quick', { use: 'avatar' }), /No sculpture of/, key);

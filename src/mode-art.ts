@@ -2,7 +2,11 @@
 // A scene only says what stands where. How a thing is painted (lit resin and brass, flat colour inside an
 // ink line, dim shapes with a soft edge of light) belongs to the world's `Look`, so a scene is written once.
 // Pure markup with no filters: glows are radial gradients, which cost a phone next to nothing.
+// Who meets whom on the two wide cards is a sculpture (people/duel.ts) wherever people are: the scene keeps a place for them
+// with a shadow in it. Toon Town is drawn from the start, and so is everyone on a device that cannot sculpt (standIn).
 import type { Experience } from './experience';
+import { avatarCutout, robotAvatar } from './avatar-art';
+import { standing } from './people/poster';
 
 export type ModeArtId = 'career' | 'online' | 'challenges' | 'training' | 'rush';
 export const modeArtIds: readonly ModeArtId[] = ['career', 'online', 'challenges', 'training', 'rush'];
@@ -238,15 +242,9 @@ function studio(world: Experience, id: ModeArtId, uid: string) {
     solid(disc(x, y, rx, ry), rim, 1) + (lit ? disc(x, y + ry * .06, rx * .84, ry * .8) + ' fill="' + deep + '"/>' : '') +
     disc(x, y + ry * .06, rx * .8, ry * .76) + ' fill="' + (lit ? linear('hole', [[0, '#000000'], [.6, materials.hole[1]], [1, materials.hole[0]]]) : materials.hole[ink ? 2 : 1]) + '"/>';
 
-  const trophy = (x: number, y: number, size: number) => place(x, y, size, 0,
-    (lit ? glow(0, -30, 90, 80, accent, .55) : glow(0, -30, 80, 72, accent, .36)) +
-    tube('M-27-50C-52-54-50-12-17-14M27-50C52-54 50-12 17-14', 'gold', 6) +
-    solid(path('M-6-4H6L8 10H-8Z'), 'gold', 1, 'x') + solid(disc(0, 1, 9, 3.6), 'gold', .8, 'x') +
-    solid(path('M-30-58H30C30-24 17-1 0-1S-30-24-30-58Z'), 'gold', 1, 'x') +
-    (lit ? path('M-23-54C-23-32-15-14-6-6-12-18-15-36-15-54Z') + ' fill="' + light + '" fill-opacity=".5"/>' : ink ? stroke('M-21-48C-21-32-16-20-10-13', light, 5) : stroke('M-22-50C-22-34-16-20-9-12', materials.gold[0], 1.6, .7)) +
-    solid(disc(0, -58, 31, 6.4), 'gold', 1, 'x') + disc(0, -57.4, 25, 4) + ' fill="' + materials.gold[2] + '"/>' +
-    (ink ? face(1, -36, 1.05) : place(1, -33, .8, 0, solid(path(starPath), 'paper', .7))) +
-    solid(path('M-17 9H17L22 18H-22Z'), 'gold', 1, 'x') + solid(path('M-25 18H25L27 34H-27Z'), 'dark') + solid(path('M-12 22H12V30H-12Z'), 'gold', .5));
+  /** Who meets whom: the medal between the two, its letters drawn like the ball numbers. */
+  const versus = (x: number, y: number, size: number) => place(x, y, size, 0, (ink ? '' : shadow(1, 4, 25, 25)) + solid(disc(0, 0, 23), 'gold') + solid(disc(0, 0, 18.5), 'dark', .7) +
+    stroke('M-13-7.5-7.5 7.5-2-7.5M12.5-5.5C10-9 3-8.6 3-4 3 1 12.6-1 12.6 4 12.6 8.6 5 9 2.4 5', ink ? light : materials.gold[0], 4));
 
   const lamp = (x: number, y: number, size: number, reach: number) => place(x, y, size, 0,
     path('M-24 2H24L58 ' + reach + 'H-58Z') + ' fill="' + linear('cone', [[0, '#ffe6ac', .42], [1, '#ffe6ac', 0]]) + '"/>' +
@@ -309,43 +307,63 @@ function studio(world: Experience, id: ModeArtId, uid: string) {
   const chalk = (x: number, y: number, size: number) => place(x, y, size, 0, shadow(3, 9, 15, 5) + solid(path('M-12-5 0 0V13L-12 7Z'), 'cool', .8) + solid(path('M12-5 0 0V13L12 7Z'), 'cool', .8) + solid(path('M0-11 12-5 0 0-12-5Z'), 'paper', .8) + disc(0, -5.4, 5, 2.3) + ' fill="' + materials.cool[1] + '"/>');
   /** The corners fall away into the dark. A flat hand has no vignette. */
   const vignette = () => ink ? '' : '<path d="M0 0H320V200H0Z" fill="' + radial('vignette', [[0, deep, 0], [.62, deep, 0], [1, deep, .62]], ' cy=".46" r=".74"') + '"/>';
-  const finish = (body: string) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round"><defs>' +
-    [...defs.values()].join('') + '</defs>' + body + '</svg>';
-  return { look, world, clip, lit, ink, glowing, cloth, accent, materials, light, deep, line, linear, radial, solid, tube, glow, shadow, stroke, ball, cue, star, face, pocket, trophy, lamp, chalk, backdrop, overhead, vignette, finish };
+  /** The gradients used so far. */
+  const paint = () => '<defs>' + [...defs.values()].join('') + '</defs>';
+  const finish = (body: string) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" stroke-linejoin="round" stroke-linecap="round">' +
+    paint() + body + '</svg>';
+  return { look, world, uid, paint, clip, lit, ink, glowing, cloth, accent, materials, light, deep, line, linear, radial, solid, tube, glow, shadow, stroke, ball, cue, star, face, pocket, versus, lamp, chalk, backdrop, overhead, vignette, finish };
 }
 type Studio = ReturnType<typeof studio>;
 
-// The road to the title: a carpet winds up from the player's feet, past the balls already beaten, to the trophy.
-function career(s: Studio) {
-  const road: Point[] = [[152, 116], [152, 140], [264, 116], [256, 146], [248, 178], [96, 162], [82, 226]];
-  const land = s.ink ? s.solid(path('M-10 142Q50 104 118 124T240 118 330 132V210H-10Z'), 'floor') + path('M-10 174Q60 142 150 160T330 160V210H-10Z') + ' fill="' + s.look.floor[0] + '"/>' : '';
-  // Brass posts and a rope line the last steps, as on a prize-giving night.
-  const post = (x: number, y: number, size: number) => place(x, y, size, 0, s.shadow(4, 1, 11, 3.4) + s.solid(disc(0, 0, 8, 3), 'gold', .8, 'x') + s.tube('M0-1V-30', 'gold', 3.4) + s.solid('<circle cy="-34" r="5"', 'gold', .8));
-  const rope = (d: string) => s.tube(d, s.world === 'cartoon' ? 'cool' : 'hot', 4);
-  return s.backdrop(118, [160, 62]) + land + (s.world === 'premium' ? s.lamp(48, 30, .8, 130) + s.lamp(272, 30, .8, 130) : '') +
-    s.solid(path(ribbon(road, 25, 190, .4)), 'gold') + s.solid(path(ribbon(road, 19, 172, .4)), 'cloth', .5) +
-    s.stroke('M154 128C166 138 260 122 256 146 248 176 102 164 86 208', s.ink ? s.light : s.materials.gold[0], 2.4, .75, ' stroke-dasharray="1 9"') +
-    rope('M24 131Q56 143 88 122M296 131Q280 141 270 118') + post(88, 144, .8) + post(24, 158, 1) + post(270, 140, .8) + post(296, 158, 1) +
-    s.solid(path('M110 122H210L219 134H101Z'), 'dark') + s.solid(path('M122 110H198L205 122H115Z'), 'paper') +
-    s.trophy(160, 81, .96) +
-    s.ball(246, 129, 9, 2) + s.ball(212, 158, 17, 5) + s.ball(116, 171, 25, 1);
-}
+/** The near rail of the table the two meet at, with the cue ball and the black waiting on it. */
+const table = (s: Studio) => s.solid(path('M-10 158H330V210H-10Z'), 'wood') + s.solid(path('M-10 166H330V210H-10Z'), 'cushion') + s.solid(path('M-10 173H330V210H-10Z'), 'cloth', .6) +
+  s.ball(143, 173, 13, 0) + s.ball(177, 173, 13, 8);
 
-// Two rivals, one table: their cues lean together over the world, and an orbit links the ball of each.
-function online(s: Studio) {
+/** Everyone who plays online: a globe, with a pin wherever somebody is waiting for a game. */
+function globe(s: Studio) {
   const land = (d: string) => path(d) + ' fill="' + (s.lit ? s.linear('land', [[0, s.materials.leaf[0]], [1, s.materials.leaf[1]]]) : s.materials.leaf[s.ink ? 1 : 0]) + '"' + (s.ink ? ' stroke="' + s.line + '" stroke-width="2"' : ' stroke="' + s.materials.leaf[s.lit ? 1 : 0] + '" stroke-width="2.4"' + (s.glowing ? ' opacity=".5"' : '')) + '/>';
-  const link = (d: string) => (s.ink ? s.stroke(d, s.line, 8) : s.stroke(d, s.accent, 8, .22)) + s.stroke(d, s.accent, s.ink ? 3.6 : 2.4, 1, s.ink ? '' : ' stroke-dasharray="9 5"');
-  const globe = place(160, 108, 1.02, 0, s.glow(0, 0, 86, 86, s.accent, .6) +
+  const pin = (x: number, y: number, name: Material) => place(x, y, .95, 0, disc(0, 0, 5, 2) + ' fill="' + s.deep + '" fill-opacity=".5"/>' +
+    s.solid(path('M0 0C-3-8-11-13-11-21A11 11 0 1 1 11-21C11-13 3-8 0 0Z'), name) + disc(0, -21, 4.4) + ' fill="' + (s.ink ? s.light : s.materials.paper[0]) + '"/>');
+  return place(89, 75, 1.1, 0, s.glow(0, 0, 82, 82, s.accent, .6) +
     s.solid(disc(0, 0, 50), 'cool') + '<g clip-path="url(#' + s.clip + ')">' +
     s.stroke('M-50 0H50M-44-24H44M-44 24H44M0-50V50M0-50C-34-30-34 30 0 50M0-50C34-30 34 30 0 50', s.light, .9, .35) +
     land('M-42-18-38-32C-30-44-14-48-6-43L-2-36-11-30-6-24-14-18-16-10-22-12-26-6-20-2-22 0-32-10Z') + land('M-20 3-10 2 1 10-4 20-10 28-14 40-19 36-20 22-27 12Z') + land('M1-47 10-48 7-40 2-38Z') +
     land('M17-33 26-41 37-34 46-22 31-19 24-22 16-17 13-23 20-27Z') + land('M13-13 26-16 39-12 46 0 40 8 36 22 30 29 26 16 22 6 12 4 8-6Z') + '</g>' +
     (s.lit ? disc(0, 0, 50) + ' fill="' + s.radial('air', [[0, '#ffffff', .4], [.35, '#ffffff', .05], [.7, s.deep, .16], [1, s.deep, .7]], ' cx=".36" cy=".26" r=".8"') + '"/>' + s.stroke('M-42-24A48 48 0 0 1 12-47', '#ffffff', 2, .7)
-      : path('M34-37A50 50 0 1 1-37 34 62 62 0 0 0 34-37Z') + ' fill="' + s.deep + '" fill-opacity="' + (s.ink ? .2 : .35) + '"/>'));
-  return s.backdrop(138, [160, 96]) + s.solid(path('M-30 210 34 148H286L350 210Z'), 'wood') + s.solid(path('M-7 210 46 153H274L327 210Z'), 'cushion') + s.solid(path('M10 210 56 158H264L310 210Z'), 'cloth', .6) +
-    s.shadow(160, 166, 54, 11) + link('M44 92C70 62 250 62 276 92') + globe + link('M44 92C70 132 250 132 276 92') +
-    s.cue([-6, 208], [153, 34], 15, 'hot') + s.cue([326, 208], [167, 34], 15, 'cool') + s.star(160, 25, 1.15) +
-    s.ball(43, 92, 22, 3, { shade: false }) + s.ball(277, 92, 22, 2, { shade: false });
+      : path('M34-37A50 50 0 1 1-37 34 62 62 0 0 0 34-37Z') + ' fill="' + s.deep + '" fill-opacity="' + (s.ink ? .2 : .35) + '"/>')) +
+    pin(65, 53, 'star') + pin(112, 61, 'hot') + pin(87, 101, 'leaf');
+}
+
+/** The key of the globe, as robotAvatar is the robot's. */
+const world = 'globe';
+/** Whoever has a place on a card, drawn: `standing.width` by `standing.height`, with all the paint it needs. In Toon Town an ink line goes
+    round a portrait, as round everything there. */
+export function standIn(key: string, experience: Experience, uid: string): string {
+  if (key === world) { const s = studio(experience, 'online', uid), body = globe(s); return s.paint() + body; }
+  const art = avatarCutout(key, experience, uid), at = (more = '') => '<g transform="translate(' + (standing.width - standing.height) / 2 + ' 0) scale(' + standing.height / 100 + ')"' + more + '>';
+  return experience === 'cartoon' ? at(' stroke="' + looks.cartoon.line + '" stroke-width="4.6"') + art + '</g>' + at() + art + '</g>' : at() + art + '</g>';
+}
+const shadows: Record<string, string> = {
+  [world]: '<circle cx="90" cy="75" r="51"/>',
+  [robotAvatar]: '<path d="M62 44C62 24 72 18 90 18S118 24 118 44V70C118 88 108 95 90 95S62 88 62 70ZM80 92H100V108H80ZM40 150C38 124 52 108 78 104H102C128 108 142 124 140 150Z"/>',
+};
+const somebody = '<path d="M90 16C112 16 119 34 117 56 116 78 104 96 90 96S64 78 63 56C61 34 68 16 90 16ZM22 150C20 122 38 112 70 106 76 102 77 96 77 84H103C103 96 104 102 110 106H104C142 110 160 122 158 150Z"/>';
+/** The place of somebody on a card, round `x`. The page finds it by its marks (people/page.ts). */
+const stands = (s: Studio, key: string, x: number) => {
+  const at = ' transform="translate(' + (x - standing.width / 2) + ' 9)"';
+  return s.ink ? '<g' + at + '>' + standIn(key, s.world, s.uid + '-' + key) + '</g>'
+    : '<g data-person="' + key + '" data-use="card"' + at + '><g fill="' + s.deep + '" fill-opacity=".55">' + (shadows[key] ?? somebody) + '</g></g>';
+};
+
+// You against the computer: the player, on the left as on the scoreboard, and the robot.
+function career(s: Studio, you: string) {
+  return s.backdrop(150, [160, 62]) + (s.world === 'premium' ? s.lamp(40, 30, .8, 130) + s.lamp(280, 30, .8, 130) : '') +
+    s.cue([34, 214], [58, 14], 11, 'hot') + s.cue([286, 214], [262, 14], 11, 'cool') + stands(s, you, 108) + stands(s, robotAvatar, 210) + table(s) + s.versus(160, 134, 1);
+}
+
+// You against the world.
+function online(s: Studio, you: string) {
+  return s.backdrop(150, [160, 72]) + s.cue([34, 214], [58, 14], 11, 'hot') + stands(s, world, 204) + stands(s, you, 108) + table(s) + s.versus(160, 134, 1);
 }
 
 // A curling cue ball: round the black, onto a ball hanging in the jaws of the corner pocket, three stars for it.
@@ -401,11 +419,15 @@ function rush(s: Studio) {
     path('M-10 164 60 160V186L-10 182Z') + ' fill="' + s.linear('dash', [[0, s.light, 0], [1, s.light, .6]], 'x2="1" y2="0"') + '"/>' + s.ball(64, 172, 19, 9, { turn: -14 });
 }
 
-const scenes: Record<ModeArtId, (s: Studio) => string> = { career, online, challenges, training, rush };
+const scenes: Record<ModeArtId, (s: Studio, you: string) => string> = { career, online, challenges, training, rush };
 
-/** The scene for a mode's card, drawn in one world's style. `uid` keeps its gradients apart from every other picture's. */
-export function modeArt(id: ModeArtId, world: Experience, uid: string): string {
+/** Which scenes show the player. */
+export const showsPlayer = (id: ModeArtId) => id === 'career' || id === 'online';
+
+/** The scene for a mode's card, drawn in one world's style. `uid` keeps its gradients apart from every other picture's; `you` is the
+    player's portrait. */
+export function modeArt(id: ModeArtId, world: Experience, uid: string, you = 'member-1-tone-2'): string {
   const s = studio(world, id, uid);
-  const body = scenes[id](s) + s.vignette();
+  const body = scenes[id](s, you) + s.vignette();
   return s.finish(body);
 }

@@ -821,14 +821,14 @@ function wall(box: Paintbox, [deep, lit]: [string, string]) {
 
 const wrap = (box: Paintbox, wallArt: string, art: string) => `<defs>${box.defs}</defs><g fill="none" stroke-linecap="round">${wallArt}${art}</g>`;
 
-export function paintedMember(look: Member, tone: SkinTone, key: string) {
+export function paintedMember(look: Member, tone: SkinTone, key: string, bare = false) {
   const box = new Paintbox(key);
   const b = bones(look);
   const has = (extra: Extra) => look.extras?.includes(extra) ?? false;
   const covered = look.style === 'scarf', hatted = ['cap', 'fedora', 'flatcap', 'beanie'].includes(look.style);
   const brow = look.brow ?? (brightness(look.hair) > .5 ? mix(look.hair, '#5a3320', .55) : look.hair);
   const back = hairBehind(box, look, b.cheek);
-  const wallArt = wall(box, look.bg);
+  const wallArt = bare ? '' : wall(box, look.bg);
   const body = dress(box, look, tone, b);
   const head = (covered ? fill(scarfEdge(b), darken(look.hat ?? look.accent, .72)) : ears(box, tone, b, has('earrings'))) + flesh(box, tone, b, has)
     + (covered ? fill(at`M${50 - b.cheek + 1} 34C${50 - b.cheek + 2} 25 40 21.4 50 21.4S${50 + b.cheek - 2} 25 ${50 + b.cheek - 1} 34L${50 + b.cheek - 1} 16H${50 - b.cheek + 1}Z`, darken(look.hat ?? look.accent, .72)) : '')
@@ -852,9 +852,9 @@ function headband(box: Paintbox, look: Member, c: number) {
 }
 
 /** The computer opponent: the club's brass automaton, with a lamp for an antenna. */
-export function paintedRobot(key: string) {
+export function paintedRobot(key: string, bare = false) {
   const box = new Paintbox(key);
-  const wallArt = wall(box, ['#14332a', '#24594a']);
+  const wallArt = bare ? '' : wall(box, ['#14332a', '#24594a']);
   const brass = box.linear([[0, '#fff0b8'], [.22, '#e0b04c'], [.55, '#a87426'], [.8, '#5f3d10'], [1, '#9a6d2c']]);
   const dark = box.linear([[0, '#a87a34'], [.5, '#5d3d12'], [1, '#2c1a06']]);
   const enamel = box.radial([[0, '#fffaf0'], [.45, '#ece0c8'], [.8, '#b8a582'], [1, '#7a6646']], .3, .2, .95);

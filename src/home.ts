@@ -16,7 +16,8 @@ import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
 import { powerIcon, rivalFrame, showdownKeyArt, specialIcon } from './showdown-art';
 import { expectRival } from './people/page';
-import { modeArt, type ModeArtId } from './mode-art';
+import { onAvatarChange, playerAvatar } from './player-avatars';
+import { modeArt, showsPlayer, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
 import { levelTitles, maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
@@ -498,7 +499,9 @@ export async function chooseGame(drawn: () => void) {
     } else setTimeout(drawKeyArt);
     for (const scene of modes.querySelectorAll<HTMLElement>('.mode-art[data-art]')) {
       const id = scene.dataset.art as ModeArtId;
-      scene.innerHTML = modeArt(id, experience, 'mode-' + id);
+      const draw = () => { scene.innerHTML = modeArt(id, experience, 'mode-' + id, playerAvatar(0)); };
+      draw();
+      if (showsPlayer(id)) onAvatarChange(draw);
     }
     // Each game is picked by its own ball: the eight, the nine and a snooker red.
     for (const button of gameButtons) {

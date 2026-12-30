@@ -183,7 +183,7 @@ const clear = (): Picture => ({ width: 1, height: 1, data: new Uint8ClampedArray
 /** Every use the game makes of a person. */
 export function show(c: Clay, use: Use, width: number): Sculpture & { ms: number[] } {
   const { S, level } = c, { tall = 1, back } = S;
-  if (use === 'poster') {
+  if (use === 'poster' || use === 'card') {
     const height = Math.round(width * 5 / 6), { cx, cy, side } = S.view, t = performance.now();
     return { body: draw(c.items, lampsOf(S), { ...level, width, height, scale: width / side, cx, cy }), face: clear(), blink: clear(), region: [0, 0, 1, 1], ms: [performance.now() - t] };
   }

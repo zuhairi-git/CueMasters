@@ -9,5 +9,7 @@ export const sideOf = (key: string) => { const [world, seat] = key.split('-'); r
 export const poster = { width: 640, height: 300 };
 /** Where the cues cross, and each of them from its foot to its tip. */
 export const clash = [420, 128], cues: Point[][] = [[[318, 296], [474, 28]], [[522, 296], [366, 28]]];
+/** The size of whoever stands on a mode card, in the units of its scene (mode-art.ts). */
+export const standing = { width: 180, height: 150 };
 /** The size of a rival's picture, and the left edge of each. Their feet are behind the table. */
 export const figure = { width: 300, height: 250, left: [180, 348] };

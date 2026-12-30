@@ -40,6 +40,8 @@ export interface Material {
   twoSided?: boolean; noShadow?: boolean; throat?: boolean; eye?: boolean; glass?: boolean;
   /** Left out of the small face; turns with the head all the way down. */
   prop?: boolean; hangs?: boolean;
+  /** A hand that is only there to hold a cue. */
+  held?: boolean;
   /** Where it changes when the eyes shut: x0, y0, x1, y1. */
   winks?: Point;
 }

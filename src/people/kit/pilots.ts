@@ -363,7 +363,7 @@ export const magnus: Unhung = {
         }
       });
     ring(-.215, .238, .07, .042, .25); ring(-.125, .224, .06, .036, .1);
-    const c = [-.565, -.24, .36]; fist(add, S, c, blue, 1.08); maple(add, [c[0] - .06, -1.15, c[2] + .05], [c[0] + .055, 1.03, c[2] - .1], .026, .72);
+    const c = [-.565, -.24, .36]; fist((m, mat) => add(m, { ...mat, held: true }), S, c, blue, 1.08); maple(add, [c[0] - .06, -1.15, c[2] + .05], [c[0] + .055, 1.03, c[2] - .1], .026, .72);
   },
   pose: { yaw: .07, roll: -.035, pitch: .01, body: -.1, tall: .95 }, view: { cx: -.03, cy: .28, side: 1.56 }, crop: { cx: 0, cy: .5, side: 1.26 },
 };

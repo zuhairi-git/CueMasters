@@ -190,7 +190,7 @@ function dress(look: Member, tone: SkinTone) {
   return { body: cue + body, neckwear };
 }
 
-export function toonMember(look: Member, tone: SkinTone) {
+export function toonMember(look: Member, tone: SkinTone, bare = false) {
   const { skin, shade } = tone;
   const has = (extra: Extra) => look.extras?.includes(extra) ?? false;
   const covered = look.style === 'scarf';
@@ -258,7 +258,7 @@ export function toonMember(look: Member, tone: SkinTone) {
   }
   if (has('earrings') && !covered) head += '<circle cx="27.6" cy="53.4" r="1.9" fill="#f5c451"/><circle cx="72.4" cy="53.4" r="1.9" fill="#f5c451"/>';
 
-  return wall(look.bg) + `<g class="av-body">${body}</g><g class="av-head">${head}</g>`;
+  return (bare ? '' : wall(look.bg)) + `<g class="av-body">${body}</g><g class="av-head">${head}</g>`;
 }
 
 /** The club wall: a lit medallion in a brass ring, with the room falling into shadow below. */
@@ -271,8 +271,8 @@ function wall([deep, lit]: [string, string]) {
 }
 
 /** The computer opponent: the club's brass automaton, with a lamp for an antenna. */
-export function toonRobot() {
-  return wall(['#14332a', '#24594a'])
+export function toonRobot(bare = false) {
+  return (bare ? '' : wall(['#14332a', '#24594a']))
     + '<g class="av-body"><path d="M17 101C17 83 31 73 50 73S83 83 83 101Z" fill="#b98a3a"/><path d="M30 101C30 90 38 84 50 84S70 90 70 101Z" fill="#8a6426"/>'
     + '<path d="M19 95C21 84 33 75.4 48 74" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="1.3" stroke-linecap="round"/>'
     + '<circle class="av-glow" cx="50" cy="91.5" r="3.6" fill="#8ff0c0"/></g>'

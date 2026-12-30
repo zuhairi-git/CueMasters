@@ -17,7 +17,8 @@ import { neon } from './neon';
 import { members, worn } from './club';
 import { hollow } from './hollow';
 import { robot } from './robot';
-import { facing } from './duel';
+import { globe } from './globe';
+import { carded, facing } from './duel';
 
 stock(clothes);
 stock({ hair, beard });
@@ -35,6 +36,7 @@ function find(key: string, use?: Use) {
 }
 function plain(key: string): { who: string; S: Person } | undefined {
   if (key === 'robot') return { who: key, S: robot };
+  if (key === 'globe') return { who: key, S: globe };
   const guest = /^hollow-(\d)$/.exec(key); if (guest) return { who: key, S: hollow[+guest[1]] };
   // A newcomer has one skin, their own, whatever the tone.
   const late = /^member-(\d\d)-tone-[1-6]$/.exec(key), as = late && newcomers[+late[1] - 25]; if (as) return plain(as);
@@ -48,8 +50,8 @@ export const has = (key: string): boolean => !!find(key);
 /** The one person last made: another use of them is cheap, and another tone too when the engine can lend it the shape (the third argument of `sculpt`). */
 let last: (Clay & { who: string; key: string; posed: number }) | undefined;
 export const portrait: DrawPerson = (key, width, preset, { use }) => {
-  const found = find(key, use), S = found && use === 'poster' ? facing(found.S, key) : found?.S; if (!found || !S) throw new Error('No sculpture of ' + key);
-  const { who } = found, level = presets[preset], t = performance.now(), posed = use === 'poster' ? 1 : use === 'figure' ? 2 : 0;
+  const found = find(key, use), S = !found ? undefined : use === 'poster' ? facing(found.S, key) : use === 'card' ? carded(found.S, key) : key === 'globe' ? undefined : found.S; if (!found || !S) throw new Error('No sculpture of ' + key);
+  const { who } = found, level = presets[preset], t = performance.now(), posed = use === 'poster' ? 1 : use === 'figure' ? 2 : use === 'card' ? 3 : 0;
   if (!last || last.key !== key || last.level !== level || last.posed !== posed) {
     const like = last && last.who === who && last.posed === posed && last.level === level ? last : undefined;
     last = undefined;

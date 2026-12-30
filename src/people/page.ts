@@ -1,17 +1,19 @@
 // Sculpted people on the page. Every drawing of someone in the roster carries a mark (roster.ts); here the marks are
 // found, wherever and whenever they appear, and give way to layers of canvas in the same box. Until then the drawing is
 // covered by a silhouette (person-wait in skin.css), or a player would see one person turn into another.
-// The two rivals on the Showdown poster are groups inside its drawing: they stay there, and only what is in them changes.
+// The two rivals on the Showdown poster, and who meets whom on the mode cards, are groups inside a drawing: they stay there,
+// and only what is in them changes.
 import { avatarId, members, parseAvatar, robotAvatar } from '../avatar-art';
 import { experience } from '../experience';
 import { deviceProfile, resolveGraphics, type DeviceProfile, type GraphicsLevel } from '../graphics-quality';
 import { onAvatarChange, playerAvatar } from '../player-avatars';
 import { bossSpecs } from '../showdown';
+import { standIn } from '../mode-art';
 import { posterRival, rivalArt } from '../showdown-art';
 import { isTvBrowser } from '../tv-detection';
 import { createPeople, type Draughtsman, type Layers, type Mark, type People, type Person, type Quality, type Verdict } from './client';
-import type { Packed, PackedPerson, Use } from './contract';
-import { figure as place, sideOf } from './poster';
+import { hangs, type Packed, type PackedPerson, type Use } from './contract';
+import { figure as place, sideOf, standing } from './poster';
 import { artVersion, drawn, rivalKey, roster } from './roster';
 import { openShelf } from './shelf';
 import { wornBy } from '../wardrobe';
@@ -22,7 +24,7 @@ export interface Sheets extends Layers { body: CanvasImageSource; face: CanvasIm
 /** How large people are drawn. A sharp screen shows every pixel of the full size; a plain one shows three quarters. */
 export function peopleQuality(level: GraphicsLevel, { dpr, mobile }: Pick<DeviceProfile, 'dpr' | 'mobile'>, tv: boolean): Quality {
   const low = tv || level === 'Low';
-  const widths = low ? { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200 } : dpr < 1.5 ? { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260 } : { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 };
+  const widths = low ? { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200, card: 200 } : dpr < 1.5 ? { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260, card: 260 } : { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320, card: 400 };
   return { widths, preset: !low && !mobile && level !== 'Medium' ? 'fine' : 'quick', low };
 }
 
@@ -76,10 +78,10 @@ export function figure({ width, height, region, body, face, blink }: Sheets, { k
 /** How long the drawing takes to fade off the sculpture: person-leave in skin.css, and a moment to spare. */
 const fadeTime = 400;
 
-/** Puts a sculpture into its group on the poster. An image, because only that is cropped, mirrored and moved with the rest
+/** Puts a sculpture into its group on the poster or the card. An image, because only that is cropped, mirrored and moved with the rest
     of the drawing in every browser. */
-function hang(group: Element, { key }: Person, sheet: HTMLCanvasElement, fade: boolean, failed: () => void) {
-  const { width, height, left } = place, before = [...group.children];
+function hang(group: Element, { key, use }: Person, sheet: HTMLCanvasElement, fade: boolean, failed: () => void) {
+  const { x, width, height } = use === 'card' ? { x: 0, ...standing } : { ...place, x: place.left[sideOf(key)] }, before = [...group.children];
   sheet.toBlob(blob => {
     if (!blob) { failed(); return; }
     const url = URL.createObjectURL(blob), image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
@@ -90,7 +92,7 @@ function hang(group: Element, { key }: Person, sheet: HTMLCanvasElement, fade: b
       setTimeout(() => { for (const element of before) element.remove(); }, fade ? fadeTime : 0);
     });
     over('error', () => { image.remove(); failed(); });
-    for (const [name, value] of Object.entries({ x: left[sideOf(key)], y: 0, width, height, opacity: 0, href: url })) image.setAttribute(name, String(value));
+    for (const [name, value] of Object.entries({ x, y: 0, width, height, opacity: 0, href: url })) image.setAttribute(name, String(value));
     group.append(image);
   });
 }
@@ -107,14 +109,14 @@ export function watchPage(people: Pick<People<Sheets>, 'seen' | 'moved'>, root: 
   function found(element: HTMLElement | SVGElement) {
     if (!element.isConnected) return;
     // Not every browser can tell whether a part of a drawing is in sight, but it can of what the drawing hangs in.
-    const use = element.dataset.use as Use, hung = use === 'poster', frame = hung && element.closest('svg')?.parentElement || element, shadow = hung ? element.innerHTML : '';
+    const use = element.dataset.use as Use, hung = hangs(use), frame = hung && element.closest('svg')?.parentElement || element, shadow = hung ? element.innerHTML : '';
     const mark: Mark<Sheets> = known.get(element) ?? {
       key: element.dataset.person!, use,
       onPage: () => element.isConnected,
       visible: () => !sight || insight.has(frame),
       first: () => Boolean(element.closest('[data-people-first]')),
       wait(waiting) {
-        if (hung) { element.innerHTML = waiting ? shadow : posterRival(mark.key, 'hero'); return; }
+        if (hung) { element.innerHTML = waiting ? shadow : use === 'card' ? standIn(mark.key, experience, 'drawn' + drawings++) : posterRival(mark.key, 'hero'); return; }
         // A rival is only drawn once it is certain that nobody will sculpt them.
         if (!waiting && 'empty' in element.dataset) {
           delete element.dataset.empty;
@@ -179,7 +181,7 @@ function plan() {
   const both = (key: string): Person[] => [{ key, use: 'avatar' }, { key, use: 'face' }];
   const boss = (seat: number): Person[] => (['portrait', 'avatar', 'face'] as const).map(use => ({ key: rivalKey(experience, seat), use }));
   people?.expect(
-    [...both(mine), ...rival === undefined ? [] : boss(rival), ...both(robotAvatar)],
+    [...both(mine), ...rival === undefined ? [] : boss(rival), ...both(robotAvatar), ...[mine, robotAvatar, 'globe'].map((key): Person => ({ key, use: 'card' }))],
     [...both(playerAvatar(1)), ...bossSpecs.flatMap((_, seat) => boss(seat)), ...members.map((_, member): Person => ({ key: avatarId(member, tone, wornBy(member)), use: 'avatar' }))],
   );
 }

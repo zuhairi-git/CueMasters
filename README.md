@@ -249,6 +249,9 @@ it whenever a picture changes**. Who the members are, for the picker, the langua
 - A champion has one face, in a Showdown duel and in the career final of their city.
 - On the Showdown poster of the lobby two rivals stand in the SVG between the hall and the table (`poster.ts` says who and
   where, `duel.ts` how they pose). They are pictures of their own, without a wall and with a cue in the hand.
+- On the two wide mode cards the player, in the outfit they wear, meets the robot (Computer Career) or a globe of clay
+  (Online Play, `globe.ts`). They hang in the scene like the rivals of the poster (`mode-art.ts` keeps their places, `carded`
+  in `duel.ts` says how they stand). Toon Town, and a device that cannot sculpt, shows their SVG portraits there instead.
 - Nobody changes during a match: a seat keeps the art it sat down in, an SVG portrait if the sculpture was not ready.
 - `client.ts` decides who is drawn next, one person at a time in a worker (`people.worker.ts`): whoever is in sight, the
   player and the next rival before the others; then the computer; the rest in spare time, members only in the tone they

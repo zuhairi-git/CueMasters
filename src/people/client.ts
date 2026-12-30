@@ -1,6 +1,6 @@
 // Who is drawn next, and when a drawing on the page gives way to a sculpture. The page, the worker and the storage are
 // handed in (page.ts), so that all of this can be tried without them.
-import type { Errand, PackedPerson, Preset, Reply, Use } from './contract';
+import { hangs, type Errand, type PackedPerson, type Preset, type Reply, type Use } from './contract';
 import type { Shelf } from './shelf';
 
 /** The pictures of one person, ready to be laid on the page. `bytes` is what they take in memory. */
@@ -147,7 +147,7 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
   function seat(mark: Mark<L>) {
     const { key } = mark, place = seats.get(key);
     const wear = (art: Partial<Record<Use, L>>, one: Mark<L>) => {
-      const layers = art[one.use] ?? (one.use === 'portrait' || one.use === 'poster' ? undefined : art.avatar ?? art.face);
+      const layers = art[one.use] ?? (one.use === 'portrait' || hangs(one.use) ? undefined : art.avatar ?? art.face);
       if (layers) dress(one, layers, false); else paint(one);
     };
     if (place?.settled) { wear(place.art, mark); return; }
@@ -300,10 +300,10 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
       match++;
       seats.clear();
       watch();
-      // What is carried into a match is settled as well: a silhouette would stay one until the end. Only the poster hangs in
-      // the lobby, where nobody sees it then.
+      // What is carried into a match is settled as well: a silhouette would stay one until the end. Only the poster and
+      // the mode cards hang in the lobby, where nobody sees them then.
       if (live) for (const mark of [...marks]) {
-        if (mark.use === 'poster') continue;
+        if (hangs(mark.use)) continue;
         const layers = recall(mark);
         if (layers) dress(mark, layers, false);
         else if (painted.has(mark) && mark.visible()) seat(mark);

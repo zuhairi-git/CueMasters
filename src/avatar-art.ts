@@ -149,16 +149,23 @@ export function parseAvatar(id: string): { member: number; tone: number; wear?: 
 
 export const robotAvatar = 'robot';
 
+function portrait(id: string, world: Experience, key: string, bare?: boolean) {
+  const { member, tone } = parseAvatar(id) ?? { member: 0, tone: defaultTone }, whole = world === 'cartoon' ? { ...everyone[member], ...everyone[member].toon } : everyone[member];
+  const look = bare ? { ...whole, extras: whole.extras?.filter(extra => extra !== 'cue') } : whole;
+  return world === 'cartoon'
+    ? id === robotAvatar ? toonRobot(bare) : toonMember(look, skinTones[tone], bare)
+    : id === robotAvatar ? paintedRobot(key, bare) : paintedMember(look, skinTones[tone], key, bare);
+}
+/** The same without the wall behind them and a cue in the hand, for a drawing that has a place of its own (mode-art.ts): 100 by 100, ids beginning with `key`. */
+export const avatarCutout = (id: string, world: Experience, key: string) => portrait(id, world, key, true);
+
 /**
  * Inline SVG for a portrait id (see parseAvatar), or the robot. Anything unreadable draws the first member.
  * The painted ones carry gradients, whose ids are the same for the same portrait.
  */
 export function avatarArt(id: string, world: Experience = experience) {
   const { member, tone } = parseAvatar(id) ?? { member: 0, tone: defaultTone };
-  const isRobot = id === robotAvatar, key = isRobot ? 'avr' : 'av' + member + 'abcdef'[tone];
-  const art = world === 'cartoon'
-    ? isRobot ? toonRobot() : toonMember({ ...everyone[member], ...everyone[member].toon }, skinTones[tone])
-    : isRobot ? paintedRobot(key) : paintedMember(everyone[member], skinTones[tone], key);
+  const isRobot = id === robotAvatar, art = portrait(id, world, isRobot ? 'avr' : 'av' + member + 'abcdef'[tone]);
   // Offset each portrait's idle loop so a row of them never blinks in unison.
   const delay = isRobot ? 1.3 : (member * 1.37 + tone * .61) % 5;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" focusable="false" style="--av-delay:-${delay.toFixed(2)}s">${art}</svg>`;

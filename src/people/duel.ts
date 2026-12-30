@@ -52,6 +52,23 @@ const stands: Record<string, Stand> = {
   'neon-3': { turn: .36, nod: .05, hand: { sleeve: '#3d2f70', light: '#6fc4d6', glove: '#3a4070', leather: { gloss: .1 }, blush: .8 }, spark: '#cfe8f6', hall: '#6fc4d6' },
 };
 
+/** The person S of `key` as they stand on a mode card of the lobby: a member on the left, the robot or the globe on the right,
+    turned to each other and a little to the viewer. A rival is on no card. */
+export function carded(S: Person, key: string): Person | undefined {
+  const you = key.startsWith('member-'); if (!you && key !== 'robot' && key !== 'globe') return undefined;
+  const q = you ? 1 : -1, lamp = (c: string, k: number) => lin(c).map(v => v * k);
+  return {
+    ...S, view: { cx: 0, cy: .38, side: 2.46 }, pose: key === 'globe' ? {} : { ...S.pose, yaw: .3 * q, roll: .035 * q, pitch: .02, body: .2 * q },
+    eye: { ...S.eye, look: [.03 * q, 0] }, // and nobody holds a cue: theirs leans on the table
+    look: { ...studio, key: { ...studio.key, d: [.5 * q, .8, .95] }, rims: [{ d: [q, .4, -.65], c: lamp('#ffd9a0', 3) }, { d: [-q, .45, -.75], c: lamp(you ? '#ffb070' : '#7fc4f0', 2.6) }] },
+    dress(add, head, me) { S.dress?.((m, mat) => { if (!mat.prop && !mat.held) add(m, mat); }, head, me); },
+    after(this: Made, items: Item[]) {
+      S.after?.call(this, items);
+      if (you && !S.mask) items.push({ ...gorge(this), mat: { c: lin('#4a0f12'), gloss: .05, bare: .5, twoSided: true, noShadow: true }, head: true } as Item);
+    },
+  };
+}
+
 /** The person S of `key` as they stand on the poster, or nobody. */
 export function facing(S: Person, key: string): Person | undefined {
   const stand = Object.prototype.hasOwnProperty.call(stands, key) ? stands[key] : undefined;
