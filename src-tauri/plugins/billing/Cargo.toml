@@ -1,0 +1,13 @@
+[package]
+name = "tauri-plugin-billing"
+version = "0.1.0"
+edition = "2021"
+description = "Google Play Billing for the shop of Cue Master on Android"
+publish = false
+links = "tauri-plugin-billing"
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

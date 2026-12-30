@@ -217,7 +217,8 @@ stock({ coat: { upturned }, with: { jet }, hair: { lowknot, statesman, garland }
 /** Clothes that grow darker towards the foot of the picture, where the name is written. */
 const evening = (S: Person, k = .16) => {
   const foot = S.view.cy - S.view.side * 7 / 12, low = foot + .1 * S.view.side, high = foot + .36 * S.view.side;
-  return also(S, items => {
+  return also(S, function(items) {
+    if (this.whole) return; // nothing is written on somebody shown from head to foot
     for (const i of items) if (!i.head || i.mat.throat) i.mat = over(i.mat, (s, col) => {
       const e = mix(k, 1, step(low, high, s.y));
       for (let j = 0; j < 3; j++) col[j] *= e;

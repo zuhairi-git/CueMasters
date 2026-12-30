@@ -6,6 +6,7 @@
 import { toonMember, toonRobot } from './avatar-toon';
 import { paintedMember, paintedRobot } from './avatar-portrait';
 import { experience, type Experience } from './experience';
+import { newcomers } from './newcomers';
 
 type Hair = 'crop' | 'side' | 'long' | 'bun' | 'curly' | 'bald' | 'pony' | 'spiky' | 'bob' | 'cap' | 'scarf' | 'afro' | 'braids' | 'band'
   | 'quiff' | 'swept' | 'fedora' | 'flatcap' | 'beanie';
@@ -121,21 +122,26 @@ export const members: readonly Member[] = [
   { name: 'The Impresario', bg: ['#14234f', '#3a5cae'], hair: '#40312d', brow: '#3a2c29', temples: '#b9b0a8', style: 'fedora', eyes: brown, outfit: 'jacket', cloth: '#b58a54', trim: '#f3ece2', accent: '#1d6a4c', hat: '#7a2036', mouth: 'grin', ball: 14, extras: ['beard', 'handlebar', 'tie'], age: 2, tilt: -1.5, face: { cheek: 20, jaw: 17, chin: 6.4, nose: 5, eyes: .9, brows: 1.2 } },
 ];
 
+/** The members, and after them those who can be got in the shop (newcomers.ts). */
+export const everyone: readonly Member[] = [...members, ...newcomers];
+
 // The 44 portraits drawn before skin tones existed each had a fixed skin. A saved "illustrated-N"
 // becomes the member closest to that portrait, in the tone it was drawn with.
 const legacyMembers = [0, 1, 15, 18, 14, 5, 6, 7, 3, 9, 2, 13, 4, 11, 17, 16, 0, 18, 6, 13, 15, 5, 7, 0, 3, 1, 12, 17, 13, 11, 4, 9, 18, 15, 12, 16, 8, 16, 17, 10, 14, 15, 2, 7];
 const legacyTones = [1, 2, 4, 0, 5, 1, 3, 5, 2, 1, 0, 4, 3, 5, 1, 2, 4, 0, 3, 5, 1, 2, 4, 0, 3, 1, 5, 2, 0, 3, 4, 5, 1, 2, 0, 4, 1, 4, 2, 3, 5, 0, 1, 4];
 
-/** The id of a member (0-based) worn in a tone (0-based): "member-3-tone-2". */
-export const avatarId = (member: number, tone: number) => 'member-' + (member + 1) + '-tone-' + (tone + 1);
+/** The id of a member (0-based) worn in a tone (0-based): "member-3-tone-2"; in another outfit than their own (0): "member-3-tone-2-wear-4". */
+export const avatarId = (member: number, tone: number, wear = 0) => 'member-' + (member + 1) + '-tone-' + (tone + 1) + (wear ? '-wear-' + (wear + 1) : '');
+/** The same portrait in their own clothes: all that the online service knows of. */
+export const unworn = (id: string) => id.replace(/-wear-\d+$/, '');
 
 /** Reads a portrait id: "member-3-tone-2", "member-3" (default tone) or a legacy "illustrated-12". */
-export function parseAvatar(id: string): { member: number; tone: number } | undefined {
-  const current = /^member-(\d+)(?:-tone-(\d+))?$/.exec(id);
+export function parseAvatar(id: string): { member: number; tone: number; wear?: number } | undefined {
+  const current = /^member-(\d+)(?:-tone-(\d+)(?:-wear-([2-9]|10))?)?$/.exec(id);
   if (current) {
     const member = Number(current[1]) - 1;
     const tone = current[2] ? Number(current[2]) - 1 : defaultTone;
-    return members[member] && skinTones[tone] ? { member, tone } : undefined;
+    return everyone[member] && skinTones[tone] ? { member, tone, ...(current[3] ? { wear: Number(current[3]) - 1 } : {}) } : undefined;
   }
   const legacy = Number(/^illustrated-(\d+)$/.exec(id)?.[1]) - 1;
   return legacy >= 0 && legacy < legacyMembers.length ? { member: legacyMembers[legacy], tone: legacyTones[legacy] } : undefined;
@@ -151,8 +157,8 @@ export function avatarArt(id: string, world: Experience = experience) {
   const { member, tone } = parseAvatar(id) ?? { member: 0, tone: defaultTone };
   const isRobot = id === robotAvatar, key = isRobot ? 'avr' : 'av' + member + 'abcdef'[tone];
   const art = world === 'cartoon'
-    ? isRobot ? toonRobot() : toonMember({ ...members[member], ...members[member].toon }, skinTones[tone])
-    : isRobot ? paintedRobot(key) : paintedMember(members[member], skinTones[tone], key);
+    ? isRobot ? toonRobot() : toonMember({ ...everyone[member], ...everyone[member].toon }, skinTones[tone])
+    : isRobot ? paintedRobot(key) : paintedMember(everyone[member], skinTones[tone], key);
   // Offset each portrait's idle loop so a row of them never blinks in unison.
   const delay = isRobot ? 1.3 : (member * 1.37 + tone * .61) % 5;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" focusable="false" style="--av-delay:-${delay.toFixed(2)}s">${art}</svg>`;

@@ -7,11 +7,11 @@ export const artVersion = 2;
 /** Rivals by key ("premium-0"), members either in one tone ("member-7-tone-2") or in all of them ("member-7"), and the robot. */
 export const roster: readonly string[] = [
   ...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => world + '-' + seat)),
-  ...Array.from({ length: 24 }, (_, member) => 'member-' + (member + 1)),
+  ...Array.from({ length: 49 }, (_, member) => 'member-' + (member + 1)),
   'robot',
 ];
 
-export const inRoster = (list: readonly string[], key: string) => list.includes(key) || list.includes(key.replace(/-tone-\d+$/, ''));
+export const inRoster = (list: readonly string[], key: string) => list.includes(key) || list.includes(key.replace(/-tone-\d+(?:-wear-(?:[2-9]|10))?$/, ''));
 export const drawn = (key: string) => inRoster(roster, key);
 
 export const rivalKey = (world: string, seat: number) => world + '-' + seat;

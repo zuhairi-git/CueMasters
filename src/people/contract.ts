@@ -4,8 +4,9 @@
 // rivalKey), a club member by position and tone, both from 1 ("member-7-tone-2", see avatarId), or the computer, "robot".
 
 /** 'portrait' is a rival's card, 240 by 280. 'avatar' is square. 'face' is square and cropped to the head, for small circles.
-    'poster' is a rival of the Showdown poster (poster.ts), a cue in the hand, 6 by 5 and without a backdrop. */
-export type Use = 'portrait' | 'avatar' | 'face' | 'poster';
+    'poster' is a rival of the Showdown poster (poster.ts), a cue in the hand, 6 by 5 and without a backdrop. 'figure' is a person of the shop from
+    head to foot in an outfit (figures.ts), 1 by 2, without a backdrop either. */
+export type Use = 'portrait' | 'avatar' | 'face' | 'poster' | 'figure';
 export type Preset = 'fine' | 'quick';
 
 /** RGBA, four bytes a pixel, the alpha not multiplied in. */

@@ -1,0 +1,7 @@
+{
+  "identifier": "android-billing",
+  "description": "Google Play Billing for the shop: prices, the payment page and what was bought.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["billing:default"]
+}

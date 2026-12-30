@@ -6,7 +6,7 @@ import { fetchOnlineProgress, getPlayerSecret, onlineMedalName, onlineMedals } f
 import { inviteUrl, isNative, isNativeMobile, onlineUrl } from './platform';
 import { keepTrying, onlineProblem } from './online-service';
 import { avatarMarkup, playerAvatar } from './player-avatars';
-import { avatarId, members, parseAvatar, skinTones } from './avatar-art';
+import { avatarId, members, parseAvatar, skinTones, unworn } from './avatar-art';
 
 export type CircuitResult = { winner: number; firstWin: boolean };
 /** A place on the ranked ladder (server/league.mjs). */
@@ -99,7 +99,7 @@ export class OnlineGame {
       this.name = nameInput.value.trim().slice(0, 24) || 'Player';
       nameInput.value = this.name;
       try { localStorage.setItem('billiard-player-name', this.name); } catch {}
-      this.send({ type: 'profile', name: this.name, avatar: playerAvatar(0) });
+      this.send({ type: 'profile', name: this.name, avatar: unworn(playerAvatar(0)) });
       this.onProfile();
     };
     document.querySelector<HTMLButtonElement>('#scanInvite')!.onclick = () => { void this.startScanner(); };
@@ -192,7 +192,7 @@ export class OnlineGame {
 
   /** Tell the opponent and the ladder about a new portrait. */
   shareAvatar() {
-    this.send({ type: 'profile', name: this.name, avatar: playerAvatar(0) });
+    this.send({ type: 'profile', name: this.name, avatar: unworn(playerAvatar(0)) });
   }
 
   async refreshMedals() {
@@ -379,7 +379,7 @@ export class OnlineGame {
       // Rejects at once: a socket that never opened can take its time to report that it closed.
       const give = () => { socket.close(); reject(new Error('Online connection timed out')); };
       signal.addEventListener('abort', give, { once: true });
-      socket.onopen = () => this.send({ type: 'register', secret, name: this.name, avatar: playerAvatar(0) });
+      socket.onopen = () => this.send({ type: 'register', secret, name: this.name, avatar: unworn(playerAvatar(0)) });
       socket.onmessage = event => {
         let data;
         try { data = JSON.parse(event.data); } catch { return; }

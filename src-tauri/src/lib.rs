@@ -15,7 +15,9 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(tauri_plugin_play_games::init());
+    let builder = builder
+        .plugin(tauri_plugin_play_games::init())
+        .plugin(tauri_plugin_billing::init());
 
     builder
         .plugin(tauri_plugin_deep_link::init())

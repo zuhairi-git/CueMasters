@@ -1,8 +1,9 @@
-import { avatarArt, avatarId, members, parseAvatar, robotAvatar, skinTones } from './avatar-art';
+import { avatarArt, avatarId, everyone, members, parseAvatar, robotAvatar, skinTones, unworn } from './avatar-art';
 import { experience } from './experience';
 import { t } from './i18n';
 import type { Use } from './people/contract';
 import { marked } from './people/roster';
+import { mayWear, onWardrobeChange, ownedFigures, wornBy } from './wardrobe';
 
 export { rivalAvatar, robotAvatar } from './avatar-art';
 
@@ -31,14 +32,17 @@ function changed(seat: number) {
   for (const listener of listeners) listener();
 }
 
-/** The portrait id a seat wears, tone included. */
+onWardrobeChange(() => { for (const listener of listeners) listener(); });
+
+/** The portrait id a seat wears, tone and outfit included. A figure that is no longer the player's gives way to the member the seat began with. */
 export function playerAvatar(seat: number) {
-  return avatarId(selections[seat].member, selections[seat].tone);
+  const { member, tone } = selections[seat], shown = mayWear(member) ? member : seat;
+  return avatarId(shown, tone, wornBy(shown));
 }
 
 export function setPlayerAvatar(seat: number, id: string) {
   const picked = parseAvatar(id);
-  if (!picked || !selections[seat]) return;
+  if (!picked || !selections[seat] || !mayWear(picked.member)) return;
   selections[seat] = { member: picked.member, tone: selections[seat].tone };
   changed(seat);
 }
@@ -82,22 +86,33 @@ export function renderAvatarChoices(container: HTMLElement, getSeat: () => numbe
   swatches.append(...toneButtons);
   toneRow.append(toneLabel, swatches);
 
-  const buttons = members.map((_, member) => {
+  const make = (member: number) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'avatar-choice';
     button.onclick = () => setPlayerAvatar(getSeat(), 'member-' + (member + 1));
     return button;
-  });
-  // Two dozen faces are real work, and most pickers sit in dialogs that stay shut: one is drawn when it shows.
-  let drawnTone = -1, onShow = !('IntersectionObserver' in globalThis);
-  function syncPressed() {
-    const current = selections[getSeat()] ?? selections[0];
-    if (onShow && drawnTone !== current.tone) {
-      drawnTone = current.tone;
-      buttons.forEach((button, member) => { button.innerHTML = avatarMarkup(avatarId(member, drawnTone)); });
+  };
+  /** The club, and whoever else is the player's: they are added when they are bought. */
+  const shown = members.map((_, member) => member), buttons = shown.map(make);
+  function admit() {
+    const own = ownedFigures();
+    for (let member = members.length; member < everyone.length; member++) {
+      const at = shown.indexOf(member);
+      if (own.has(member) && at < 0) { const button = make(member); shown.push(member); buttons.push(button); container.append(button); drawnFor = ''; }
+      if (!own.has(member) && at >= 0) { buttons[at].remove(); shown.splice(at, 1); buttons.splice(at, 1); }
     }
-    buttons.forEach((button, member) => button.setAttribute('aria-pressed', String(member === current.member)));
+  }
+  // Two dozen faces are real work, and most pickers sit in dialogs that stay shut: one is drawn when it shows.
+  let drawnFor = '', onShow = !('IntersectionObserver' in globalThis);
+  function syncPressed() {
+    const current = selections[getSeat()] ?? selections[0], faces = shown.map(member => avatarId(member, current.tone, wornBy(member)));
+    if (onShow && drawnFor !== faces.join()) {
+      const before = drawnFor.split(',');
+      drawnFor = faces.join();
+      buttons.forEach((button, at) => { if (before[at] !== faces[at]) button.innerHTML = avatarMarkup(faces[at]); });
+    }
+    buttons.forEach((button, at) => button.setAttribute('aria-pressed', String(shown[at] === current.member)));
     toneButtons.forEach((button, tone) => button.setAttribute('aria-pressed', String(tone === current.tone)));
   }
   function translateLabels() {
@@ -109,15 +124,16 @@ export function renderAvatarChoices(container: HTMLElement, getSeat: () => numbe
       button.title = label;
       button.setAttribute('aria-label', label);
     });
-    buttons.forEach((button, member) => {
-      const label = t(members[member].name);
+    buttons.forEach((button, at) => {
+      const label = t(everyone[shown[at]].name);
       button.title = label;
       button.setAttribute('aria-label', label);
     });
   }
   container.replaceChildren(...buttons);
   container.before(toneRow);
-  onAvatarChange(syncPressed);
+  admit();
+  onAvatarChange(() => { admit(); translateLabels(); syncPressed(); });
   if (!onShow) new IntersectionObserver(entries => { onShow = entries[entries.length - 1].isIntersecting; syncPressed(); }).observe(container);
   syncPressed();
   translateLabels();
@@ -158,9 +174,17 @@ function pourPaint(art: string) {
 const hung = new Map<string, string>();
 /** An animated portrait; a small one asks for the 'face'. The wrapper clips it to a circle and is hidden from assistive tech. */
 export function avatarMarkup(id: string, use: Use = 'avatar') {
-  let markup = hung.get(id);
-  if (!markup) hung.set(id, markup = `<span class="avatar-illustration" aria-hidden="true">${pourPaint(avatarArt(id))}</span>`);
+  const markup = drawing(id);
   if (experience === 'cartoon') return markup;
   const who = parseAvatar(id);
-  return who || id === robotAvatar ? marked(markup, who ? avatarId(who.member, who.tone) : id, use) : markup;
+  return who || id === robotAvatar ? marked(markup, who ? avatarId(who.member, who.tone, who.wear) : id, use) : markup;
+}
+/** Somebody of the shop from head to foot. They are sculpted in every world, Toon Town too: there is no flat drawing of a whole outfit. */
+export const figureMarkup = (id: string) => marked(drawing(id), id, 'figure');
+function drawing(id: string) {
+  // The drawing knows no outfits; only the sculpture that takes its place does.
+  const bare = unworn(id);
+  let markup = hung.get(bare);
+  if (!markup) hung.set(bare, markup = `<span class="avatar-illustration" aria-hidden="true">${pourPaint(avatarArt(bare))}</span>`);
+  return markup;
 }

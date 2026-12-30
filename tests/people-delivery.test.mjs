@@ -11,7 +11,7 @@ const { openShelf } = await loadSource('people/shelf');
 const { figure, peopleQuality, unpack, watchPage } = await loadSource('people/page');
 const { artVersion, drawn, inRoster, marked, rivalKey, roster } = await loadSource('people/roster');
 const { wallOf } = await loadSource('people/walls');
-const { members, robotAvatar, skinTones } = await loadSource('avatar-art');
+const { everyone: club, members, robotAvatar, skinTones } = await loadSource('avatar-art');
 const read = path => readFile(new URL('../src/' + path, import.meta.url), 'utf8').then(text => text.replaceAll('\r\n', '\n'));
 
 const packed = (width, height, label = '') => ({ width, height, label, bytes: new ArrayBuffer(width * height * 4) });
@@ -29,7 +29,7 @@ function studio({ low = false, verdict, shelf = memoryShelf(), hire, has = key =
   const errands = [], timers = new Map(), idle = [], workers = [], verdicts = [];
   let last = 0, worker;
   const people = createPeople({
-    quality: { widths: { portrait: 480, avatar: 240, face: 128, poster: 600 }, preset: 'quick', low }, has, shelf,
+    quality: { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 }, preset: 'quick', low }, has, shelf,
     hire: hire ?? (() => {
       worker = { gone: false, postMessage(errand) { errands.push(errand); }, terminate() { this.gone = true; } };
       workers.push(worker);
@@ -194,10 +194,10 @@ test('on a TV or on Low only the people in sight are drawn', async () => {
   await calm();
   assert.deepEqual(room.asked(), ['below avatar']);
   const phone = { dpr: 3, mobile: true }, desk = { dpr: 1, mobile: false };
-  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128, poster: 600 }, preset: 'quick', low: false });
-  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96, poster: 400 }, preset: 'fine', low: false });
+  assert.deepEqual(peopleQuality('High', phone, false), { widths: { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 }, preset: 'quick', low: false });
+  assert.deepEqual(peopleQuality('Ultra', desk, false), { widths: { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260 }, preset: 'fine', low: false });
   assert.deepEqual(peopleQuality('Ultra', desk, true), peopleQuality('Low', phone, false));
-  assert.deepEqual(peopleQuality('Low', phone, false), { widths: { portrait: 240, avatar: 120, face: 96, poster: 300 }, preset: 'quick', low: true });
+  assert.deepEqual(peopleQuality('Low', phone, false), { widths: { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200 }, preset: 'quick', low: true });
 });
 
 test('people who have left the page are not drawn', async () => {
@@ -729,7 +729,7 @@ test('only people of the roster are marked, by name and use, and everyone else i
 });
 
 test('everyone but Toon Town is in the roster, and has a wall to be waited for at', async () => {
-  const everyone = [...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))), ...members.map((_, member) => 'member-' + (member + 1)), robotAvatar];
+  const everyone = [...['premium', 'arena', 'neon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))), ...club.map((_, member) => 'member-' + (member + 1)), robotAvatar];
   assert.deepEqual([...roster].sort(), [...everyone].sort());
   assert.ok(artVersion > 1);
   for (const key of everyone) for (const colour of wallOf(key)) assert.match(colour, /^#[0-9a-f]{6}$/, key);
@@ -743,7 +743,7 @@ test('everyone but Toon Town is in the roster, and has a wall to be waited for a
 test('the roster the page reads and the cast the worker draws are the same people', async () => {
   const cast = await loadSource('people/cast');
   const keys = [robotAvatar, ...['premium', 'arena', 'neon', 'cartoon'].flatMap(world => [0, 1, 2, 3, 4].map(seat => rivalKey(world, seat))),
-    ...members.flatMap((_, member) => skinTones.map((_, tone) => `member-${member + 1}-tone-${tone + 1}`))];
+    ...club.flatMap((_, member) => skinTones.map((_, tone) => `member-${member + 1}-tone-${tone + 1}`)), 'member-3-tone-2-wear-4', 'member-30-tone-1-wear-10', 'member-3-tone-2-wear-11'];
   for (const key of keys) assert.equal(drawn(key), cast.has(key), key + ': name everyone in cast.ts in the list of roster.ts too');
   for (const key of roster) assert.ok(keys.some(one => one === key || one.startsWith(key + '-tone-')), key + ' is nobody');
 });

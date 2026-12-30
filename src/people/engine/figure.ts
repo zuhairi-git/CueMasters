@@ -291,8 +291,8 @@ const rad = PI / 180;
 
 // ---------------------------------------------------------------- what things are made of
 /** Cloth: deeper towards the edge of the picture, so that the light stays on the face. `seam` is where the sleeve is set in. */
-export const cloth = (c: string, { seam, low = .68, grain = 0, ...o }: ClothLook = {}): Cloth => {
-  const C = lin(c);
+export const cloth = (c: string, { seam, low: dark = .68, grain = 0, ...o }: ClothLook = {}): Cloth => {
+  const C = lin(c), low = detail.whole ? 1 : dark;
   return {
     c: C, gloss: .03, power: 6, deep: .85, rim: .8, paint: (s, col) => {
       let k = mix(low, 1, step(-.78, -.3, s.y));
@@ -362,7 +362,10 @@ export function bust(S: Person, add: Add, field?: Field) {
     g = press(g, tool([[w - .05, y - .33, .1, .002], [w + .05, y - .3, .1, .006], [w + .17, y - .33, .0, .002]]), .05, .016 * k);
     return press(g, tool([[w - .05, y - .2, .13, .01], [w + .06, y - .24, .1, .01], [w + .16, y - .24, .0, .006]]), .05, -.008 * k);
   };
-  const layer = (t: number, mat: Material, f = worn(grow(t)), top = y + .34) => add(nets(f, [-w - .32, y - .55, -.44, w + .32, top, .44], .0135), mat);
+  const layer = (t: number, mat: Material, f = worn(grow(t)), top = y + .34) => {
+    const W = detail.whole, side = W ? .52 : .32;
+    return add(nets(f, [-w - side, W ? min(W.hem, W.cuff) - .1 : y - .55, W ? -.6 : -.44, w + side, top, W ? .6 : .44], W ? .021 : .0135), mat);
+  };
   /** A line laid on a layer, from points [x, y]. */
   const lay = (t: number, pts: Point[], ww: number, dd: number, mat: Material, o: RollShape = {}) => {
     const f = worn(grow(t)), z = front(f);

@@ -1,5 +1,5 @@
 // The wall behind each person, its dark edge and its lit middle: what is seen while they are still being sculpted.
-import { members, parseAvatar } from '../avatar-art';
+import { everyone, parseAvatar } from '../avatar-art';
 
 type Wall = readonly [edge: string, lit: string];
 const club: Wall = ['#362c38', '#6b5852'];
@@ -10,4 +10,4 @@ const walls: Record<string, Wall> = {
   robot: ['#153c30', '#2a6e58'],
 };
 
-export const wallOf = (key: string): Wall => walls[key] ?? members[parseAvatar(key)?.member ?? 0].bg;
+export const wallOf = (key: string): Wall => walls[key] ?? everyone[parseAvatar(key)?.member ?? 0].bg;

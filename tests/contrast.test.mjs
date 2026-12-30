@@ -182,6 +182,10 @@ const pairs = [
     { where: 'dialog field groups, detail cards and the invite box', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset'], over: [...everywhere, 'felt'] },
   ]),
   // The Google account card in Settings and the profile, once the player is signed in; its ring and dot are marks.
+  // The shop: its purse, tabs and pack names lie on the dialog, the figure's name, outfit, price notes and status in a well.
+  ...['--ink', '--ink-soft', '--ink-gold'].flatMap(ink => [['--pane-strong'], ['--pane-strong', '--pane-inset']].map(on => ({ where: 'shop: purse, figure, outfit and pack copy', themes: pageThemes, ink, on, over: [...everywhere, 'felt'] }))),
+  { where: 'shop: lock on an outfit that is not bought', themes: pageThemes, ink: '--ink-badge', on: ['--pane-strong', '--pane-inset', '--pane-badge'], over: [...everywhere, 'felt'], finish: 'flat' },
+  { where: 'shop: mark on a figure that is owned', themes: pageThemes, ink: '--ink-good', on: ['--pane-strong'], over: [...everywhere, 'felt'], min: 3 },
   ...['--ink', '--ink-soft'].map(ink => ({ where: 'signed-in account card: name and status', themes: pageThemes, ink, on: ['--pane-strong', '--pane-inset', '--pane-gold'], over: [...everywhere, 'felt'] })),
   { where: 'signed-in account card: the ring round the picture', themes: pageThemes, ink: '--ink-good', on: ['--pane-strong', '--pane-inset', '--pane-gold'], over: [...everywhere, 'felt'], min: 3 },
   // Settings sheets: a hovered tab and the "Sound, display & language" link light the rail with --pane-control.

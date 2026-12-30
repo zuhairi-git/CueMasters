@@ -185,6 +185,19 @@ export function cityTrophy(city: City, progress: Career) {
   return Boolean(progress.clears[city.id]?.[careerStages.length - 1]);
 }
 
+/** What the player has to spend in this world, across its three games. */
+export const worldCoins = () => games.reduce((sum, game) => sum + careerProgress(game).coins, 0);
+/** Takes coins out of the purses of this world, the fullest first. All of them or none. */
+export function spendCoins(price: number) {
+  if (!(price >= 0) || worldCoins() < price) return false;
+  const purses = games.map(game => ({ game, progress: careerProgress(game) })).sort((a, b) => b.progress.coins - a.progress.coins), before = purses.map(({ progress }) => progress.coins);
+  let left = price;
+  for (const { progress } of purses) { const part = Math.min(left, progress.coins); progress.coins -= part; left -= part; }
+  if (purses.every(({ game, progress }, i) => progress.coins === before[i] || saveCareer(progress, game))) return true;
+  purses.forEach(({ game, progress }, i) => { progress.coins = before[i]; saveCareer(progress, game); });
+  return false;
+}
+
 /** Adds coins earned outside career matches, such as challenge stars. */
 export function awardCoins(coins: number, game: Game = 'pool') {
   const progress = careerProgress(game);

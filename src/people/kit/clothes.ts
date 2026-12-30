@@ -1,7 +1,8 @@
 // Everything but hair and hats: first what is worn with a top or held (ties, chains, pins, straps, a cue), then tops, then coats.
 import type { Add, Cloth, ClothLook, Field, Hole, Material, Mesh, Point, Relief, Sample } from '../types';
 import type { Edge, Lay3, Mark, Rib, Tweed, Wearer } from './fabric';
-import { abs, sin, cos, PI, max, min, sqrt, hypot, exp, floor, atan2, mix, step, unit, cross, curve, limb, su, sym, front, slope, slopeAt, settle, smooth, nets, sheet, ringAt, roll, orb, lin } from '../engine/clay';
+import { abs, sin, cos, PI, max, min, sqrt, hypot, exp, floor, atan2, mix, step, unit, cross, curve, limb, su, sym, front, slope, slopeAt, settle, smooth, nets, sheet, ringAt, roll, orb, lin, detail, near } from '../engine/clay';
+import { WRIST, armBones } from '../engine/whole';
 import { cloth, brass, bust, maple, fist } from '../engine/figure';
 import { RAD, CZ, ring, lerp, tint, dim, shade, stuff, ribbed, tweed, fleece, slick, marked, upright, stone, halo, leaf, ballSkin, numbered } from './fabric';
 
@@ -243,7 +244,7 @@ interface Revers { brk: number; wide?: number; peak?: number; thick?: number; ti
 
 // ---------------------------------------------------------------- cuts
 /** The body and sleeves of a soft top. `neck` is how far its opening keeps from the neck, by the angle from the front; `loose` how full it is. */
-function top(F: Wearer, c: string, {
+export function top(F: Wearer, c: string, {
   t = .022, loose = 1, neck = [[0, .036], [60, .032], [100, .026], [180, .012]], seam = true, marks = [], hole, ...o
 }: Top = {}): Garment {
   const { S, w, y, n, skin } = F;
@@ -251,10 +252,11 @@ function top(F: Wearer, c: string, {
   const L = curve(neck);
   const edge = curve([0, 15, 30, 45, 60, 75, 90, 110, 130, 150, 180].map(a => [a, F.at(a, L(a), t)[1]]));
   // full sleeves that hang from the shoulder and swell a little before the elbow
-  const full = su(.1, (x, h, z) => skin(x, h, z) - t, sym(limb([
+  const W = detail.whole, sleeves = sym(limb([
     [w - .02, y - .1, -.09, .165], [w + .06, y - .3, -.07, .168 + .012 * loose], [w + .1, y - .55, -.04, .17 + .022 * loose],
     [w + .1, y - .85, -.02, .165 + .02 * loose]
-  ])));
+  ]));
+  const full = su(.1, (x, h, z) => skin(x, h, z) - t, W ? (x, h, z) => max(sleeves(x, h, z), W.cuff - h) : sleeves);
   const f = b.worn(full);
   const sewn = seam ? [{ q: (x: number, h: number, z: number) => z < -.3 ? 1 : abs(F.sleeve(x, h)), r: .017, h: -.0075, flat: 2 }] : [];
   const mat = marked(F, c, [...sewn, ...marks], o);
@@ -268,7 +270,7 @@ function top(F: Wearer, c: string, {
 /** The neck of a top under a shirt collar: it keeps down at the sides, so that the collar lies over it. */
 const under = [[0, .036], [40, .048], [90, .05], [180, .02]], necked = <O extends Top>(c: string | null, o: O): O => c ? { neck: under, ...o } : o;
 /** A band round the neck of a top. */
-function neckband(F: Wearer, T: { skin: Field; on: Garment['on'] }, c: string, { h = .027, d = .017, ribs = true, up = .012, tucked, ...o }: Band = {}) {
+export function neckband(F: Wearer, T: { skin: Field; on: Garment['on'] }, c: string, { h = .027, d = .017, ribs = true, up = .012, tucked, ...o }: Band = {}) {
   const out = (p: Point) => { const n = slopeAt(T.skin, p, .03), r = unit([p[0], 0, p[2] - CZ]); return unit([0, 1, 2].map(j => n[j] * .5 + r[j])); };
   F.add(roll(ring(18).map(a => {
     const p = T.on(a > 180 ? 360 - a : a);
@@ -324,8 +326,10 @@ function innerTee(F: Wearer, body: string) {
   });
   neckband(F, T, body, { h: .021, d: .012, ribs: false, deep: .45, low: .85 });
 }
+/** Whole sleeves made short: they end a little below `cut`, where the cuffs go. */
+export const shorten = (cut: number) => { if (detail.whole) { detail.whole.cuff = cut - .03; near.id++; } };
 /** The ends of two short or rolled sleeves, and the bare arms below them. */
-function cuffs(F: Wearer, T: Garment, c: string, cut: number, { h = .034, d = .02, turns = 1 }: { h?: number; d?: number; turns?: number } = {}) {
+export function cuffs(F: Wearer, T: Garment, c: string, cut: number, { h = .034, d = .02, turns = 1 }: { h?: number; d?: number; turns?: number } = {}) {
   const { w, arm } = T, tone = lin(T.S.skin), pink = lin(T.S.blush);
   for (const q of [-1, 1]) {
     for (let k = 0; k < turns; k++) F.add(roll(ring(14).map(a => {
@@ -346,9 +350,10 @@ function cuffs(F: Wearer, T: Garment, c: string, cut: number, { h = .034, d = .0
         return unit([p[0] - q * cx, 0, p[2] - cz]);
       }, closed: true, n: 4, round: 14, square: 3
     }), { ...cloth(c, { low: .8, deep: .5 }), hole: (x, h) => T.sleeve(x, h) < .012 });
-    F.add(nets(limb([
+    const bare = detail.whole ? armBones(T.S).map(([x, h, z, r]) => [q * x, h, z, r * .8]) : [
       [q * (w + .02), T.y - .12, -.09, .12], [q * (w + .085), T.y - .5, -.05, .118], [q * (w + .1), T.y - .95, -.02, .1]
-    ]), [q * w - (q > 0 ? .1 : .3), T.y - .56, -.3, q * w + (q > 0 ? .3 : .1), cut + .02, .16], .017), {
+    ];
+    F.add(nets(limb(bare), [q * w - (q > 0 ? .1 : .3), detail.whole ? T.y - WRIST - .1 : T.y - .56, -.3, q * w + (q > 0 ? .3 : .1), cut + .02, .2], .017), {
       skin: 1, gloss: .07, power: 9, deep: .8, rim: .55, paint: (s, col) => {
         for (let j = 0; j < 3; j++) col[j] = mix(tone[j], pink[j], .16);
       }
@@ -411,10 +416,10 @@ export function blouse(F: Wearer, { c: body = '#e87a22', trim = null, button = '
   const z0 = front(cloak), vy = at(0, .036)[1] - deep * .5, on = (x: number, h: number) => [x, h, z0(x, h)];
   const fold = (q: number) => F.side - .02 - .05 * cos(q * RAD), wide = .13 + .09 * w, Q = at(62, .035, t);
   const way = (u: number) => on(Q[0] * u ** .9, mix(vy, Q[1], u ** 1.15)), near = (q: number) => F.beside(q, fold(q), .02);
-  const V = curve([0, .15, .35, .6, .8, 1].map(way).map(p => [p[0] + .006, p[1] - .006])), cut = y - rolled, slit = abs(Q[0]);
+  const V = curve([0, .15, .35, .6, .8, 1].map(way).map(p => [p[0] + .006, p[1] - .006])), cut = y - rolled, slit = abs(Q[0]); shorten(cut);
   const T = top(F, body, {
     t, loose: .5, neck: [[0, 0], [38, 0], [48, .05], [90, .055], [180, .035]], ...o,
-    hole: (x, h, z) => z > CZ && abs(x) < slit && h > V(abs(x)) || F.sleeve(x, h) > -.03 && h < cut + .25 * (abs(x) - w),
+    hole: (x, h, z) => z > CZ && abs(x) < slit && h > V(abs(x)) || F.sleeve(x, h) > -.03 && h < cut + .25 * (abs(x) - w) && !(detail.whole && h < cut - .12),
     marks: [-1, 1].map(q => ({ q: (x, h, z) => z < 0 || h > vy + .03 ? 9 : abs(x - q * .034), r: .006, h: -.004, flat: 2 }))
   });
   const tip = on(wide * 1.05, vy - .02), along = (u: number) => settle(cloak, lerp(tip, at(80, .118, t), u));
@@ -491,7 +496,7 @@ export const beneath = (F: Wearer, u: Under, kind: 'tee' | 'shirt' | 'roll', o: 
 
 // ---------------------------------------------------------------- collars
 /** The part of a collar that goes round the neck: rows [way round, fold, lower edge, how far out, way round of the lower edge]; `r` the ring of the fold. */
-const neckRows = (F: Wearer, r: number, thick: number, rows: Point[]): Edge[] => rows.map(([a, i, o, k, b = a]) => [
+export const neckRows = (F: Wearer, r: number, thick: number, rows: Point[]): Edge[] => rows.map(([a, i, o, k, b = a]) => [
   F.ring(a, F.n + r, i), F.ring(b, F.n + r + k, o), thick, -1
 ]);
 /** Collar and lapel with a step between them: `wide` how far the lapel reaches out, `peak` how far its point goes up, `brk` where the fronts meet. */
@@ -557,7 +562,7 @@ function frontrow(F: Wearer, {
     shawl(F, t, m, [[brk - .02, .03], [-.3, .14], [-.14, .2], [.0, .19]].map(([d, k]) => [g(d) - .01, d, g(d) + k * (.4 + w), d]), { thick: .036, wide: .15 });
   }
   else revers(F, t, m, { brk, start: [[-.05, 0], [.04, .02], [.36, N * .8]], wide: .42 });
-  F.stud(F.off(t + .004), .035, brk - .055, .036, button);
+  F.stud(F.off(t + .004), .035, brk - .055, .036, typeof button === 'string' ? stuff(button, { gloss: .5, power: 30 }) : button);
 }
 /** Long Haul: a sheepskin with its fleece turned out down both fronts. */
 function sheepskin(F: Wearer, { c = '#7c241c', pile = '#f0e2bf', under = '#efe9dc' }: { c?: string; pile?: string; under?: Under } = {}) {
@@ -647,7 +652,7 @@ function varsity(F: Wearer, {
   for (const dy of [-.1, -.27, -.44]) F.stud(F.off(t + .002), g + .036, dy, .02, stuff('#f6efe0', { gloss: .4, power: 40 }));
   if (starred) star(F, t, mix(g + .08, w - .07, .5), -.18, .115, patch, rib);
 }
-const P0 = (F: Wearer, t: number, x: number, dy: number): Point => F.on(F.off(t))(x, dy);
+export const P0 = (F: Wearer, t: number, x: number, dy: number): Point => F.on(F.off(t))(x, dy);
 /** A five-pointed star of felt on a darker one. */
 function star(F: Wearer, t: number, x: number, dy: number, r: number, c0: string, c1: string) {
   const f = F.off(t), z = front(f), p = [x, F.y + dy, z(x, F.y + dy)], Z = slopeAt(f, p, .06), X = unit(cross([0, 1, 0], Z));

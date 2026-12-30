@@ -1,8 +1,9 @@
 // Cloth, metal and the fitting room: what every garment, hat and ornament is cut with. One `wearer` holds the measures of a
 // person; every part of the kit is `part(P, options)`.
 import type { Add, Cloth, ClothLook, Dyed, Field, Item, Made, Material, Mesh, Person, Point, Relief, RollShape, Sample, Skin } from '../types';
-import { abs, sin, cos, PI, max, min, sqrt, hypot, exp, floor, sign, atan2, clamp, mix, step, unit, cross, dot, curve, detail, limb, su, sym, press, turn, front, slope, slopeAt, smooth, nets, sheet, roll, lin } from '../engine/clay';
+import { abs, sin, cos, PI, max, min, sqrt, hypot, exp, floor, sign, atan2, clamp, mix, step, unit, cross, dot, curve, detail, near, limb, su, sym, press, turn, front, slope, slopeAt, smooth, nets, sheet, roll, lin } from '../engine/clay';
 import { shoulders, cloth, brass, bust } from '../engine/figure';
+import { FORK, armOf, trunk } from '../engine/whole';
 
 /** Something painted over a cloth of the colour `c`. */
 export type Overlay = (s: Sample, col: Point, c: Point) => void;
@@ -167,7 +168,8 @@ export const halo = (at: Point, r: number | Point, d: number, N = [0, 0, 1], n =
 // ---------------------------------------------------------------- the fitting room
 /** A person who is being dressed: measures, places on the body, and the tools that lay cloth there. `t` is always how far a cloth stands off the skin. */
 export function wearer(S: Made, put: Add, H: Add): Wearer {
-  const { w, y = -.4 } = S.body, n = S.face.neck, skin = su(.14, shoulders(S), limb([[0, .1, -.1, n], [0, -.42, -.13, n * 1.12]]));
+  const { w, y = -.4 } = S.body, n = S.face.neck, throat = limb([[0, .1, -.1, n], [0, -.42, -.13, n * 1.12]]), W = detail.whole;
+  const skin = W ? su(.14, trunk(S, W), throat) : su(.14, shoulders(S), throat);
   const off = (t: number): Field => (x, h, z) => skin(x, h, z) - t;
   const laid: [Mesh, Material][] = [];
   const P = {
@@ -193,7 +195,7 @@ export function wearer(S: Made, put: Add, H: Add): Wearer {
     for (let i = 0; i < 40; i++) { const d = skin(sin(a * RAD) * R, h, CZ + cos(a * RAD) * R) - off; if (d > -1e-4 || R > n + .16) break; R -= d * .9; }
     return [sin(a * RAD) * R, h, CZ + cos(a * RAD) * R];
   };
-  const side = at(90, .03)[1], arm = (h: number) => { const t = clamp((y - .12 - h) / .68, -.2, 1); return [w + .01 + t * .08, -.09 + t * .06]; };
+  const side = at(90, .03)[1], arm = W ? armOf(S) : (h: number) => { const t = clamp((y - .12 - h) / .68, -.2, 1); return [w + .01 + t * .08, -.09 + t * .06]; };
   /** How far a point is from the seam of the sleeve: more than nothing on the arm. */
   const sleeve = (x: number, h: number) => abs(x) - (w - .055) + .045 * sin(PI * clamp((y + .06 - h) / .44)) - .12 * max(0, y - .38 - h);
   /** The way round a sleeve, as a length. */
@@ -215,17 +217,21 @@ export function wearer(S: Made, put: Add, H: Add): Wearer {
   };
   const ringAtNeck = (a: number, r: number, dy: number) => [sin(a * RAD) * r, y + dy, -.1 + cos(a * RAD) * r * .97];
   /** Lines sewn in or on: relief(x, y, z) is added to t. */
-  const box = (reach: number, top = .3): Point => [-reach, y - .6, -.46, reach, y + top, .5];
+  const box = (reach: number, top = .3): Point => W ? [-reach - .2, min(W.hem, W.cuff) - .12, -.66, reach + .2, y + top, .66] : [-reach, y - .6, -.46, reach, y + top, .5];
   /** The jacket itself: thick, with round edges, open in front by `gap` ([dy, half width] upwards, below nought is shut) and round the neck. */
   function shell({ t = .05, gap, neck = n + .15, relief, mid = 0, soft = .028, under = -.02, h = .0135 }: Shell, mat: Material): Field {
     const g = curve(gap), f = worn(off(t));
     const F = (x: number, yy: number, z: number) => {
-      let d = f(x, yy, z); if (d > .16 || d < -.16) return d; if (relief) d -= relief(x, yy, z); const q = yy - y, e = g(q), k = (g(q + .02) - e) / .02;
+      let d = f(x, yy, z);
+      if (W && yy < FORK + .08) { // below the trunk a coat is empty: the legs are seen in it
+        const wall = max(d, -d - .075), r = max(abs(x - mid) - g(yy - y), -.12 - z); return d > .16 ? d : max(wall, -r);
+      }
+      if (d > .16 || d < -.16) return d; if (relief) d -= relief(x, yy, z); const q = yy - y, e = g(q), k = (g(q + .02) - e) / .02;
       let r = max((abs(x - mid) - e) / sqrt(1 + k * k), -.12 - z);
       r = min(r, max(hypot(x, (z + .13) * .95) - neck, .1 - q));
       const c = min(-r, d + t - under), m = soft - abs(d - c); return max(d, c) + (m > 0 ? m * m / soft * .25 : 0);
     };
-    add(nets(F, box(w + .35, .38), h), { ...mat, hole: (x, yy, z) => yy > y + .1 && hypot(x, (z + .13) * .95) < neck - .035 }); P.t = t; return F;
+    add(nets(F, box(w + .35, .38), W ? h * 1.6 : h), { ...mat, hole: (x, yy, z) => yy > y + .1 && hypot(x, (z + .13) * .95) < neck - .035 }); P.t = t; return F;
   }
   /** Where a ring round the neck meets a field, by the way round and a height that may fall to the front. */
   const girdle = (f: Field, high: (z: number) => number, m = 16): Point[] => [...Array(m)].map((_, i) => {
@@ -316,7 +322,7 @@ export function wearer(S: Made, put: Add, H: Add): Wearer {
     if (whole) make([...R, ...flip(R).slice(0, -1).reverse()]); else for (const q of side ? [side] : [-1, 1]) make(q > 0 ? R : flip(R));
   }
   /** A point on the front of a field. */
-  const on = (f: Field): (x: number, dy: number) => Point => { const z = front(f); return (x, dy) => [x, y + dy, z(x, y + dy)]; };
+  const on = (f: Field): (x: number, dy: number) => Point => { const z = front(f); return (x, dy) => { const h = W && dy <= -.6 ? W.hem + .01 : y + dy; return [x, h, z(x, h)]; }; };
   /** A round button with a rim. */
   function stud(f: Field, x: number, dy: number, r: number, mat: Material = brass) {
     const p = [x, y + dy, front(f)(x, y + dy)], Z = slopeAt(f, p, .03), X = unit(cross([0, 1, 0], Z)), Y = cross(Z, X);
@@ -338,7 +344,11 @@ export function wearer(S: Made, put: Add, H: Add): Wearer {
   const armhole = (x: number, yy: number) => abs(x) - (w - .07) - .1 * max(0, y - .0 - yy) + .22 * max(0, yy - y - .06);
   Object.assign(P, {
     worn, ring: ringAtNeck, shell, girdle, loop, lay3, on, stud, patch, strip, armhole, box,
-    layer: (f: Field, reach: number, mat: Material, top?: number, h = .0135) => add(nets(f, box(reach, top), h), mat)
+    layer: (f: Field, reach: number, mat: Material, top?: number, h = .0135) => {
+      if (!W) return add(nets(f, box(reach, top), h), mat);
+      const { hem } = W; W.hem = max(hem, W.under); near.id++;
+      try { return add(nets(f, box(reach, top), h * 1.5), mat); } finally { W.hem = hem; near.id++; }
+    }
   });
   return P;
 }
@@ -451,6 +461,9 @@ export function stock(parts: Partial<Rack>) {
   }
 }
 
+/** Whoever was dressed last, so that what is worn below can be cut to the same measures. */
+export const fitting: { last?: Wearer } = {};
+
 /** What the camera can never see: the backs of clothes, neck and skull. They only cost light and memory. */
 export const seen = (m: Mesh): Mesh => {
   const { p, n, t } = m, T: number[] = [];
@@ -483,7 +496,7 @@ const list = (v?: Worn): Named[] => v === undefined ? [] : typeof v === 'string'
  * glasses, ear, eye, pin }.
  * The parts are looked up when the person is made, so the themes may be loaded in any order.
  */
-export function dressed<P extends Omit<Person, keyof Skin>>(S: P, wear: Wear): P {
+export function dressed<P extends Omit<Person, keyof Skin>>(S: P, wear: Wear): P & { wear: Wear } {
   const on = (Object.keys(wardrobe) as Kind[]).flatMap(kind => list(wear[kind]).map(([name, o]) => ({ kind, name, o })));
   const worn = (...names: string[]) => on.some(({ name }) => names.includes(name));
   const up = worn('hijab', 'hood');
@@ -492,12 +505,13 @@ export function dressed<P extends Omit<Person, keyof Skin>>(S: P, wear: Wear): P
     ...S.face, shape: [...(S.face.shape ?? [[0, 1]]).filter(([y]) => y < .6), [.64, 1], [.84, 1.07], [1, 1.24]]
   } : S.face;
   return {
-    ...S, face, open: S.open || on.some(({ kind, name, o }) => kind === 'coat' && bares(name, o)), tall: S.tall ?? 7 / 6,
+    ...S, wear, face, open: S.open || on.some(({ kind, name, o }) => kind === 'coat' && bares(name, o)), tall: S.tall ?? 7 / 6,
     after(items) {
       for (const i of items) { if (i.head && this.through) i.mat = this.through(i.mat); if (i.mat.throat && !i.mat.twoSided) Object.assign(i, seen(i)); }
     },
     dress(add, H, me) {
       const trim = (put: Add): Add => (m, mat) => put(mat.twoSided ? m : seen(m), mat), F = wearer(me, trim(add), trim(H));
+      fitting.last = F;
       F.covered = up; // a hood or a headscarf: no second hood under it
       for (const { kind, name, o } of on) { const part = wardrobe[kind][name]; if (!part) throw Error(`no ${kind}.${name}`); part(F, o as never); }
     }

@@ -1,7 +1,7 @@
 // A person as pictures: sculpted and lit once, then shown in every use and every skin tone.
 import type { Picture, Preset, Sculpture, Use } from '../contract';
 import type { Backdrop, Frame, Item, Items, Look, Made, Mesh, Person, Point } from '../types';
-import type { Tape, View } from './clay';
+import type { Tape, View, Whole } from './clay';
 import type { Light, Shot } from './render';
 import { step, curve, detail, tape, OtherPerson, shaped } from './clay';
 import { person, rehead } from './figure';
@@ -36,10 +36,10 @@ export const tight = (S: Made): Made => ({
 const lampsOf = (S: Person): Look => S.look ?? studio;
 
 /** Runs `make` at a level of detail, with the tape recording (1) or playing (2), and leaves the kernel as it was. */
-function at<T>(level: Level, view: View, mode: number, t: Tape, make: () => T): T {
+function at<T>(level: Level, view: View, mode: number, t: Tape, make: () => T, whole: Whole | null = null): T {
   const was = { ...detail };
   Object.assign(detail, {
-    q: level.q, net: level.net, roll: level.roll, rows: level.rows, comb: level.comb ?? 0, view
+    q: level.q, net: level.net, roll: level.roll, rows: level.rows, comb: level.comb ?? 0, view, whole
   });
   Object.assign(tape, { mode, deep: 0, at: 0, kinds: t.kinds, values: t.values });
   try {
@@ -74,16 +74,19 @@ const alike = (a: unknown, b: unknown, key = ''): boolean =>
 
 /** A person of clay under the lamps. `like` is one made before: of the same shape, it lends all of it. */
 export function sculpt(S0: Person, level: Level, like?: Clay): Clay {
-  const S = { ...S0 } as Made, t0 = performance.now(), view = sight(S); S.shut = 0; warmUp();
+  const S = { ...S0 } as Made, t0 = performance.now(), view = S.whole ? stage : sight(S), whole = S.whole ? { ...S.whole } : null; S.shut = 0; warmUp();
   if (like && like.level === level && alike(like.S0, S0)) try {
-    const items = at(level, view, 2, like.tape, () => person(S, undefined, false));
+    const items = at(level, view, 2, like.tape, () => person(S, undefined, false), whole);
     if (items.length === like.items.length && items.every((i, k) => i.t.length === like.items[k].t.length))
       return { S0, S, level, view, tape: like.tape, items: dress(items, like.items), like };
   } catch (e) { if (!(e instanceof OtherPerson)) throw e; }
-  const tape = blank(), items = at(level, view, 1, tape, () => person(S)), t1 = performance.now();
+  const tape = blank(), items = at(level, view, 1, tape, () => person(S, whole ? .015 : undefined), whole), t1 = performance.now(); if (whole) fit(items);
   roomLight(items, lampsOf(S), level); const t2 = performance.now(); lampMaps(items, lampsOf(S), level); for (const i of items) i.occ = null;
   return { S0, S, level, view, tape, items, ms: [t1 - t0, t2 - t1, performance.now() - t2] };
 }
+/** All that a figure can take up. It is made smaller once it stands, so that it fits into the room that the light was made for. */
+const stage: View = { x0: -1.5, x1: 1.5, y0: -3.75, y1: 1.75 }, small = .6, middle = -1.13;
+const fit = (items: Items) => { for (const { P } of items) for (let i = 0; i < P.length; i += 3) { P[i] *= small; P[i + 1] = (P[i + 1] - middle) * small + .2; P[i + 2] *= small; } };
 /** New materials on lit clay. */
 const dress = (fresh: Items, items: Items): Items => Object.assign(fresh.map((i, k) => ({ ...items[k], mat: i.mat })), {
   own: items.own, maps: items.maps, lids: (shut: number) => {
@@ -183,6 +186,10 @@ export function show(c: Clay, use: Use, width: number): Sculpture & { ms: number
   if (use === 'poster') {
     const height = Math.round(width * 5 / 6), { cx, cy, side } = S.view, t = performance.now();
     return { body: draw(c.items, lampsOf(S), { ...level, width, height, scale: width / side, cx, cy }), face: clear(), blink: clear(), region: [0, 0, 1, 1], ms: [performance.now() - t] };
+  }
+  if (use === 'figure') {
+    const height = width * 2, t = performance.now(), body = draw(c.items, lampsOf(S), { ...level, width, height, scale: width / (2.62 * small), cx: 0, cy: .2 });
+    return { body, face: clear(), blink: clear(), region: [0, 0, 1, 1], ms: [performance.now() - t] };
   }
   if (use === 'portrait') {
     const height = Math.round(width * 7 / 6);

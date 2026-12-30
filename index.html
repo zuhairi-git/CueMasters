@@ -525,6 +525,7 @@
           <ul class="week-goals" id="weekGoals"></ul>
         </section>
         <div class="home-links">
+          <button class="home-back" id="homeShop" type="button" data-open-shop aria-haspopup="dialog" aria-controls="shop"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-star"/></svg><span>Shop</span></button>
           <button class="home-back" id="homeProfile" type="button" data-open-profile aria-haspopup="dialog" aria-controls="playerProfile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-player"/></svg><span>Your profile</span></button>
           <button class="home-back" id="casualOnline" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-qr"/></svg><span>Play with an invite</span></button>
           <button class="home-back world-switch" id="switchWorld" type="button" aria-haspopup="dialog" aria-controls="worldGate"><span class="world-chip__mark world-switch__mark" data-world-chip-mark></span><span>Switch world</span></button>
@@ -809,6 +810,7 @@
         <fieldset class="modal-avatar-fieldset">
           <legend>Your picture at the table</legend>
           <div id="playerProfileAvatars" class="avatar-choice-buttons"></div>
+          <button class="ui-button" type="button" data-open-shop aria-haspopup="dialog" aria-controls="shop">More figures and outfits</button>
         </fieldset>
       </div>
       <fieldset>
@@ -822,6 +824,32 @@
       </fieldset>
     </div>
     <div class="ui-dialog-actions"><button class="ui-button ui-button--primary" value="close">Done</button></div>
+  </form>
+</dialog>
+<dialog class="ui-dialog shop-dialog" id="shop" aria-labelledby="shopTitle">
+  <form method="dialog">
+    <div class="dialog-body">
+      <div class="modal-header"><div class="settings-heading"><h2 id="shopTitle">Shop</h2></div><p class="shop-purse" id="shopPurse"></p><button class="ui-button modal-close" type="submit" value="close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div class="profile-tabs shop-tabs" id="shopTabs" role="group" aria-label="Shelves"></div>
+      <div class="avatar-choice-buttons shop-figures" id="shopFigures" role="group" aria-label="Figures"></div>
+      <div class="shop-stage">
+        <div class="shop-figure" id="shopFigure" aria-hidden="true"></div>
+        <div class="shop-copy">
+          <h3 id="shopName"></h3>
+          <p class="shop-outfit-name" id="shopOutfit"></p>
+          <p id="shopNote"></p>
+          <div class="shop-keys" id="shopKeys"></div>
+          <p id="shopShort"></p>
+          <p class="shop-status" id="shopStatus" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="shop-outfits" id="shopOutfits" role="group" aria-label="Outfits"></div>
+      <fieldset id="shopPacks" hidden>
+        <legend>Packs</legend>
+        <div class="shop-pack-list" id="shopPackList"></div>
+      </fieldset>
+    </div>
+    <div class="ui-dialog-actions"><button class="ui-button" value="close">Done</button></div>
   </form>
 </dialog>
 <dialog class="ui-dialog" id="cloudRestore" aria-labelledby="cloudRestoreTitle" aria-describedby="cloudRestoreDescription">

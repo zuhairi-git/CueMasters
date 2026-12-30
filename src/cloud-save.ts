@@ -20,11 +20,11 @@ const snapshotName = 'cue-master-progress';
 /**
  * What stays on this device: the page the app was on, this module's own bookkeeping, and choices that
  * belong to the screen rather than the player (TV mode, graphics level, orientation, the season override,
- * whether it can sculpt people).
+ * whether it can sculpt people), and what Google Play last said was bought by the account on it.
  */
-const deviceOnly = /^(?:(?:cartoon|neon|arena):)?(?:cue-master-page$|cue-master-cloud-|billiard-tv$|billiard-graphics$|cue-master-orientation$|cue-master-season$|cue-master-people$)/;
+const deviceOnly = /^(?:(?:cartoon|neon|arena):)?(?:cue-master-page$|cue-master-cloud-|billiard-tv$|billiard-graphics$|cue-master-orientation$|cue-master-season$|cue-master-people$|cue-master-till$)/;
 /** Keys that mean the player has made progress, not just changed a setting. */
-const progressKey = /career|circuit|challenge|profile|daily|weekly|session|game-v1/;
+const progressKey = /career|circuit|challenge|profile|daily|weekly|session|wardrobe|game-v1/;
 
 export type Entries = Record<string, string>;
 export interface CloudSave { savedAt: number; entries: Entries }

@@ -1,0 +1,4 @@
+"$schema" = "schemas/schema.json"
+[default]
+description = "Lets the shop read prices and purchases from Google Play, open its payment page, and acknowledge what was bought."
+permissions = ["allow-goods", "allow-purchases", "allow-buy", "allow-acknowledge"]

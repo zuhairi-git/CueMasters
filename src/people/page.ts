@@ -14,6 +14,7 @@ import type { Packed, PackedPerson, Use } from './contract';
 import { figure as place, sideOf } from './poster';
 import { artVersion, drawn, rivalKey, roster } from './roster';
 import { openShelf } from './shelf';
+import { wornBy } from '../wardrobe';
 import { wallOf } from './walls';
 
 export interface Sheets extends Layers { body: CanvasImageSource; face: CanvasImageSource; blink: CanvasImageSource }
@@ -21,7 +22,7 @@ export interface Sheets extends Layers { body: CanvasImageSource; face: CanvasIm
 /** How large people are drawn. A sharp screen shows every pixel of the full size; a plain one shows three quarters. */
 export function peopleQuality(level: GraphicsLevel, { dpr, mobile }: Pick<DeviceProfile, 'dpr' | 'mobile'>, tv: boolean): Quality {
   const low = tv || level === 'Low';
-  const widths = low ? { portrait: 240, avatar: 120, face: 96, poster: 300 } : dpr < 1.5 ? { portrait: 360, avatar: 180, face: 96, poster: 400 } : { portrait: 480, avatar: 240, face: 128, poster: 600 };
+  const widths = low ? { portrait: 240, avatar: 120, face: 96, poster: 300, figure: 200 } : dpr < 1.5 ? { portrait: 360, avatar: 180, face: 96, poster: 400, figure: 260 } : { portrait: 480, avatar: 240, face: 128, poster: 600, figure: 320 };
   return { widths, preset: !low && !mobile && level !== 'Medium' ? 'fine' : 'quick', low };
 }
 
@@ -172,12 +173,13 @@ let people: People<Sheets> | undefined, rival: number | undefined;
 /** The player, the next rival and the computer first; when there is time, the second player, the other
     rivals and the members the player can pick, in the tone they are shown in. */
 function plan() {
+  if (experience === 'cartoon') return; // nobody is expected there: only the shop shows sculptures, and it asks by itself
   const mine = playerAvatar(0), tone = parseAvatar(mine)!.tone;
   const both = (key: string): Person[] => [{ key, use: 'avatar' }, { key, use: 'face' }];
   const boss = (seat: number): Person[] => (['portrait', 'avatar', 'face'] as const).map(use => ({ key: rivalKey(experience, seat), use }));
   people?.expect(
     [...both(mine), ...rival === undefined ? [] : boss(rival), ...both(robotAvatar)],
-    [...both(playerAvatar(1)), ...bossSpecs.flatMap((_, seat) => boss(seat)), ...members.map((_, member): Person => ({ key: avatarId(member, tone), use: 'avatar' }))],
+    [...both(playerAvatar(1)), ...bossSpecs.flatMap((_, seat) => boss(seat)), ...members.map((_, member): Person => ({ key: avatarId(member, tone, wornBy(member)), use: 'avatar' }))],
   );
 }
 export function expectRival(seat: number) {
@@ -188,9 +190,9 @@ export function expectRival(seat: number) {
 /** While a match is played nobody is drawn, and nobody changes. */
 export const peopleAtTable = (playing: boolean) => people?.play(playing);
 
-/** Toon Town keeps its flat people, and a game without sculptures does nothing at all here. */
+/** Toon Town keeps its flat people everywhere but in the shop, and a game without sculptures does nothing at all here. */
 export function installPeople(tv: boolean) {
-  if (people || experience === 'cartoon' || !roster.length) return;
+  if (people || !roster.length) return;
   const level = resolveGraphics(document.querySelector<HTMLSelectElement>('#quality')?.value ?? 'Auto');
   people = createPeople<Sheets>({
     quality: peopleQuality(level, deviceProfile(), tv || isTvBrowser(navigator.userAgent)),

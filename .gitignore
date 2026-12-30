@@ -17,3 +17,6 @@ keystore.properties
 .billiard-circuit.json.tmp
 .billiard-league.json
 .billiard-league.json.tmp
+
+# Finished store builds
+release

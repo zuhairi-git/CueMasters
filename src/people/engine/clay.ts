@@ -35,7 +35,10 @@ export const curve = (p: Point[]): (t: number) => number => {
   };
 };
 /** How fine everything is modelled: 1 for a big picture, less on a small one or a slow phone. */
-export const detail = { q: 1, net: 0, roll: 0, rows: 0, comb: 0, view: null as View | null };
+export const detail = { q: 1, net: 0, roll: 0, rows: 0, comb: 0, view: null as View | null, whole: null as Whole | null };
+/** Set while somebody is made from head to foot: how low the garment in hand hangs, and what is under it, where the sleeves end, how full waist and hips are.
+    Without it people end at the chest. */
+export interface Whole { hem: number; under: number; cuff: number; waist: number; hips: number }
 /** Fields prune themselves: round the last place asked for, a union remembers which of its parts can matter within `r` of
     it, and only looks at those until a point further off is wanted. The numbers stay the same. A net sets `r` and raises
     `id` for every block it enters. */

@@ -272,7 +272,8 @@ const grown = (S: Person, { c = S.hair.c, k = .5, edge = .05, line = [
 /** Lower edge -.74, upper edge where the hair needs it. */
 const frame = (top: number, cx = 0, low = -.74) => ({ cx, cy: (top + low) / 2, side: (top - low) / (7 / 6) });
 /** The lower edge of the picture lies in shade, so that a name can be read on it. `y0`..`y1`: from where to where the light goes. */
-const dusk = (S: Person, y0 = -.52, y1 = -.27, k = .2): Person => also(S, items => {
+const dusk = (S: Person, y0 = -.52, y1 = -.27, k = .2): Person => also(S, function(items) {
+  if (this.whole) return; // nothing is written on somebody shown from head to foot
   for (const i of items) if (!i.head) i.mat = over(i.mat, s => { s.lit *= mix(k, 1, step(y0, y1, s.y)); });
 });
 const same = (L: Point[], d = .004) => L.map(([a, b]) => [a, b - d * (1 - a * a) - .0008]);

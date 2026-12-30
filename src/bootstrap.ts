@@ -14,6 +14,7 @@ import { installExternalLinks, isNative, wakeOnlineService } from './platform';
 import { experience, experienceChosen, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { installPlayerProfile } from './player-profile';
+import { installShop } from './shop';
 import { installPeople, peopleAtTable } from './people/page';
 import { syncOnLaunch } from './cloud-save';
 import { pageInHistory } from './page-state';
@@ -39,6 +40,7 @@ async function start() {
   installDialogDismissal();
   installAppSettings();
   installPlayerProfile();
+  installShop();
   installPeople(tvPreference() === 'on');
   applyLobbyBackdrop();
   applyPanel();

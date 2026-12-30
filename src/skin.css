@@ -1077,6 +1077,39 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .account-card[data-signed="in"] .account-picture { border-color: var(--ink-good); color: var(--ink); }
 .account-card[data-signed="in"] .account-picture::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border: 2px solid var(--pane-strong); border-radius: 50%; background: var(--ink-good); }
 .account-card[data-signed="in"] .account-name { font: 750 1.15rem/1.2 var(--display); letter-spacing: .02em; }
+/* The shop: faces to choose from, the figure from head to foot beside its price, and its ten outfits. */
+.ui-dialog.shop-dialog { width: min(760px, calc(100% - 24px)); }
+.shop-dialog .modal-header { flex-wrap: nowrap; }
+.shop-purse { display: flex; align-items: center; gap: 6px; margin: 0 0 0 auto; white-space: nowrap; }
+.ui-dialog .shop-purse strong { color: var(--ink-gold); font-variant-numeric: tabular-nums; }
+.shop-purse svg, .shop-keys .ui-button svg { flex: none; width: 20px; height: 20px; }
+.shop-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shop-tabs .ui-button { min-height: 46px; justify-content: center; }
+.avatar-choice-buttons.shop-figures { display: flex; flex-wrap: nowrap; gap: 8px; padding: 6px 4px 10px; overflow-x: auto; scrollbar-width: thin; }
+.avatar-choice-buttons.shop-figures .avatar-choice { position: relative; flex: 0 0 62px; }
+.shop-figures .avatar-choice[data-owned="true"]::after { content: ""; position: absolute; right: 1px; bottom: 1px; width: 15px; height: 15px; border: 2px solid var(--pane-strong); border-radius: 50%; background: var(--ink-good); }
+.shop-stage { display: grid; grid-template-columns: minmax(130px, 210px) minmax(0, 1fr); align-items: center; gap: 18px; padding: 12px; border: 1px solid var(--edge-soft); border-radius: 10px; background: var(--pane-inset); box-shadow: var(--well); }
+.shop-figure { position: relative; aspect-ratio: 1 / 2; max-height: 48vh; margin-inline: auto; border-radius: 8px; }
+.shop-figure > *, .shop-outfit__figure > * { width: 100%; height: 100%; }
+.shop-copy { display: grid; gap: 8px; min-width: 0; }
+.shop-copy :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.shop-copy h3 { font: 700 1.3rem/1.15 var(--display); }
+.ui-dialog .shop-outfit-name { color: var(--ink-gold); font-weight: 700; }
+.shop-copy p:empty { display: none; }
+.shop-keys { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 4px; }
+.shop-keys .ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; }
+.ui-dialog .shop-status { color: var(--ink); }
+.shop-outfits { display: flex; gap: 8px; padding: 4px 4px 10px; overflow-x: auto; scrollbar-width: thin; }
+.shop-outfit { position: relative; flex: 0 0 66px; padding: 4px; border: 1px solid var(--edge-soft); border-radius: 8px; background: var(--pane-inset); color: var(--ink); cursor: pointer; }
+.shop-outfit__figure { display: block; aspect-ratio: 1 / 2; }
+.shop-outfit[aria-pressed="true"] { border-color: var(--ink-gold); box-shadow: 0 0 0 2px var(--ink-gold); }
+.shop-outfit:focus-visible { outline: 2px solid var(--ink-gold); outline-offset: 3px; }
+.shop-outfit__lock { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--pane-badge); color: var(--ink-badge); }
+.shop-outfit__lock svg { width: 13px; height: 13px; }
+.shop-outfit[data-open="true"] .shop-outfit__lock { display: none; }
+.shop-pack-list { display: grid; gap: 10px; }
+.shop-pack { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.shop-pack__copy { display: grid; gap: 2px; min-width: 0; }
 .ui-dialog-actions { border-top-color: var(--edge-soft); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .modal-header { border-bottom-color: var(--edge-soft); }
 .modal-header-avatar { border-color: var(--brass-lo); background: var(--pane-inset); }
@@ -1863,6 +1896,8 @@ html[data-fx="low"] .coin-fly { box-shadow: none; }
 .person-wait { background: url("./art/someone.svg") 50% 0 / cover no-repeat, radial-gradient(circle at 50% 40%, var(--wall-lit), var(--wall) 74%); }
 .person-wait[data-use="face"] { background-position: 50% 15%, 0 0; background-size: 142% auto, auto; }
 .person-wait > * { display: none; }
+/* A figure of the shop stands on the panel itself: no wall, and a soft light in its place while it is made. */
+.person-wait[data-use="figure"] { border-radius: 8px; background: radial-gradient(ellipse at 50% 45%, var(--pane-control), transparent 68%); }
 @media (prefers-reduced-motion: no-preference) {
   .av-eyes { animation: av-blink 5.2s var(--av-delay, 0s) infinite; }
   .person-lids { animation: person-blink 5.2s var(--av-delay, 0s) infinite; }

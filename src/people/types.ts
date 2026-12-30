@@ -1,4 +1,5 @@
 // The shapes that the sculptures and the engine pass to each other.
+import type { Whole } from './engine/clay';
 
 /** A place [x, y, z], a direction or a colour (linear, 0 to 1), sometimes with more behind it: a half width, a thickness. */
 export type Point = number[];
@@ -118,6 +119,8 @@ export interface Person extends Skin {
   view: Frame; square?: Frame; crop?: Frame; tall?: number;
   /** Where the head ends on the neck. */
   seam?: number;
+  /** Made from head to foot, not to the chest. */
+  whole?: Whole;
   /** The collar bones show; no ears; a mask in place of the face. */
   open?: boolean; noEars?: boolean; mask?: boolean;
   /** Takes the place of the usual head. */
