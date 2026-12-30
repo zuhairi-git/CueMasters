@@ -80,6 +80,30 @@ test('the wardrobe goes to the cloud; Google\'s book stays on the device', async
   assert.ok(hasProgress({ [wardrobe.wardrobeKey]: '{}' }));
 });
 
+test('every cue of the equipment shop is shown as itself, with what it does', async () => {
+  const { cueCard } = await loadSource('cue-card'), { cueFinishes } = await loadSource('cue-finishes');
+  // Each drawing numbers its own gradients: without the numbers, two cues that look alike would be the same picture.
+  const drawn = career.careerCues.map(cue => cueCard(cue).replace(/cue-card-\d+/g, 'cue-card'));
+  assert.equal(new Set(drawn).size, career.careerCues.length);
+  career.careerCues.forEach((cue, i) => assert.ok(cueFinishes[cue.id] && drawn[i].includes(cueFinishes[cue.id].inlay), cue.id + ' wears the colours it has on the table'));
+  const plain = { id: 'Carbon Black', power: 1, spin: 1 }, marks = cue => cueCard(cue).match(/stroke-width="3"/g)?.length ?? 0;
+  assert.equal(marks(plain), 0);
+  assert.ok(marks({ ...plain, power: 1.12 }) && marks({ ...plain, spin: 1.12 }));
+  assert.notEqual(cueCard(career.careerCues[0]).match(/id="([^"]+)"/)[1], cueCard(career.careerCues[0]).match(/id="([^"]+)"/)[1]);
+});
+
+test('the equipment shop counts the coins of the top bar and says how many are missing', async () => {
+  const home = (await read('src/home.ts')).replaceAll('\r\n', '\n'), screen = home.slice(home.indexOf('function showShop('), home.indexOf('shop.onclick = () => showShop()'));
+  assert.match(screen, /title\.textContent = t\('Equipment shop'\) \+ ' · ' \+ gameName\(\)/);
+  assert.match(screen, /coins = worldCoins\(\);\n      status\.textContent = t\('\{coins\} coins', \{ coins: formatNumber\(coins\) \}\);\n      drawWallet\(\);/, 'a purchase is seen in the top bar at once');
+  assert.match(home, /'#homeWallet'\)!\.innerHTML = stat\(art\('coin'\), worldCoins\(\)/);
+  assert.match(home, /onWardrobeChange\(\(\) => \{ drawWallet\(\); if \(view === 'shop'\) showShop\(-1, false\); \}\)/, 'and so is a figure');
+  assert.match(await read('src/main.ts'), /#noticeShop'\)!\.hidden = !progress \|\|\s+!careerCues\.some\(cue => !progress\.owned\.includes\(cue\.id\) && cue\.price <= worldCoins\(\)\)/);
+  assert.match(screen, /artwork: cueCard\(cue\)/);
+  assert.match(screen, /t\('\{coins\} more coins to go\. Win matches to earn them\.', \{ coins: short \}\)/);
+  assert.doesNotMatch(screen, /More coins needed|tableArt/);
+});
+
 test('coins are taken from the three games of a world together, all of them or none', () => {
   purse(900); purse(500, 'nineball-career-v1'); purse(300, 'snooker-career-v1');
   assert.equal(career.worldCoins(), 1700);
@@ -89,6 +113,30 @@ test('coins are taken from the three games of a world together, all of them or n
   assert.equal(career.worldCoins(), 200);
   for (const wrong of [-5, NaN]) assert.equal(career.spendCoins(wrong), false);
   assert.equal(career.careerProgress('pool').points, 5, 'and nothing else of the career changed');
+});
+
+test('a cue is bought for one game with the coins of all three', () => {
+  purse(70); purse(200, 'nineball-career-v1'); purse(100, 'snooker-career-v1');
+  assert.equal(career.equipCareerCue('Rosewood'), false, '370 coins are not 600');
+  assert.equal(career.worldCoins(), 370);
+  assert.equal(career.equipCareerCue('Classic Maple'), true);
+  assert.equal(career.worldCoins(), 70);
+  assert.deepEqual(career.careerProgress('pool').owned, ['Carbon Black', 'Classic Maple']);
+  assert.equal(career.careerProgress('pool').equipped, 'Classic Maple');
+  assert.deepEqual(career.careerProgress('snooker').owned, ['Carbon Black'], 'the other games keep their own cues');
+  assert.equal(career.equipCareerCue('Carbon Black') && career.equipCareerCue('Classic Maple'), true);
+  assert.equal(career.worldCoins(), 70, 'and it is paid for once');
+});
+
+test('a cue that cannot be paid for or written down changes nothing', () => {
+  const { setItem } = localStorage, careers = () => ['pool', 'nineball', 'snooker'].map(game => career.careerProgress(game));
+  for (const broken of ['billiard-career-v1', 'nineball-career-v1']) {
+    map.clear(); purse(70); purse(500, 'nineball-career-v1');
+    const before = careers();
+    localStorage.setItem = (key, value) => { if (key === broken) throw new Error('full'); setItem(key, value); };
+    try { assert.equal(career.equipCareerCue('Classic Maple'), false, broken); } finally { localStorage.setItem = setItem; }
+    assert.deepEqual(careers(), before, broken);
+  }
 });
 
 test('coins that cannot be saved are not spent', () => {

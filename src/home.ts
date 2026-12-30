@@ -8,16 +8,18 @@ import { difficulties } from './difficulty';
 import { validGame, type SavedGame } from './saved-game';
 import { remoteKey } from './tv-controls';
 import { t } from './i18n';
-import { cityTitles, cityTitleTotal, cityFinals, cityTrophy, careerBonus, careerCityStatus, careerClears, careerCues, careerDifficulty, careerGoal, careerProgress, careerRank, careerReward, careerStage, careerStages, careerStageStatus, equipCareerCue } from './career';
+import { cityTitles, cityTitleTotal, cityFinals, cityTrophy, careerBonus, careerCityStatus, careerClears, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerReward, careerStage, careerStages, careerStageStatus, equipCareerCue, worldCoins } from './career';
 import { challengeStars, challengeTiers, challenges, gameStars, getChallenge, maxStars, starReward, tierStars, tierUnlocked } from './challenges';
 import { careerTable, challengeTable, cityFinishes, type CareerTable } from './table-finishes';
 import { linkedPage, pageInHistory, savedPage, savePage } from './page-state';
+import { cueCard } from './cue-card';
+import { challengeCard, emptyTable, openingCard } from './table-card';
 import { art, icon, star } from './icons';
 import { ballArtwork } from './svg-ball';
 import { powerIcon, rivalFrame, showdownKeyArt, specialIcon } from './showdown-art';
 import { expectRival } from './people/page';
 import { onAvatarChange, playerAvatar } from './player-avatars';
-import { modeArt, showsPlayer, type ModeArtId } from './mode-art';
+import { modeArt, opponentArt, showsPlayer, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
 import { levelTitles, maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
@@ -27,8 +29,9 @@ import { accoladeProgress, accolades as allAccolades } from './achievements';
 import { dailyFor, dailyNumber, dailyState, recordDaily, shareText } from './daily';
 import { weeklyProgress } from './weekly';
 import { dailyInProgress, dayDate, quickDifficulty, startedDaily, validDaily } from './today';
-import { localDay } from './seeded';
+import { hashString, localDay, mulberry32 } from './seeded';
 import { hudLayout } from './layout';
+import { onWardrobeChange } from './wardrobe';
 
 // Each world's illustrations are their own download: a postcard per town, and any emblems that
 // replace the ones in the page's sprite.
@@ -39,12 +42,9 @@ const worldArt: Record<Experience, () => Promise<{ cityArt: Record<string, strin
   arena: () => import('./art-arena'),
 };
 let cityArt: Record<string, string> = {};
-// A flat world draws the little card table in flat paint inside its own outline.
-const flat = world.paint.style === 'flat' ? world.paint : undefined;
-const toon = Boolean(flat);
-const card = world.paint.card;
-const cardLine = flat?.line ?? '#000';
-const cardStroke = (width: number) => +(width * (flat?.weight ?? 1)).toFixed(2);
+/** A lobby scene as the picture of a selection card: it moves with the card like the others. */
+const onCard = (scene: string) => scene.replace('<svg ', '<svg class="selection-art" ');
+const againstComputer = () => onCard(modeArt('career', experience, 'against-computer', playerAvatar(0)));
 
 /** Swaps the world's emblems into the sprite, so every `<use>` on the page draws them from now on. */
 function wearEmblems(sprite: string) {
@@ -58,45 +58,6 @@ function wearEmblems(sprite: string) {
   }
 }
 const trainingNotes = ['Face a computer that attempts simple pots', 'Practice straightforward pots', 'Play a balanced opponent', 'Face planned shots', 'Face precise shots with position play'];
-
-function tableArt(level: number, venue?: CareerTable) {
-  const colors = flat?.card.balls ?? ['#d7ac58', '#57a9d2', '#cc6e67', '#9f83ce', '#f1b368'];
-  const positions = [[178, 69], [204, 54], [204, 84], [230, 40], [230, 98]];
-  const balls = positions.slice(0, level).map(([x, y], index) =>
-    `<circle cx="${x}" cy="${y + 2}" r="8" fill="#082022" opacity="${toon ? .25 : .55}"/><circle cx="${x}" cy="${y}" r="7" fill="${colors[index]}"${toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(2.5)}"` : ''}/><circle cx="${x - 2}" cy="${y - 2}" r="2" fill="#fff" opacity="${toon ? .9 : .48}"/>`).join('');
-  const cabinet = venue?.colors[2] ?? card?.cabinet ?? '#805643';
-  const felt = venue?.colors[0] ?? card?.felt ?? '#265e58';
-  const accent = venue?.accent ?? card?.accent ?? '#b38662';
-  const outline = toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(4)}"` : '';
-  // The card's rail carries the venue's motif in miniature.
-  const mark = (x: number, y: number) => {
-    const at = `transform="translate(${x} ${y})" fill="${accent}"`;
-    switch (venue?.motif) {
-      case 'portholes': return `<circle r="2" ${at}/>`;
-      case 'bars': return `<rect x="-.8" y="-3" width="1.6" height="6" ${at}/>`;
-      case 'bricks': return `<rect x="-3" y="-1.6" width="6" height="3.2" ${at}/>`;
-      case 'dashes': return `<path d="M-5-1.6h10v1.1h-10zM-5 .5h10v1.1h-10z" ${at}/>`;
-      case 'crown': return `<path d="M0-2.6l2.6 2.6-2.6 2.6-2.6-2.6zM-6-1.4l1.4 1.4-1.4 1.4-1.4-1.4zM6-1.4l1.4 1.4-1.4 1.4-1.4-1.4z" ${at}/>`;
-      default: return `<path d="M0-2.4l2.4 2.4-2.4 2.4-2.4-2.4z" ${at}/>`;
-    }
-  };
-  const sights = venue ? [80, 120, 200, 240].map(x => mark(x, 17.5) + mark(x, 122.5)).join('') : '';
-  return `<svg class="selection-art" viewBox="0 0 320 140" aria-hidden="true" focusable="false">
-    <path fill="${card?.sky ?? '#142b32'}" d="M0 0h320v140H0z"/>
-    ${toon ? '<rect x="27" y="19" width="266" height="114" rx="24" fill="#000" opacity=".25"/>' : ''}
-    <rect x="27" y="13" width="266" height="114" rx="${toon ? 24 : 19}" fill="${cabinet}" ${toon ? outline.trim() : `stroke="${accent}" stroke-width="${venue?.championship ? 3 : 2}"`}/>
-    ${venue?.championship ? '<rect x="31" y="17" width="258" height="106" rx="16" fill="none" stroke="#f3ca75" stroke-width="1"/><path d="M11 70l7-7 7 7-7 7z M295 70l7-7 7 7-7 7z" fill="#f3ca75"/>' : ''}
-    ${sights}
-    <rect x="36" y="22" width="248" height="96" rx="11" fill="${felt}" stroke="${toon ? cardLine : venue?.colors[1] ?? '#102e30'}" stroke-width="${toon ? cardStroke(4) : 4}"/>
-    <path d="M80 25v90m80-90v90" stroke="#99cbad" stroke-width="1" opacity=".16"/>
-    <path d="M43 28h234m-234 84h234" stroke="#9ddab4" stroke-width="2" opacity=".22"/>
-    <g fill="${flat?.pocket ?? '#0b2026'}"${venue ? ` stroke="${venue.trim}" stroke-width="${toon ? 2 : 1}"` : ''}><circle cx="43" cy="29" r="7"/><circle cx="160" cy="25" r="7"/><circle cx="277" cy="29" r="7"/><circle cx="43" cy="111" r="7"/><circle cx="160" cy="115" r="7"/><circle cx="277" cy="111" r="7"/></g>
-    <path d="M35 107l61-28" stroke="#d9aa76" stroke-width="4" stroke-linecap="round"/>
-    <path d="M112 72l55-23" stroke="#dbf1d2" stroke-dasharray="3 5" opacity=".7"/>
-    <circle cx="107" cy="75" r="7" fill="#f5edda"${toon ? ` stroke="${cardLine}" stroke-width="${cardStroke(2.5)}"` : ''}/>
-    ${balls}
-  </svg>`;
-}
 
 const starRow = (earned: number) => `<span class="star-row" role="img" aria-label="${t('{count} of 3 stars', { count: earned })}">${
   [1, 2, 3].map(place => star(place <= earned)).join('')}</span>`;
@@ -184,7 +145,7 @@ function cupShelf() {
   const careers = statGames.map(game => [game, careerProgress(game)] as const);
   return panel('trophy-row cup-shelf', cities.map(city => {
     const won = careers.filter(([, progress]) => cityTrophy(city, progress)).map(([game]) => game);
-    return `<li${won.length ? ' data-won' : ''}><span class="cup-scene" aria-hidden="true">${cityArt[city.id] ?? tableArt(city.level)}</span>
+    return `<li${won.length ? ' data-won' : ''}><span class="cup-scene" aria-hidden="true">${cityArt[city.id] ?? emptyTable(careerTable(city.id, 0, false))}</span>
       ${art('trophy', '0 0 96 96', 'cup')}<span class="row-name">${t(city.name)}</span>
       <span class="cup-games" aria-hidden="true">${statGames.map(game => `<i${won.includes(game) ? ' data-won' : ''}>${gameBall(game)}</i>`).join('')}</span>
       <span class="lobby-sr">${won.length}/${statGames.length}</span></li>`;
@@ -461,7 +422,7 @@ export async function chooseGame(drawn: () => void) {
     : page.view === 'match' ? saved : undefined;
   for (const param of ['circuit', 'game', 'careerCity', 'careerShop']) url.searchParams.delete(param);
   // The lobby redraws its own words when the language changes, and its day when the app comes back.
-  let refreshLobby: (() => void) | undefined;
+  let refreshLobby: (() => void) | undefined, stopWallet: (() => void) | undefined;
   const relabel = new MutationObserver(() => refreshLobby?.());
   relabel.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   const refreshToday = () => { if (!document.hidden) refreshLobby?.(); };
@@ -510,19 +471,24 @@ export async function chooseGame(drawn: () => void) {
     }
     // The back key keeps its translated destination; the arrow is drawn, not typed.
     const setBack = (label: string) => { back.querySelector<HTMLElement>('.nav-label')!.textContent = t(label).replace(/^←\s*/, ''); };
+    /** The top bar: the coins of all three games, which every shop is paid from, and the stars of the game picked. */
+    const drawWallet = () => {
+      const starTotal = challenges.filter(challenge => challenge.game === game).length * maxStars;
+      // The emblem says what is counted; the words are for screen readers and the hover title.
+      const stat = (emblem: string, value: string, label: string) =>
+        `<span class="wallet-stat" title="${label}">${emblem}<strong>${value}</strong><span class="lobby-sr"> ${label}</span></span>`;
+      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = stat(art('coin'), worldCoins().toLocaleString(document.documentElement.lang || 'en'), t('Coins'))
+        + (game === 'nineball' ? '' : stat(art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
+    };
     const updateGame = () => {
       for (const button of gameButtons) button.setAttribute('aria-pressed', String(button.dataset.game === game));
       // Every game is played online; nine-ball has no challenge ladder yet.
       document.querySelector<HTMLElement>('#challengesModeCard')!.hidden = game === 'nineball';
       picker.dataset.game = game;
       const progress = careerProgress(game);
-      const { coins, points } = progress;
+      const { points } = progress;
       const starTotal = challenges.filter(challenge => challenge.game === game).length * maxStars;
-      // The emblem says what is counted; the words are for screen readers and the hover title.
-      const stat = (emblem: string, value: string, label: string) =>
-        `<span class="wallet-stat" title="${label}">${emblem}<strong>${value}</strong><span class="lobby-sr"> ${label}</span></span>`;
-      document.querySelector<HTMLElement>('#homeWallet')!.innerHTML = stat(art('coin'), coins.toLocaleString(document.documentElement.lang || 'en'), t('Coins'))
-        + (game === 'nineball' ? '' : stat(art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
+      drawWallet();
       // The plaques show how far along each ladder the player is.
       // The career rank belongs to the career, so it sits on that plaque and not beside the Cue Level title.
       const cleared = cities.map(city => careerClears(city, progress));
@@ -791,9 +757,10 @@ export async function chooseGame(drawn: () => void) {
       previousButton?.focus();
     };
 
-    function wallet() {
-      const { coins, points } = careerProgress(game);
-      return t(careerRank(points)) + ' · ' + t('{coins} coins · {points} career points', { coins, points });
+    /** How far the career of this game is. Its coins are in the top bar, once. */
+    function standing() {
+      const { points } = careerProgress(game);
+      return t('{rank} · {points} career points', { rank: t(careerRank(points)), points });
     }
 
     function showStages(city: typeof cities[number]) {
@@ -804,7 +771,7 @@ export async function chooseGame(drawn: () => void) {
       shop.hidden = false;
       setBack('← Cities');
       title.textContent = t(city.name) + ' · ' + gameName();
-      status.textContent = t('{cleared}/{total} games cleared', { cleared: careerClears(city, careerProgress(game)), total: careerStages.length }) + ' · ' + wallet();
+      status.textContent = t('{cleared}/{total} games cleared', { cleared: careerClears(city, careerProgress(game)), total: careerStages.length }) + ' · ' + standing();
       const progress = careerProgress(game);
       list.dataset.layout = 'stages';
       list.replaceChildren(...careerStages.map((_, index) => {
@@ -819,7 +786,7 @@ export async function chooseGame(drawn: () => void) {
           detail: [stage.champion ? t('Defending champion: {champion}', { champion: stage.champion }) : '', t(stage.objective), stage.twist ? t(stage.twist) : stage.opener ? t('Computer opens') : '',
             availability !== 'Completed' ? t('{coins} coins · {points} career points', careerReward(index)) : '', bonus].filter(Boolean).join(' · '),
           final: stage.final, ribbon: stage.final ? t('City title match') : undefined, number: stage.final ? undefined : index + 1,
-          status: availability, artwork: tableArt(index % 5 + 1, venue), accent: venue.colors[0],
+          status: availability, artwork: openingCard(careerOpening(city, index, game, 0, mulberry32(hashString(city.id + index))), game, 'game-' + index, venue), accent: venue.colors[0],
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Play'),
           play: locked ? undefined : () => start({ kind: 'computer', game, city, stage: index, matchId: crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-') }),
         });
@@ -827,34 +794,40 @@ export async function chooseGame(drawn: () => void) {
       back.focus();
     }
 
-    function showShop(focusIndex = -1) {
+    function showShop(focusIndex = -1, takeFocus = true) {
       view = 'shop';
       savePage({ game, view, city: selectedCity?.id });
       picker.dataset.backgroundScreen = 'other';
       shop.hidden = true;
       setBack(selectedCity ? '← Games' : '← Cities');
-      title.textContent = t('Equipment shop');
-      status.textContent = wallet();
-      list.dataset.layout = 'training';
-      const progress = careerProgress(game);
+      // A cue is bought for one game, with the coins of all three. The top bar shows the same sum, also right after a purchase.
+      title.textContent = t('Equipment shop') + ' · ' + gameName();
+      const progress = careerProgress(game), coins = worldCoins();
+      status.textContent = t('{coins} coins', { coins: formatNumber(coins) });
+      drawWallet();
+      list.dataset.layout = 'cues';
       list.replaceChildren(...careerCues.map((cue, index) => {
         const equipped = progress.equipped === cue.id;
         const owned = progress.owned.includes(cue.id);
-        const affordable = progress.coins >= cue.price;
+        const short = owned ? 0 : cue.price - coins;
+        // A cue that cannot be bought yet has no key to press: it says how many coins are missing.
         return selectionCard({
-          title: t(cue.id), subtitle: owned ? t(equipped ? 'Equipped' : 'Owned') : t('{coins} coins', { coins: cue.price }),
-          detail: t(cue.description), artwork: tableArt(index + 1),
-          action: equipped ? undefined : t(owned ? 'Equip' : affordable ? 'Buy and equip' : 'More coins needed'),
-          play: equipped || !affordable && !owned ? undefined : () => {
+          title: t(cue.id), subtitle: owned ? (equipped ? icon('check') : '') + t(equipped ? 'Equipped' : 'Owned') : art('coin') + t('{coins} coins', { coins: cue.price }),
+          detail: t(cue.description) + (short > 0 ? '<br>' + t('{coins} more coins to go. Win matches to earn them.', { coins: short }) : ''), artwork: cueCard(cue),
+          action: equipped || short > 0 ? undefined : t(owned ? 'Equip' : 'Buy and equip'),
+          play: equipped || short > 0 ? undefined : () => {
             if (equipCareerCue(cue.id, game)) showShop(index);
             else status.textContent = t('Could not save equipment. Try again.');
           },
         });
       }));
+      if (!takeFocus) return;
       const focus = list.children[focusIndex] as HTMLElement | undefined;
       if (focus) { focus.tabIndex = 0; focus.focus(); } else back.focus();
     }
     shop.onclick = () => showShop();
+    // The figure shop opens over any page of the lobby and is paid from the same coins.
+    stopWallet = onWardrobeChange(() => { drawWallet(); if (view === 'shop') showShop(-1, false); });
 
     function showDifficulty() {
       view = 'difficulty';
@@ -865,12 +838,17 @@ export async function chooseGame(drawn: () => void) {
       list.dataset.layout = 'difficulty';
       list.replaceChildren(...difficulties.map((difficulty, index) => selectionCard({
         title: t(difficulty), subtitle: t('Level {level}', { level: index + 1 }), detail: t(trainingNotes[index]),
-        artwork: tableArt(index + 1), action: t('Play'),
+        artwork: onCard(opponentArt(index, experience, 'opponent-' + index)), action: t('Play'),
         play: () => start({ kind: 'training', game, opponent: 'computer', difficulty }),
       })));
       back.focus();
     }
 
+    // The player stands on the second card: with another face chosen, they are drawn again.
+    onAvatarChange(() => {
+      const scene = view === 'training' ? list.lastElementChild?.querySelector('.selection-scene') : undefined;
+      if (scene) scene.innerHTML = againstComputer();
+    });
     function showTraining() {
       view = 'training';
       savePage({ game, view });
@@ -880,12 +858,12 @@ export async function chooseGame(drawn: () => void) {
       list.dataset.layout = 'training';
       const computer = selectionCard({
         title: t('Against Computer'), subtitle: t('Practice match'), detail: t(game === 'snooker' ? 'Play snooker at any difficulty.' : game === 'nineball' ? 'Play nine-ball at any difficulty.' : 'Play eight-ball at any difficulty.'),
-        artwork: tableArt(5), action: t('Choose difficulty'),
+        artwork: againstComputer(), action: t('Choose difficulty'),
         play: showDifficulty,
       });
       list.replaceChildren(selectionCard({
         title: t('Solo Training'), subtitle: t('Open table'), detail: t('Control both sides and practice your shots.'),
-        artwork: tableArt(1), action: t('Play'), play: () => start({ ...solo, game }),
+        artwork: onCard(modeArt('training', experience, 'solo-training')), action: t('Play'), play: () => start({ ...solo, game }),
       }), computer);
       return computer;
     }
@@ -928,7 +906,7 @@ export async function chooseGame(drawn: () => void) {
               return selectionCard({
                 title: t(challenge.title),
                 subtitle: challenge.timeLimit ? t('Against the clock · {seconds}s', { seconds: challenge.timeLimit }) : t('Skill shot · {count} attempts', { count: challenge.attempts }),
-                detail: t(challenge.objective), artwork: tableArt(index % 5 + 1, venue), accent: venue.colors[0], stars,
+                detail: t(challenge.objective), artwork: challengeCard(challenge, venue), accent: venue.colors[0], stars,
                 status: !open ? 'Locked' : stars === maxStars ? 'Completed' : undefined,
                 action: open ? t(stars ? stars === maxStars ? 'Replay' : 'Go for more stars' : 'Play') : undefined,
                 play: open ? () => start({ kind: 'challenge', game, challenge: challenge.id }) : undefined,
@@ -940,7 +918,7 @@ export async function chooseGame(drawn: () => void) {
       }
       if (mode === 'computer') {
         const progress = careerProgress(game);
-        status.textContent = wallet();
+        status.textContent = standing();
         for (const city of cities) {
           const availability = careerCityStatus(city, progress, game);
           const prerequisite = cities.find(entry => entry.id === city.requires);
@@ -950,7 +928,7 @@ export async function chooseGame(drawn: () => void) {
             detail: locked && prerequisite ? t('Clear all games in {city} to unlock', { city: t(prerequisite.name) })
               : t('{cleared}/{total} games cleared', { cleared: careerClears(city, progress), total: careerStages.length })
                 + (availability === 'Completed' ? ' · ' + t('Table finish unlocked: {finish}.', { finish: t(cityFinishes[city.id].name) }) : ''),
-            status: availability, artwork: cityArt[city.id] ?? tableArt(city.level), accent: cityFinishes[city.id].colors[0],
+            status: availability, artwork: cityArt[city.id] ?? emptyTable(careerTable(city.id, 0, false)), accent: cityFinishes[city.id].colors[0],
             ribbon: cityTrophy(city, progress) ? t(cityFinals[city.id].title.replace(' Final', '')) : undefined,
             action: locked ? undefined : t('View games'),
             play: locked ? undefined : () => showStages(city),
@@ -1006,7 +984,7 @@ export async function chooseGame(drawn: () => void) {
           detail: locked && prerequisite ? t('Win in {city} to unlock', { city: t(prerequisite.name) })
             : t('{wins} wins · {losses} losses', { wins: stats?.wins ?? 0, losses: stats?.losses ?? 0 }) + ' · '
               + (availability === 'Completed' ? onlineMedalName(city) : t('First win earns a city medal')),
-          artwork: cityArt[city.id] ?? tableArt(city.level), accent: cityFinishes[city.id].colors[0],
+          artwork: cityArt[city.id] ?? emptyTable(careerTable(city.id, 0, false)), accent: cityFinishes[city.id].colors[0],
           status: availability,
           action: locked ? undefined : t(availability === 'Completed' ? 'Replay' : 'Join tournament'),
           play: locked ? undefined : () => start({ kind: mode, city, game }),
@@ -1077,6 +1055,7 @@ export async function chooseGame(drawn: () => void) {
   onOpenOnline(undefined);
   onOpenTrophies(undefined);
   relabel.disconnect();
+  stopWallet?.();
   document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {
     savePage({ game, view: 'match', panel: page.panel === 'game-settings' ? page.panel : undefined }, url);

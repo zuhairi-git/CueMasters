@@ -1,14 +1,9 @@
+import { cueFinishes } from './cue-finishes';
 import { alpha, linear, seeded } from './stage-canvas';
 import { mix } from './table-finishes';
 import { world } from './worlds';
 
 const flat = world.paint.style === 'flat' ? world.paint : undefined;
-type Finish = { shaft: [string, string, string]; butt: [string, string, string]; ring: string; inlay: string };
-const finishes: Record<string, Finish> = {
-  'Carbon Black': { shaft: ['#aab8c6', '#3a4756', '#141c27'], butt: ['#5a6a7e', '#161f2c', '#05080d'], ring: '#d9e2ec', inlay: '#4aa8c4' },
-  'Classic Maple': { shaft: ['#fff3cf', '#e9c07c', '#9a6a30'], butt: ['#a8683c', '#5c3218', '#2a1409'], ring: '#e6c477', inlay: '#f4e2b8' },
-  'Rosewood': { shaft: ['#ffe2bd', '#dba36c', '#84492a'], butt: ['#b0504e', '#5e1f28', '#2b0b12'], ring: '#e6c477', inlay: '#f1d9c4' },
-};
 /** Length of the drawn cue in millimetres, tip to bumper. */
 const reach = 1250;
 
@@ -94,7 +89,7 @@ export function paintCue(ctx: CanvasRenderingContext2D, style: string, lift: num
     return;
   }
 
-  const finish = finishes[style] ?? finishes['Classic Maple'];
+  const finish = cueFinishes[style] ?? cueFinishes['Classic Maple'];
   // Polished and round: a crisp line of lamp light above the middle, shade underneath and a little cloth light at the edge.
   const round = ([light, middle, dark]: [string, string, string], half: number) =>
     linear(ctx, 0, -half, 0, half, [[0, mix(middle, dark, .55)], [.16, middle], [.27, light], [.33, '#ffffff'], [.4, light], [.56, middle], [.86, dark], [1, mix(dark, middle, .3)]]);

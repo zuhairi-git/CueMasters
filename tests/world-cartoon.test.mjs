@@ -136,6 +136,11 @@ test('the toon table, balls, cue, postcards and emblems are well-formed drawings
   }
   for (let ball = 0; ball < 22; ball++) wellFormed(ballArtwork(ball, ball > 15, true), 'toon ball ' + ball);
   for (const cue of ['Carbon Black', 'Classic Maple', 'Rosewood', 'unknown']) wellFormed(cueArtwork(cue, true), 'the ' + cue + ' toon cue');
+  const { cueCard } = await loadSource('cue-card'), { careerCues } = await loadSource('career'), { challengeCard } = await loadSource('table-card'), { challenges } = await loadSource('challenges');
+  for (const drawing of [...careerCues.map(cueCard), ...challenges.map(challenge => challengeCard(challenge))]) {
+    wellFormed(drawing, 'a toon selection card');
+    assert.doesNotMatch(drawing, /Gradient|filter/);
+  }
   assert.deepEqual(Object.keys(cityArt), cities.map(city => city.id));
   for (const [town, art] of Object.entries(cityArt)) wellFormed(art, 'the ' + town + ' postcard');
   wellFormed(sprite, 'the toon emblems');

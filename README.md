@@ -127,7 +127,7 @@ To see a season out of its dates, set `localStorage['cue-master-season']` to its
   specific colour in the closing sequence) and what follows it. The chip appears between the player
   cards on desktop.
   Spend coins on cue upgrades in
-  the **Equipment shop** on the career screen. Career progress and equipment
+  the **Equipment shop** on the career screen: a cue is bought for one game, with the coins of all three. Career progress and equipment
   live in your browser, and cities unlocked before the update remain accessible.
   In the Billiard online circuit, your first win in each city completes the city and adds
   its cosmetic medal to your player profile. Matchmaking pairs players in the

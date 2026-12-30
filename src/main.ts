@@ -26,7 +26,7 @@ import { cueLength, cuePose } from './cue-geometry';
 import { directionToBall, evenPath, traceShot } from './aim-guide';
 import { OnlineGame } from './online';
 import { cities, isGame, onlineMedalName, resultMessage, type Game } from './circuit';
-import { awardCoins, careerReward, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage } from './career';
+import { awardCoins, careerReward, careerCityStatus, careerCue, careerCues, careerDifficulty, careerGoal, careerOpening, careerProgress, careerRank, careerStage, careerStages, careerStageStatus, finishCareerStage, worldCoins } from './career';
 import { careerTable, challengeTable, championshipInlays, cityFinishes, mix, railSights, seasonCloth, tableFinish, type CareerTable, type Motif } from './table-finishes';
 import { challengeLayout, challengeStars, completeChallenge, getChallenge, ratingFor, starReward } from './challenges';
 import { clearSession, gameLabel, labelGame, launch, saveSession } from './home';
@@ -4741,7 +4741,7 @@ function updateGameNotice() {
   next.textContent = t(duel ? 'Next boss' : 'Next game');
   const progress = kind === 'win' && mode.kind === 'computer' && winner === 0 ? careerProgress(mode.game) : undefined;
   document.querySelector<HTMLButtonElement>('#noticeShop')!.hidden = !progress ||
-    !careerCues.some(cue => !progress.owned.includes(cue.id) && cue.price <= progress.coins);
+    !careerCues.some(cue => !progress.owned.includes(cue.id) && cue.price <= worldCoins());
   rematch.hidden = isTournament() || kind !== 'win' || wonByForfeit || onlineMode && online.seat !== 0;
   rematch.disabled = onlineMode && !online.active;
   const activeNow = activeChallenge();

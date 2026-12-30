@@ -315,8 +315,9 @@ function studio(world: Experience, id: ModeArtId, uid: string) {
 }
 type Studio = ReturnType<typeof studio>;
 
+const nearRail = (s: Studio) => s.solid(path('M-10 158H330V210H-10Z'), 'wood') + s.solid(path('M-10 166H330V210H-10Z'), 'cushion') + s.solid(path('M-10 173H330V210H-10Z'), 'cloth', .6);
 /** The near rail of the table the two meet at, with the cue ball and the black waiting on it. */
-const table = (s: Studio) => s.solid(path('M-10 158H330V210H-10Z'), 'wood') + s.solid(path('M-10 166H330V210H-10Z'), 'cushion') + s.solid(path('M-10 173H330V210H-10Z'), 'cloth', .6) +
+const table = (s: Studio) => nearRail(s) +
   s.ball(143, 173, 13, 0) + s.ball(177, 173, 13, 8);
 
 /** Everyone who plays online: a globe, with a pin wherever somebody is waiting for a game. */
@@ -430,4 +431,12 @@ export function modeArt(id: ModeArtId, world: Experience, uid: string, you = 'me
   const s = studio(world, id, uid);
   const body = scenes[id](s, you) + s.vignette();
   return s.finish(body);
+}
+
+/** The computer at one of its five strengths (0 to 4): the robot, and as many bars lit, from an easy green to a hot red. */
+export function opponentArt(level: number, world: Experience, uid: string): string {
+  const s = studio(world, 'career', uid), lit = (['leaf', 'leaf', 'star', 'hot', 'hot'] as const)[level];
+  const bars = Array.from({ length: 5 }, (_, i) => s.solid('<rect x="' + (184 + i * 23) + '" y="' + (124 - i * 17) + '" width="17" height="' + (26 + i * 17) + '" rx="3"', i > level ? 'dark' : lit)).join('');
+  // Cut to the shape of a selection card, with room for the aerial.
+  return s.finish(s.backdrop(150, [96, 62]) + stands(s, robotAvatar, 92) + bars + nearRail(s) + s.vignette()).replace('viewBox="0 0 320 200"', 'viewBox="0 8 320 160"');
 }

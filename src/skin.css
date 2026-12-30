@@ -802,6 +802,17 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .selection-card[data-status="locked"] .selection-scene { filter: none; }
 .selection-card[data-status="locked"] .selection-scene > :not(.lock-art) { filter: saturate(.2) brightness(.45); }
 .selection-card[data-status] .selection-scene > svg.lock-art { inset: auto; top: 50%; left: 50%; z-index: 1; width: 48px; height: 48px; transform: translate(-50%, -50%); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .65)); }
+/* The equipment shop: three cues in a row, or on a narrow screen one under the other with the picture beside the words. */
+.city-list[data-layout="cues"] .selection-subtitle { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; }
+.city-list[data-layout="cues"] .selection-subtitle svg { width: 18px; height: 18px; }
+@media (min-width: 801px) { .city-list[data-layout="cues"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 800px) and (min-height: 521px) { .city-list[data-layout="cues"] { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 511px) and (max-width: 800px) and (min-height: 521px) {
+  .city-list[data-layout="cues"] .selection-card { flex-direction: row; align-items: center; }
+  .city-list[data-layout="cues"] .selection-scene { flex: none; width: 48%; }
+  .city-list[data-layout="cues"] .selection-copy { padding: 8px 8px 8px 16px; }
+  [dir="rtl"] .city-list[data-layout="cues"] .selection-copy { padding: 8px 16px 8px 8px; }
+}
 /* Badges over the artwork carry their own dark plate so the scene never decides their contrast. */
 .city-status, [data-status="locked"] .city-status, [data-status="completed"] .city-status {
   display: inline-flex;

@@ -128,6 +128,11 @@ export async function worldSuite(id) {
       assert.match(ballArtwork(ball, ball > 15, true), /class="sv-ball-gloss"/);
     }
     for (const cue of ['Carbon Black', 'Classic Maple', 'Rosewood', 'unknown']) wellFormed(cueArtwork(cue, true), 'the ' + cue + ' cue');
+    const { cueCard } = await loadSource('cue-card'), { careerCues } = await loadSource('career');
+    for (const cue of careerCues) wellFormed(cueCard(cue), 'the picture of ' + cue.id);
+    const { challengeCard } = await loadSource('table-card'), { challenges } = await loadSource('challenges'), { challengeTable } = await loadSource('table-finishes'), { opponentArt } = await loadSource('mode-art');
+    for (const challenge of challenges) wellFormed(challengeCard(challenge, challengeTable(challenge.tier, Boolean(challenge.timeLimit), challenge.game === 'snooker')), 'the picture of ' + challenge.id);
+    for (let level = 0; level < 5; level++) wellFormed(opponentArt(level, id, 'o'), 'opponent ' + level);
     assert.deepEqual(Object.keys(art.cityArt), cities.map(city => city.id));
     for (const [town, drawing] of Object.entries(art.cityArt)) wellFormed(drawing, 'the ' + town + ' postcard');
     wellFormed(art.sprite, 'the emblems');

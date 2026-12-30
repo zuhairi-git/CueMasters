@@ -139,17 +139,18 @@ function saveCareer(progress: Career, game: Game) {
   catch { return false; }
 }
 
+/** Takes a cue in hand for one game, and buys it first if need be: like everything in the shops, from the coins of all three games together. */
 export function equipCareerCue(id: CareerCue, game: Game = 'pool') {
-  const progress = careerProgress(game);
+  const before = careerProgress(game);
   const cue = careerCues.find(entry => entry.id === id);
   if (!cue) return false;
-  if (!progress.owned.includes(id)) {
-    if (progress.coins < cue.price) return false;
-    progress.coins -= cue.price;
-    progress.owned.push(id);
-  }
-  progress.equipped = id;
-  return saveCareer(progress, game);
+  const buys = !before.owned.includes(id);
+  if (buys && worldCoins() < cue.price) return false;
+  // The cue is written down before it is paid for, and taken back if the coins cannot be: nobody pays for a cue they did not get.
+  if (!saveCareer({ ...before, owned: buys ? [...before.owned, id] : before.owned, equipped: id }, game)) return false;
+  if (!buys || spendCoins(cue.price)) return true;
+  saveCareer(before, game);
+  return false;
 }
 
 export function careerClears(city: City, progress: Career) {
