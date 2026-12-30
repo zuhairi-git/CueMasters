@@ -1,6 +1,6 @@
 ## Default Permission
 
-Lets the game check Play Games sign-in, sign in, read the player's name and picture, and save and load its Saved Games snapshot.
+Lets the game check Play Games sign-in, sign in, read the player's name and picture, save and load its Saved Games snapshot, and report achievements and stats.
 
 #### This default permission set includes the following:
 
@@ -9,6 +9,9 @@ Lets the game check Play Games sign-in, sign in, read the player's name and pict
 - `allow-player`
 - `allow-save`
 - `allow-load`
+- `allow-achievements`
+- `allow-award`
+- `allow-record`
 
 ## Permission Table
 
@@ -18,6 +21,32 @@ Lets the game check Play Games sign-in, sign in, read the player's name and pict
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`play-games:allow-achievements`
+
+</td>
+<td>
+
+Enables the achievements command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:deny-achievements`
+
+</td>
+<td>
+
+Denies the achievements command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -41,6 +70,32 @@ Enables the authenticate command without any pre-configured scope.
 <td>
 
 Denies the authenticate command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:allow-award`
+
+</td>
+<td>
+
+Enables the award command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:deny-award`
+
+</td>
+<td>
+
+Denies the award command without any pre-configured scope.
 
 </td>
 </tr>
@@ -93,6 +148,32 @@ Enables the player command without any pre-configured scope.
 <td>
 
 Denies the player command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:allow-record`
+
+</td>
+<td>
+
+Enables the record command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`play-games:deny-record`
+
+</td>
+<td>
+
+Denies the record command without any pre-configured scope.
 
 </td>
 </tr>
