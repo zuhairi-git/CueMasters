@@ -217,7 +217,7 @@
 [data-experience=neon] .showdown-card .mode-title { font-weight: 600; letter-spacing: .08em; }
 [data-experience=neon] .showdown-face { box-shadow: 0 0 0 2px var(--brass), 0 0 16px var(--halo); }
 /* Calm by design: the lobby's cards and pictures are simply there. */
-[data-experience=neon] .screen:not([hidden]) :is(.mode-card, .showdown-face, .showdown-card .mode-cta), [data-experience=neon]:root .screen:not([hidden]) .showdown-art > svg { animation: none; }
+[data-experience=neon] .screen:not([hidden]) :is(.mode-invite, .mode-card, .showdown-face, .showdown-card .mode-cta), [data-experience=neon]:root .screen:not([hidden]) .showdown-art > svg { animation: none; }
 [data-experience=neon] .mode-card:hover :is(.mode-art, .showdown-art) > svg { transform: none; }
 [data-experience=neon] .mode-cta { background-image: none; }
 

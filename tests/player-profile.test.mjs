@@ -43,9 +43,9 @@ test('the world gate offers the profile and no look to choose; Settings has them
   assert.match(gate, /id="gateSignIn"[^>]*hidden>Sign in with Google</);
   const settings = html.slice(html.indexOf('id="appSettings"'), html.indexOf('id="homeBackgroundSettings"'));
   for (const id of ['openHomeBackground', 'lobbyBackdropField', 'panelField', 'panelColourField']) assert.ok(settings.includes(`id="${id}"`), id);
-  // The lobby reaches the same profile, from a key the TV remote walks to.
-  const modes = html.slice(html.indexOf('id="homeModes"'), html.indexOf('id="modeSetup"'));
-  assert.match(modes, /<button[^>]*id="homeProfile"[^>]*data-open-profile/);
+  // The lobby reaches the same profile, from the card with the player's face that the TV remote walks to.
+  const header = html.slice(html.indexOf('class="home-header"'), html.indexOf('id="homeModes"'));
+  assert.match(header, /<button[^>]*id="homeLevel"[^>]*data-open-profile/);
 });
 
 test('both account cards have every part the code fills in, and only Android offers the sign-in', () => {
@@ -59,7 +59,7 @@ test('both account cards have every part the code fills in, and only Android off
 
 test('the profile opens on the card, with a key per world and the fields folded away', () => {
   const profile = html.slice(html.indexOf('id="playerProfile"'), html.indexOf('</dialog>', html.indexOf('id="playerProfile"')));
-  const order = ['playerProfileWorlds', 'playerProfileCard', 'playerProfileFields', 'playerProfileName', 'playerProfileAvatars', 'playerAccount'];
+  const order = ['playerProfileWorlds', 'playerProfileCard', 'playerTrophies', 'playerProfileFields', 'playerProfileName', 'playerProfileAvatars', 'playerAccount'];
   assert.deepEqual([...order].sort((a, b) => profile.indexOf(`id="${a}"`) - profile.indexOf(`id="${b}"`)), order);
   assert.match(profile, /id="playerProfileFields" hidden/);
   assert.match(html, /id="gatePortrait" data-player-portrait/);

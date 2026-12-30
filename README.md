@@ -11,8 +11,8 @@ and release configuration.
 ## Worlds
 
 Cue Master is one engine wearing four complete games. The first launch opens the **world gate**.
-After that the world chip in the home header (the main route), **Switch world** at the foot of the home
-screen, and the world strip at the top of Settings all return to it.
+After that the world chip in the home header (the main route) and the world strip at the top of Settings
+return to it.
 
 | World | Id | Look | Towns | Themes |
 | --- | --- | --- | --- | --- |
@@ -264,7 +264,7 @@ Everything is offline and stored per world (`worldKey`).
 
 - **Cue Level.** Every finished match pays XP, losses included (`src/progression.ts`): a base for playing,
   pots, the win, shot highlights, new stars and a first-match-of-the-day bonus. Levels carry titles and pay
-  100 coins into the career wallet of the game just played. The header chip opens the **Trophy Room**:
+  100 coins into the career wallet of the game just played. The card with your face in the lobby opens your profile, and its key opens the **Trophy Room**:
   the player's card (`src/player-card.ts`: the world's own scene, picture and name, a ring that fills towards the
   next level), the road through the eight titles (a ball for each), records with their next goal, a card per game
   with Quick Play or Resume, the city cups on their postcards, the Showdown rivals, and **accolades**

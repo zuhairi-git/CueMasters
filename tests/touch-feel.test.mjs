@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { loadSource } from './load-source.mjs';
 
 // A phone that remembers its settings and records every buzz it is asked for.
@@ -66,4 +67,17 @@ test('pull-back sensitivity is restored, changes the drag for a full shot, and f
   setPullSensitivity('toString');
   assert.equal(pullSensitivity(), 'standard');
   assert.equal(stored.get('cue-master-pull'), 'standard');
+});
+
+test('a finger that was let go unheard does not keep the controls waiting', async () => {
+  const { firstFinger } = await loadSource('touch-feel');
+  assert.equal(firstFinger({ pointerType: 'touch', isPrimary: true }), true);
+  assert.equal(firstFinger({ pointerType: 'touch', isPrimary: false }), false, 'a second finger says nothing about the first');
+  assert.equal(firstFinger({ pointerType: 'mouse', isPrimary: true }), false);
+  const main = (await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')).replaceAll('\r\n', '\n');
+  // Heard before any control is, and before a dialog can stop it.
+  assert.match(main, /window\.addEventListener\('pointerdown', event => \{\n  const holding = strokePointer !== undefined \|\| aimPointer !== undefined[^\n]*\n  if \(holding && firstFinger\(event\)\) cancelGestures\(\);\n\}, true\);/);
+  assert.match(main, /if \(stroke\.disabled && strokePointer !== undefined \|\| fineAim\.disabled && fineAimHeld\) cancelGestures\(\);/);
+  const cancel = main.slice(main.indexOf('function cancelGestures()'), main.indexOf('window.addEventListener(\'pointerdown\''));
+  for (const act of ['clearStroke()', 'stopFineAimStep()', 'endPanDrag()', 'tablePointers.clear()', 'fineAimHeld = false']) assert.ok(cancel.includes(act), act);
 });

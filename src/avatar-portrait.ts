@@ -482,7 +482,7 @@ function hairInFront(box: Paintbox, look: Member, c: number) {
     }
     case 'curly': {
       const mass = cloud(50, 22, c + 4.5, 15.5, 17, Math.PI * .92, Math.PI * 2.08) + at`C${f + 3} 33 ${f + 1} 38 ${f - .4} 41 ${f - 1.4} 36 ${f - 1.6} 30 63 25.6`
-        + 'A2.4 2.4 0 0 1 58.8 24A2.6 2.6 0 0 1 54 23.4 2.4 2.4 0 0 1 49.4 23.6 2.6 2.6 0 0 1 44.8 23.2 2.4 2.4 0 0 1 40.6 24.2 2.2 2.2 0 0 1 37 25.6C' + at`${e + 3.6} 28 ${e + 1.6} 31 ${e + 1.4} 36 ${e + .4} 41 ${e - 1} 38 ${e - 3} 33 ${e - 4} 26Z`;
+        + 'A2.4 2.4 0 0 1 58.8 24A2.6 2.6 0 0 1 54 23.4 2.4 2.4 0 0 1 49.4 23.6 2.6 2.6 0 0 1 44.8 23.2 2.4 2.4 0 0 1 40.6 24.2 2.2 2.2 0 0 1 37 25.6C' + at`${e + 1.6} 31 ${e + 1.4} 36 ${e + .4} 41 ${e - 1} 38 ${e - 3} 33 ${e - 4} 26Z`;
       // Ringlets, one layer over another: each a dark loop, its hair, and the light along the top of it.
       const [low, lowLit] = ringlets(50, 16.6, c + 3.6, 9.6, 50, 1.7, 5), [near, nearLit] = ringlets(e - .8, 32, 1.4, 7, 8, 1.2, 31), [far, farLit] = ringlets(f + .8, 32, 1.4, 7, 8, 1.2, 37), [high, highLit] = ringlets(48.6, 14.4, c, 8.4, 26, 1.9, 11);
       return fill(mass, box.radial([[0, darken(hair, .1)], [1, darken(hair, .6)]], .34, .24, .85))

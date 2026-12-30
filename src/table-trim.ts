@@ -1,4 +1,4 @@
-import { Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, VertexBuffer } from '@babylonjs/core';
+import { Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, VertexBuffer } from './babylon';
 import { cornerOpening, length, pocketMouthRadius, pockets, sideOpening, width } from './physics';
 import { outlineDistance, pocketOutline, type Point } from './pocket-outline';
 

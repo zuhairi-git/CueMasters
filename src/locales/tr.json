@@ -134,7 +134,7 @@
   "This week": "Bu hafta",
   "Resets Monday": "Pazartesi sıfırlanır",
   "{progress}/{target}": "{progress}/{target}",
-  "Level {level}, {title}. Open Trophy Room": "Seviye {level}, {title}. Kupa Odasını aç",
+  "Level {level}, {title}. Open your profile": "Seviye {level}, {title}. Profilini aç",
   "Trophy Room": "Kupa Odası",
   "{xp} XP in total": "Toplam {xp} XP",
   "1 day": "1 gün",
@@ -1348,5 +1348,6 @@
   "This device could not save it.": "Bu cihaza kaydedilemedi.",
   "Your payment is on its way. It is yours as soon as it arrives.": "Ödemen yolda. Ulaşır ulaşmaz satın aldığın senin olacak.",
   "Google Play cannot be reached. Try again in a moment.": "Google Play'e ulaşılamıyor. Birazdan yeniden dene.",
+  "Google Play sells nothing here yet. You can still pay with coins.": "Google Play burada henüz bir şey satmıyor. Yine de jetonla ödeyebilirsin.",
   "The payment did not go through. Nothing was charged by the game.": "Ödeme tamamlanmadı. Oyun hiçbir ücret almadı."
 }

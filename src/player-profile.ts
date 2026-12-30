@@ -1,12 +1,13 @@
 // The player's profile: their card in every world (player-card.ts), the Google account, and their name and picture.
 // It opens from the world gate and the lobby ([data-open-profile]), and to its fields from a card's own Edit key
-// ([data-edit-profile]).
+// ([data-edit-profile]). From the lobby it leads on to the Trophy Room of the world being played.
 import { navigateTvRemote } from './app-settings';
 import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices } from './player-avatars';
 import { worldStanding } from './career';
 import { accountAvailable, installAccountCard, onAccountChange, refreshAccount, type AccountState } from './cloud-save';
 import { experience, experiences, type Experience } from './experience';
 import { translate } from './i18n';
+import { trophyDoor } from './open-trophies';
 import { playerCard, said } from './player-card';
 import { worldMark } from './world-mark';
 import { worlds } from './worlds';
@@ -55,6 +56,9 @@ export function installPlayerProfile() {
   const slot = dialog.querySelector<HTMLElement>('#playerProfileCard')!;
   const fields = dialog.querySelector<HTMLElement>('#playerProfileFields')!;
   const card = dialog.querySelector<HTMLElement>('#playerAccount')!;
+  const trophies = dialog.querySelector<HTMLButtonElement>('#playerTrophies')!;
+  /** Opened from the card in the Trophy Room itself: no key back to where you are. */
+  let fromTrophies = false;
   const gateSignIn = document.querySelector<HTMLButtonElement>('#gateSignIn')!;
   const { translateLabels } = renderAvatarChoices(dialog.querySelector<HTMLElement>('#playerProfileAvatars')!, () => 0);
 
@@ -76,6 +80,7 @@ export function installPlayerProfile() {
     slot.replaceChildren(playerCard(id));
     for (const tab of tabs.querySelectorAll('button')) tab.setAttribute('aria-pressed', String(tab.dataset.profileWorld === id));
     showFields(!fields.hidden);
+    trophies.hidden = fromTrophies || id !== experience || !trophyDoor();
     showPlayer();
   }
 
@@ -115,6 +120,7 @@ export function installPlayerProfile() {
     translateLabels();
     drawTabs();
     fields.hidden = !edit;
+    fromTrophies = edit;
     showWorld(experience);
     void refreshAccount();
     dialog.showModal();
@@ -122,6 +128,10 @@ export function installPlayerProfile() {
   }
 
   input.onchange = saveName;
+  trophies.onclick = () => {
+    dialog.close();
+    trophyDoor()?.();
+  };
   dialog.addEventListener('close', () => { if (!dialog.open) saveName(); });
   // The cards are drawn again on every visit, keys and all, so the page listens for all of them at once.
   document.addEventListener('click', event => {

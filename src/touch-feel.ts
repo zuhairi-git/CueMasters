@@ -30,6 +30,9 @@ function write(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch {}
 }
 
+/** A first finger comes down only when no other touches the screen: a hold that is still remembered then was let go unheard. */
+export const firstFinger = ({ pointerType, isPrimary }: Pick<PointerEvent, 'pointerType' | 'isPrimary'>) => pointerType === 'touch' && isPrimary;
+
 let hapticsOn = read(hapticsKey) !== 'off';
 export const hapticsSupported = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 export const hapticsEnabled = () => hapticsOn;

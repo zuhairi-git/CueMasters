@@ -19,6 +19,14 @@ export const progressRing = (fraction: number) =>
   `<svg class="progress-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="progress-ring__track" cx="50" cy="50" r="46"/>
     <circle class="progress-ring__fill" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="${Math.round(Math.max(0, Math.min(1, fraction || 0)) * 100)} 100"/></svg>`;
 
+/** The same ring for a goal: a few things to do are as many parts to count, and more of them fill it smoothly. */
+export function goalRing(progress: number, target: number) {
+  if (target < 2 || target > 8) return progressRing(progress / target);
+  const part = '.84 .16', done = Math.max(0, Math.min(target, Math.floor(progress)));
+  const ring = (name: string, dashes: string) => `<circle class="progress-ring__${name}" cx="50" cy="50" r="46" pathLength="${target}" stroke-dashoffset="-.08" stroke-dasharray="${dashes}"/>`;
+  return `<svg class="progress-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${ring('track', part)}${done ? ring('fill', (part + ' ').repeat(done) + '0 ' + target) : ''}</svg>`;
+}
+
 let scenes = 0;
 /** The picture on a world's door, drawn again: its gradients get ids of their own, as the gate's are out of reach while it is closed. */
 function worldScene(world: Experience) {

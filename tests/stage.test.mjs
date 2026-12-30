@@ -113,6 +113,35 @@ test('a table nobody touches is not painted again', () => {
   assert.equal(canvas.log.length, seen);
 });
 
+test('room and table become one picture once they lie still, and are laid anew when they move', () => {
+  const laid = (quality, act = () => {}) => {
+    const canvas = fakeCanvas(), table = new StageTable(canvas);
+    let now = 0;
+    table.clock = () => now += 1 / 60;
+    table.setQuality(quality);
+    table.resize(412, 915, 90, 760);
+    const frame = () => { canvas.log.length = 0; table.draw(state({ balls: rack().map(ball => ({ ...ball, pocketed: true })), rolling: true })); return countOf(canvas.log, 'drawImage'); };
+    const first = [frame(), frame(), frame()];
+    act(table);
+    return [...first, frame(), frame(), frame()];
+  };
+  assert.deepEqual(laid('High'), [2, 1, 1, 1, 1, 1]);
+  assert.deepEqual(laid('High', table => { table.resize(412, 915, 90, 760, 1.01); }), [2, 1, 1, 2, 1, 1], 'zoomed');
+  assert.deepEqual(laid('High', table => { table.fx.shake = 1; Object.defineProperty(table.fx, 'offset', { value: { x: .5, y: .5 } }); }), [2, 1, 1, 2, 2, 2], 'shaken');
+  assert.deepEqual(laid('TV'), [2, 2, 2, 2, 2, 2], 'a television keeps its memory');
+});
+
+test('a phone is not asked for more sharpness than can be seen, unless the player wants it', () => {
+  globalThis.devicePixelRatio = 3;
+  try {
+    const wide = (quality, w, h) => { const canvas = fakeCanvas(), table = new StageTable(canvas); table.setQuality(quality); table.resize(w, h, 60, h - 60); return canvas.width / w; };
+    assert.equal(wide('High', 400, 800), 2);
+    assert.equal(wide('High', 800, 400), 2);
+    assert.equal(wide('High', 800, 1200), 2.5);
+    assert.equal(wide('Ultra', 400, 800), 3);
+  } finally { delete globalThis.devicePixelRatio; }
+});
+
 test('the crystal ball draws every way and takes the place of the short guides', () => {
   const lined = extra => state({ balls: [{ x: -.2, z: 0, pocketed: false }, { x: .3, z: .02, pocketed: false }], aim: { x: 1, z: 0 }, ...extra });
   const forecast = [{ ball: 1, points: [{ x: 0, z: 0 }, { x: .5, z: 0 }], potted: true }];
@@ -202,7 +231,9 @@ test('every lamp throws a shadow, and a slow device is spared the extra ones', (
     table.draw(state({ balls: rack().map(ball => ({ ...ball, pocketed: true })), rolling: true }));
     canvas.log.length = 0;
     table.draw(state({ balls, rolling: true }));
-    return countOf(canvas.log, 'createRadialGradient');
+    // Each soft shade is a small picture that is painted once: no frame makes gradients for its balls.
+    assert.equal(countOf(canvas.log, 'createRadialGradient'), 0, quality);
+    return canvas.log.filter(([name, image]) => name === 'drawImage' && image.width === 128 && image.height === 128).length;
   };
   const lone = [{ x: .2, z: .4, pocketed: false }], close = [...lone, { x: .2 + 2 * radius, z: .4, pocketed: false }], apart = [...lone, { x: -.3, z: .4, pocketed: false }];
   // A television has a slow chip as well, and its level never steps down.

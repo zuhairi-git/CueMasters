@@ -1,5 +1,6 @@
 import { keepTrying, onlineProblem } from './online-service';
 import { onOpenOnline, wantsOnline } from './open-online';
+import { onOpenTrophies } from './open-trophies';
 import { experience, worldKey, type Experience } from './experience';
 import { openWorldGate } from './world-gate';
 import { cities, cityDifficulty, cityStatus, fetchOnlineProgress, getPlayerSecret, isGame, onlineMedalName, type Circuit, type Game, type Mode, type Progress } from './circuit';
@@ -19,7 +20,7 @@ import { modeArt, type ModeArtId } from './mode-art';
 import { bossOpen, bossSpecs, heartHeal, missAllDamage, playerHealth, readLadder, scratchDamage, showdownCoins, shotPowers, type ShotPower, type Special } from './showdown';
 import { world } from './worlds';
 import { levelTitles, maxChalk, profileSnapshot, statGames, type ProfileSnapshot } from './progression';
-import { days, formatNumber, playerCard, progressRing } from './player-card';
+import { days, formatNumber, goalRing, playerCard, progressRing } from './player-card';
 import { showPlayer } from './player-profile';
 import { accoladeProgress, accolades as allAccolades } from './achievements';
 import { dailyFor, dailyNumber, dailyState, recordDaily, shareText } from './daily';
@@ -113,6 +114,9 @@ function sectionHeading(title: string, note: string, locked = false) {
 }
 
 // A thin bar for XP, goals and accolades; the numbers beside it carry the meaning.
+/** How far along a mode card is, in steps that fill one after another; the words above them say it, too. */
+const modeSteps = (words: string, fractions: number[]) => `<span>${words}</span><span class="mode-steps" aria-hidden="true">${
+  fractions.map(fraction => `<i style="--fill:${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%"></i>`).join('')}</span>`;
 const lobbyBar = (fraction: number) =>
   `<span class="lobby-bar" aria-hidden="true"><i style="--fill:${Math.round(Math.max(0, Math.min(1, fraction || 0)) * 100)}%"></i></span>`;
 // Records never set read as a dash, not a zero that looks like a result.
@@ -434,6 +438,7 @@ export async function chooseGame(drawn: () => void) {
   const shop = document.querySelector<HTMLButtonElement>('#careerShop')!;
   const resume = document.querySelector<HTMLButtonElement>('#resumeMatch')!;
   const levelChip = document.querySelector<HTMLButtonElement>('#homeLevel')!;
+  const shopKey = document.querySelector<HTMLButtonElement>('#homeShop')!;
   const quickPlay = document.querySelector<HTMLButtonElement>('#quickPlay')!;
   const dailyPlay = document.querySelector<HTMLButtonElement>('#dailyPlay')!;
   const dailyShare = document.querySelector<HTMLButtonElement>('#dailyShare')!;
@@ -517,11 +522,12 @@ export async function chooseGame(drawn: () => void) {
         + (game === 'nineball' ? '' : stat(art('star'), gameStars(game) + '/' + starTotal, t('Stars')));
       // The plaques show how far along each ladder the player is.
       // The career rank belongs to the career, so it sits on that plaque and not beside the Cue Level title.
-      document.querySelector<HTMLElement>('#careerModeProgress')!.textContent = t(careerRank(points)) + ' · ' + t('{cleared}/{total} games cleared', {
-        cleared: cities.reduce((sum, city) => sum + careerClears(city, progress), 0), total: cities.length * careerStages.length,
-      });
-      document.querySelector<HTMLElement>('#challengesModeProgress')!.textContent = game === 'nineball' ? ''
-        : t('{stars} of {total} stars', { stars: gameStars(game), total: starTotal });
+      const cleared = cities.map(city => careerClears(city, progress));
+      document.querySelector<HTMLElement>('#careerModeProgress')!.innerHTML = modeSteps(t(careerRank(points)) + ' · ' + t('{cleared}/{total} games cleared', {
+        cleared: cleared.reduce((sum, games) => sum + games, 0), total: cities.length * careerStages.length,
+      }), cleared.map(games => games / careerStages.length));
+      document.querySelector<HTMLElement>('#challengesModeProgress')!.innerHTML = game === 'nineball' ? ''
+        : modeSteps(t('{stars} of {total} stars', { stars: gameStars(game), total: starTotal }), [gameStars(game) / starTotal]);
       // Pocket Rush always plays on the eight-ball table, whichever game is picked; an unfinished one resumes.
       const poolSession = savedSession('pool');
       const rushUnfinished = poolSession?.mode.kind === 'rush' && !poolSession.state?.finished ? poolSession : undefined;
@@ -640,7 +646,7 @@ export async function chooseGame(drawn: () => void) {
       const snapshot = profileSnapshot(now);
       const { level, into, needed, title } = snapshot.level;
       levelChip.hidden = false;
-      levelChip.setAttribute('aria-label', t('Level {level}, {title}. Open Trophy Room', { level, title: t(title) }));
+      levelChip.setAttribute('aria-label', t('Level {level}, {title}. Open your profile', { level, title: t(title) }));
       document.querySelector<HTMLElement>('#homeLevelCopy')!.innerHTML = `<strong>${t(title)}</strong><small>${t('Level {level}', { level })}</small>${lobbyBar(into / needed)}`;
 
       const difficulty = quickDifficulty(snapshot, game);
@@ -683,9 +689,11 @@ export async function chooseGame(drawn: () => void) {
         const item = document.createElement('li');
         item.className = 'week-goal';
         if (goal.completed) item.dataset.done = 'true';
-        item.innerHTML = `<span class="goal-label">${goal.completed ? icon('check') : ''}${t(goal.label, { target: formatNumber(goal.target) })}</span>
-          <span class="goal-count">${goal.completed ? `<span class="lobby-sr">${t('Completed')}: </span>` : ''}${t('{progress}/{target}', { progress: formatNumber(goal.progress), target: formatNumber(goal.target) })}</span>
-          ${lobbyBar(goal.progress / goal.target)}`;
+        const count = t('{progress}/{target}', { progress: formatNumber(goal.progress), target: formatNumber(goal.target) });
+        // A long count does not fit in the dial: there it is the score so far, and the words beside it name the goal.
+        const shown = goal.completed ? icon('check') : goal.target > 99 ? formatNumber(goal.progress) : count;
+        item.innerHTML = `<span class="goal-dial">${goalRing(goal.progress, goal.target)}<span class="goal-count" aria-hidden="true">${shown}</span></span>
+          <span class="goal-label">${t(goal.label, { target: formatNumber(goal.target) })}<span class="lobby-sr">: ${goal.completed ? t('Completed') : count}</span></span>`;
         return item;
       }));
     }
@@ -735,10 +743,11 @@ export async function chooseGame(drawn: () => void) {
       if (view === 'profile') showProfile(false);
       if (view === 'showdown') showLadder(false);
     };
-    levelChip.onclick = () => {
+    // The level chip opens the profile (player-profile.ts), and the profile has the key to the Trophy Room.
+    onOpenTrophies(() => {
       if (!view) previousButton = levelChip;
       showProfile();
-    };
+    });
     for (const button of gameButtons) button.onclick = () => {
       game = isGame(button.dataset.game) ? button.dataset.game : 'pool';
       try { localStorage.setItem(preferenceKey, game); } catch {}
@@ -749,7 +758,6 @@ export async function chooseGame(drawn: () => void) {
     document.querySelector<HTMLButtonElement>('#casualOnline')!.onclick = () => start({ kind: 'casual', game });
     // Every doorway leads back to the world gate (the header chip first); staying simply returns to this lobby.
     worldChip.onclick = () => { void openWorldGate({ returnFocus: worldChip }); };
-    document.querySelector<HTMLButtonElement>('#switchWorld')!.onclick = () => { void openWorldGate(); };
     document.querySelector<HTMLButtonElement>('#settingsSwitchWorld')!.onclick = () => {
       document.querySelector<HTMLDialogElement>('#appSettings')!.close();
       void openWorldGate({ returnFocus: worldChip });
@@ -1044,7 +1052,7 @@ export async function chooseGame(drawn: () => void) {
         if (view) { event.preventDefault(); back.click(); }
         return;
       }
-      const controls = [homeLogo, worldChip, levelChip, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
+      const controls = [homeLogo, worldChip, levelChip, shopKey, settingsAvatar, ...(view ? setup : modes).querySelectorAll('button')]
         .filter(control => control.getClientRects().length);
       event.preventDefault();
       // The Trophy Room and the boss ladder are pages to read: up and down scroll it until it ends, then move between keys.
@@ -1064,6 +1072,7 @@ export async function chooseGame(drawn: () => void) {
   });
   picker.onkeydown = null;
   onOpenOnline(undefined);
+  onOpenTrophies(undefined);
   relabel.disconnect();
   document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {

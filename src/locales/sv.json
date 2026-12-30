@@ -134,7 +134,7 @@
   "This week": "Den här veckan",
   "Resets Monday": "Nollställs måndag",
   "{progress}/{target}": "{progress}/{target}",
-  "Level {level}, {title}. Open Trophy Room": "Nivå {level}, {title}. Öppna troférummet",
+  "Level {level}, {title}. Open your profile": "Nivå {level}, {title}. Öppna din profil",
   "Trophy Room": "Troférummet",
   "{xp} XP in total": "{xp} XP totalt",
   "1 day": "1 dag",
@@ -1348,5 +1348,6 @@
   "This device could not save it.": "Det gick inte att spara på enheten.",
   "Your payment is on its way. It is yours as soon as it arrives.": "Din betalning är på väg. Köpet är ditt så snart den kommer fram.",
   "Google Play cannot be reached. Try again in a moment.": "Google Play kan inte nås. Försök igen om en stund.",
+  "Google Play sells nothing here yet. You can still pay with coins.": "Google Play säljer inget här än. Du kan fortfarande betala med mynt.",
   "The payment did not go through. Nothing was charged by the game.": "Betalningen gick inte igenom. Spelet har inte debiterat något."
 }

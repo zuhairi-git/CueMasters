@@ -8,7 +8,7 @@ import { art, icon } from './icons';
 import { outfitNames, type Season } from './people/outfit-names';
 import { avatarMarkup, figureMarkup, onAvatarChange, playerAvatar, playerTone, setPlayerAvatar } from './player-avatars';
 import { figurePrice, figureProduct, isFree, packProduct, packs, shelfOf, shelves, type Shelf } from './shop-goods';
-import { askPrices, onPrices, pay, priceOf, startTill, type Outcome } from './till';
+import { askPrices, onPrices, pay, priceOf, startTill, tillState, type Outcome } from './till';
 import { isPending, keepFigure, mayWear, onWardrobeChange, ownedFigures, owns, putOn, wornBy } from './wardrobe';
 
 const seasonName = (season: Season) => season === 'spring' ? t('Spring') : season === 'summer' ? t('Summer') : season === 'autumn' ? t('Autumn') : season === 'winter' ? t('Winter') : t('Club nights');
@@ -21,7 +21,7 @@ export const said = (outcome: Outcome) => outcome === 'pending' ? t('Your paymen
 export function installShop() {
   const dialog = document.querySelector<HTMLDialogElement>('#shop')!, find = (id: string) => dialog.querySelector<HTMLElement>('#' + id)!;
   const tabs = find('shopTabs'), faces = find('shopFigures'), figure = find('shopFigure'), keys = find('shopKeys'), rail = find('shopOutfits'), bundle = find('shopPacks');
-  const status = find('shopStatus'), purse = find('shopPurse');
+  const status = find('shopStatus'), purse = find('shopPurse'), till = find('shopTill');
   let shelf: Shelf = 'club', member = 0, outfit = 0, busy = false, sure = false;
 
   const button = (name: string, act: () => void, primary = false) => {
@@ -46,6 +46,8 @@ export function installShop() {
     draw();
   }
   function payCoins() {
+    // A key that does nothing looks broken: with too few coins it says so, and the line under it says how many are missing.
+    if (worldCoins() < figurePrice.coins) { sure = false; status.textContent = t('More coins needed'); status.scrollIntoView({ block: 'nearest' }); return; }
     if (!sure) { sure = true; drawKeys(); keys.querySelector('button:last-of-type')?.scrollIntoView({ block: 'nearest' }); return; }
     sure = false;
     if (!spendCoins(figurePrice.coins)) status.textContent = t('More coins needed');
@@ -63,8 +65,7 @@ export function installShop() {
       else if (price) list.push(button(`<span>${t('Buy for {price}', { price })}</span>`, () => { void buy(product, () => owns(member)); }, !mayWear(member, outfit)));
       // Nobody pays twice: while a payment is on its way, coins are not asked for.
       if (!isPending(product)) {
-        const key = button(`${art('coin')}<span>${sure ? t('Yes, pay {coins} coins', { coins: count(figurePrice.coins) }) : t('{coins} coins', { coins: count(figurePrice.coins) })}</span>`, payCoins, sure || !price && !mayWear(member, outfit));
-        if (coins < figurePrice.coins) key.disabled = true;
+        const key = button(`${art('coin')}<span>${sure ? t('Yes, pay {coins} coins', { coins: count(figurePrice.coins) }) : t('{coins} coins', { coins: count(figurePrice.coins) })}</span>`, payCoins, sure || coins >= figurePrice.coins && !price && !mayWear(member, outfit));
         list.push(key);
       }
     }
@@ -136,10 +137,17 @@ export function installShop() {
       return row;
     }));
   }
+  /** Why there is no price in money, where there should be one: otherwise the shop only looks broken. */
+  function drawTill() {
+    const answer = tillState();
+    till.hidden = answer !== 'empty' && answer !== 'offline';
+    find('shopTillNote').textContent = answer === 'offline' ? t('Google Play cannot be reached. Try again in a moment.')
+      : answer === 'empty' ? t('Google Play sells nothing here yet. You can still pay with coins.') : '';
+  }
   function choose(place: number) { member = place; outfit = wornBy(place); sure = false; status.textContent = ''; draw(); }
   function draw() {
     purse.innerHTML = `${art('coin')}<strong>${count(worldCoins())}</strong> <span>${t('Coins')}</span>`;
-    drawFaces(); drawStage(); drawRail(); drawPacks();
+    drawFaces(); drawStage(); drawRail(); drawTill(); drawPacks();
   }
 
   function open() {
@@ -151,6 +159,7 @@ export function installShop() {
     dialog.showModal();
     faces.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
+  find('shopTillAgain').onclick = () => { void askPrices(); };
   document.addEventListener('click', event => { if ((event.target as Element | null)?.closest?.('[data-open-shop]')) open(); });
   const refresh = () => { if (dialog.open && !busy) draw(); };
   onPrices(refresh); onWardrobeChange(refresh); onAvatarChange(refresh);

@@ -134,7 +134,7 @@
   "This week": "این هفته",
   "Resets Monday": "ریست در دوشنبه",
   "{progress}/{target}": "{progress}/{target}",
-  "Level {level}, {title}. Open Trophy Room": "سطح {level}، {title}. باز کردن تالار جوایز",
+  "Level {level}, {title}. Open your profile": "سطح {level}، {title}. باز کردن نمایهٔ شما",
   "Trophy Room": "تالار جوایز",
   "{xp} XP in total": "مجموعاً {xp} XP",
   "1 day": "۱ روز",
@@ -1348,5 +1348,6 @@
   "This device could not save it.": "ذخیره در این دستگاه ممکن نشد.",
   "Your payment is on its way. It is yours as soon as it arrives.": "پرداخت شما در راه است. به‌محض رسیدن، خرید مال شماست.",
   "Google Play cannot be reached. Try again in a moment.": "دسترسی به Google Play ممکن نیست. کمی بعد دوباره امتحان کنید.",
+  "Google Play sells nothing here yet. You can still pay with coins.": "Google Play هنوز اینجا چیزی نمی‌فروشد. همچنان می‌توانید با سکه پرداخت کنید.",
   "The payment did not go through. Nothing was charged by the game.": "پرداخت انجام نشد. بازی مبلغی کم نکرده است."
 }

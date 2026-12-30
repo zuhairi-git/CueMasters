@@ -112,6 +112,7 @@ export function watchPage(people: Pick<People<Sheets>, 'seen' | 'moved'>, root: 
       key: element.dataset.person!, use,
       onPage: () => element.isConnected,
       visible: () => !sight || insight.has(frame),
+      first: () => Boolean(element.closest('[data-people-first]')),
       wait(waiting) {
         if (hung) { element.innerHTML = waiting ? shadow : posterRival(mark.key, 'hero'); return; }
         // A rival is only drawn once it is certain that nobody will sculpt them.

@@ -27,6 +27,16 @@ const budgets: Record<StageQuality, { ratio: number; pixels: number; table: numb
   Ultra: { ratio: 3, pixels: 10e6, table: 3400, ball: 144 },
 };
 
+/** On a phone nobody sees the last step of sharpness, and it would cost every frame half as many pixels again. */
+const phoneSide = 600, phoneRatio = 2;
+/** The soft darkness under and between balls, from its middle to its edge: where it begins, and how dark it is on the way. */
+const shades = {
+  lamp: { from: .3 / 1.42, stops: [[0, 1], [.42, .74], [.72, .24], [1, 0]] },
+  contact: { from: .8 / 1.42, stops: [[0, .66], [.33, .376], [.62, .1], [1, 0]] },
+  crevice: { from: 0, stops: [[0, 1], [.4, .54], [1, 0]] },
+} as const;
+const shadeSize = 128;
+
 type Sprite = { surface: Surface; context: CanvasRenderingContext2D; image: ImageData; orientation?: BallOrientation | null; key?: string };
 const defaultTurn: BallOrientation = [0, 0, 0, 1];
 
@@ -45,6 +55,12 @@ export class StageTable {
   private room?: { surface: Surface; key: string };
   private table?: { surface: Surface; key: string; scale: number };
   private tableDue = 0;
+  /** Counts the paintings of the room and the table. */
+  private paintings = 0;
+  /** Room and table laid together, for as long as neither moves: a frame then begins with one picture instead of two. */
+  private backdrop?: { surface: Surface; key: string };
+  private backdropNext = '';
+  private softness = new Map<keyof typeof shades, Surface>();
   private sprites: (Sprite | undefined)[] = [];
   private looks: BallLook[] = [];
   private looksKey = '';
@@ -73,7 +89,7 @@ export class StageTable {
     this.quality = quality;
     this.fx.rich = quality !== 'Low';
     this.sprites = [];
-    this.table = this.room = undefined;
+    this.table = this.room = this.backdrop = undefined;
     this.measure();
   }
   set calm(calm: boolean) { this.fx.calm = calm; if (calm) this.fx.clear(); }
@@ -88,7 +104,8 @@ export class StageTable {
   private measure() {
     const budget = budgets[this.quality];
     const screen = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
-    this.ratio = Math.min(screen, budget.ratio, Math.sqrt(budget.pixels / (this.w * this.h)));
+    const sharpest = this.quality === 'High' && Math.min(this.w, this.h) < phoneSide ? phoneRatio : budget.ratio;
+    this.ratio = Math.min(screen, sharpest, Math.sqrt(budget.pixels / (this.w * this.h)));
     const width = Math.round(this.w * this.ratio), height = Math.round(this.h * this.ratio);
     // Setting either side wipes a canvas and throws its memory away, so only a real change does it.
     if (this.canvas.width !== width) this.canvas.width = width;
@@ -119,6 +136,7 @@ export class StageTable {
         paintRoom(ctx, { w: this.w, h: this.h, x: rest.x, y: rest.y, halfX: view.landscape ? long : short, halfY: view.landscape ? short : long, scale: base }, this.tones);
       }
       this.room = { surface, key: roomKey };
+      this.paintings++;
     }
     // Pinching asks for a new size many times a second. The last painting is stretched until it settles.
     const wanted = Math.min(budgets[this.quality].table / (tableHalf.y * 2 / 1000), view.scale * ratio);
@@ -133,6 +151,7 @@ export class StageTable {
         paintTable(ctx, state);
       }
       this.table = { surface, key: look, scale: wanted };
+      this.paintings++;
       this.tableDue = 0;
       const cloth = clothColor(state);
       this.light.cloth = rgb(cloth);
@@ -180,6 +199,49 @@ export class StageTable {
     return sprite.surface;
   }
 
+  /** The room, and the table on it. Drawn a second time from the same place, they are kept as one picture. */
+  private lay(ctx: CanvasRenderingContext2D, shaking: boolean, place: (on: CanvasRenderingContext2D) => void) {
+    const { view, ratio, room, table, canvas } = this, { centre, rest } = view, near = Math.max(1, view.zoom);
+    const paint = (on: CanvasRenderingContext2D) => {
+      on.setTransform(1, 0, 0, 1, 0, 0);
+      on.imageSmoothingQuality = 'high';
+      on.drawImage(asImage(room!.surface), (centre.x - rest.x * near) * ratio, (centre.y - rest.y * near) * ratio, canvas.width * near, canvas.height * near);
+      place(on);
+      on.drawImage(asImage(table!.surface), -tableHalf.x, -tableHalf.y, 2 * tableHalf.x, 2 * tableHalf.y);
+    };
+    // A television has no memory to spare for it, and while something moves it would be out of date at once.
+    const key = shaking || this.tableDue || this.quality === 'TV' ? '' : [this.paintings, canvas.width, canvas.height, centre.x, centre.y, view.scale, view.landscape].join(' ');
+    if (key && key !== this.backdrop?.key && key === this.backdropNext) {
+      const kept = this.backdrop?.surface;
+      const surface = kept && kept.width === canvas.width && kept.height === canvas.height ? kept : createSurface(canvas.width, canvas.height);
+      const on = surface.getContext('2d', { alpha: false });
+      if (on) { paint(on); this.backdrop = { surface, key }; }
+    }
+    this.backdropNext = key;
+    if (key && key === this.backdrop?.key) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(asImage(this.backdrop.surface), 0, 0);
+      place(ctx);
+    } else paint(ctx);
+  }
+
+  /** Soft darkness round the origin. It is painted once and then only laid down: a new gradient for every ball in every frame is slow on a phone. */
+  private shade(ctx: CanvasRenderingContext2D, kind: keyof typeof shades, x: number, y: number, reach: number, dark = 1) {
+    let surface = this.softness.get(kind);
+    if (!surface) {
+      surface = createSurface(shadeSize, shadeSize);
+      const on = surface.getContext('2d'), half = shadeSize / 2, { from, stops } = shades[kind];
+      if (on) {
+        on.fillStyle = radial(on, half, half, half * from, half, stops.map(([at, depth]) => [at, alpha('#000000', depth)]));
+        on.fillRect(0, 0, shadeSize, shadeSize);
+      }
+      this.softness.set(kind, surface);
+    }
+    ctx.globalAlpha = Math.max(0, Math.min(1, dark));
+    ctx.drawImage(asImage(surface), x - reach, y - reach, 2 * reach, 2 * reach);
+    ctx.globalAlpha = 1;
+  }
+
   draw(state: TableState) {
     const { context: ctx, view, ratio, fx } = this;
     const now = this.clock();
@@ -198,17 +260,12 @@ export class StageTable {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    const near = Math.max(1, view.zoom), { rest } = view;
-    ctx.drawImage(asImage(this.room.surface), (centre.x - rest.x * near) * ratio, (centre.y - rest.y * near) * ratio, this.canvas.width * near, this.canvas.height * near);
-
     // From here on everything is in table millimetres, y down, turned with the table.
     const shake = fx.offset, throwing = Math.min(9, view.scale * .012);
     const unit = view.scale * ratio / 1000;
     const tx = (centre.x + shake.x * throwing) * ratio, ty = (centre.y + shake.y * throwing) * ratio;
-    const place = () => view.landscape ? ctx.setTransform(0, unit, -unit, 0, tx, ty) : ctx.setTransform(unit, 0, 0, unit, tx, ty);
-    place();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(asImage(this.table.surface), -tableHalf.x, -tableHalf.y, 2 * tableHalf.x, 2 * tableHalf.y);
+    const place = (on = ctx) => view.landscape ? on.setTransform(0, unit, -unit, 0, tx, ty) : on.setTransform(unit, 0, 0, unit, tx, ty);
+    this.lay(ctx, Boolean(shake.x || shake.y), place);
 
     if (state.armed === 'magnet') this.magnets(ctx, now);
     this.shadows(ctx, state);
@@ -234,6 +291,7 @@ export class StageTable {
 
   private shadows(ctx: CanvasRenderingContext2D, state: TableState) {
     const r = radius * 1000;
+    ctx.imageSmoothingQuality = 'low';
     state.balls.forEach((ball, i) => {
       if (ball.pocketed || state.pocketDrops?.get(i)) return;
       const x = ball.x * 1000, y = -ball.z * 1000;
@@ -256,17 +314,12 @@ export class StageTable {
         ctx.rotate(Math.atan2(y - lamp, x));
         ctx.translate(r * lean, 0);
         ctx.scale(Math.hypot(1, lean), 1);
-        ctx.fillStyle = radial(ctx, 0, 0, r * .3, r * 1.42, [[0, alpha('#000000', dark)], [.42, alpha('#000000', dark * .74)], [.72, alpha('#000000', dark * .24)], [1, '#00000000']]);
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 1.42, 0, 7);
-        ctx.fill();
+        this.shade(ctx, 'lamp', 0, 0, r * 1.42, dark);
         ctx.restore();
       });
-      ctx.fillStyle = radial(ctx, x, y, r * .8, r * 1.42, [[0, '#000000a8'], [.33, '#00000060'], [.62, '#0000001a'], [1, '#00000000']]);
-      ctx.beginPath();
-      ctx.arc(x, y, r * 1.42, 0, 7);
-      ctx.fill();
+      this.shade(ctx, 'contact', x, y, r * 1.42);
     });
+    ctx.imageSmoothingQuality = 'high';
   }
   /** Where two balls all but touch, light no longer reaches between them. */
   private crevices(ctx: CanvasRenderingContext2D, balls: TableState['balls'], spot: (x: number, z: number) => [number, number], r: number) {
@@ -277,10 +330,7 @@ export class StageTable {
       ctx.setTransform(1, 0, 0, 1, (ax + bx) / 2, (ay + by) / 2);
       ctx.rotate(Math.atan2(by - ay, bx - ax));
       ctx.scale(.52, 1);
-      ctx.fillStyle = radial(ctx, 0, 0, 0, r, [[0, alpha('#000000', dark)], [.4, alpha('#000000', dark * .54)], [1, '#00000000']]);
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, 7);
-      ctx.fill();
+      this.shade(ctx, 'crevice', 0, 0, r, dark);
     }
   }
 

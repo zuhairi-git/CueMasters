@@ -223,7 +223,9 @@ footer { bottom: max(6px, env(safe-area-inset-bottom)); left: 50%; transform: tr
 .account-card .ui-button[hidden] { display: none; }
 /* The profile's progress: one line per world. */
 .profile-fields { display: grid; gap: 12px; }
-.profile-fields[hidden] { display: none; }
+.profile-fields[hidden], .profile-trophies[hidden] { display: none; }
+.profile-trophies { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; }
+.profile-trophies .art { width: 26px; height: 26px; }
 .profile-fields .profile-name { margin: 0; }
 .volume-row { display: flex; align-items: center; gap: 12px; font-size: .85rem; }
 .volume-row input { min-width: 0; flex: 1; min-height: 44px; accent-color: var(--accent); }

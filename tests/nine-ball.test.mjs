@@ -223,7 +223,7 @@ test('portraits are painted people with paint of their own, and stay flat cartoo
 
 test('the paint of a portrait is kept once for the page, outside the portraits that use it', async () => {
   let added = '';
-  const element = () => ({ style: {}, setAttribute() {}, append(child) { added += child.innerHTML ?? ''; } });
+  const element = () => ({ style: {}, setAttribute() {}, prepend() {}, append(child) { added += child.innerHTML ?? ''; } });
   const before = globalThis.document;
   globalThis.document = { createElement: element, querySelector: element };
   try {

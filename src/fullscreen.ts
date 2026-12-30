@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { androidShell } from './native-shell';
 import { isNative } from './platform';
 import { relockScreen } from './orientation';
 type FullscreenDocument = Partial<Pick<Document, 'fullscreenElement' | 'exitFullscreen'>> & {
@@ -39,8 +40,10 @@ export async function toggleFullscreen(doc: FullscreenDocument, element: Fullscr
 export function installFullscreenControl(button: HTMLButtonElement, notice: HTMLElement) {
   const doc = document;
   const root = doc.documentElement;
-  const nativeWindow = isNative && /Windows/i.test(navigator.userAgent);
-  let windowFullscreen = false;
+  // The app's own window, not the browser, is what fills the screen: on Windows, and in the Android app.
+  const shell = androidShell();
+  const nativeWindow = Boolean(shell) || isNative && /Windows/i.test(navigator.userAgent);
+  let windowFullscreen = shell?.isFullscreen() ?? false;
   let pending = false;
   let noticeTimeout: number | undefined;
   function sync() {
@@ -63,7 +66,10 @@ export function installFullscreenControl(button: HTMLButtonElement, notice: HTML
     notice.hidden = true;
     window.clearTimeout(noticeTimeout);
     try {
-      if (nativeWindow) {
+      if (shell) {
+        shell.setFullscreen(!windowFullscreen);
+        windowFullscreen = !windowFullscreen;
+      } else if (nativeWindow) {
         const { getCurrentWindow } = await import('@tauri-apps/api/window');
         await getCurrentWindow().setFullscreen(!windowFullscreen);
         windowFullscreen = !windowFullscreen;

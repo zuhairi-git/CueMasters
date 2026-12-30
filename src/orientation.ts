@@ -1,7 +1,8 @@
 import { t } from './i18n';
+import { shellOrientation } from './native-shell';
 
 // Settings → Screen. Auto follows the device. A fixed choice asks the browser to lock the screen,
-// which only some can do (Android in full screen or installed, never iOS Safari); where it cannot,
+// which only some can do (Android in full screen, installed or as an app, never iOS Safari); where it cannot,
 // a small hint over the table asks the player to turn the phone instead.
 export type ScreenChoice = 'auto' | 'portrait' | 'landscape';
 const preferenceKey = 'cue-master-orientation';
@@ -21,7 +22,7 @@ export function saveScreenPreference(choice: ScreenChoice) {
 }
 
 type LockableOrientation = { lock?: (orientation: string) => Promise<void>; unlock?: () => void };
-const screenOrientation = () => (typeof screen === 'undefined' ? undefined : screen.orientation) as LockableOrientation | undefined;
+const screenOrientation = () => (shellOrientation() ?? (typeof screen === 'undefined' ? undefined : screen.orientation)) as LockableOrientation | undefined;
 
 /** Best effort: resolves true only when the browser actually locked. Never throws. */
 export async function lockScreen(choice: ScreenChoice = screenPreference(), orientation = screenOrientation()) {

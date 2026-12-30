@@ -23,7 +23,7 @@ function page(secret) {
     dataset: {}, style: {}, hidden: false, disabled: false, textContent: '', value: '', open: false, innerHTML: '',
     classList: { add() {}, remove() {}, toggle() {} }, offsetWidth: 0,
     showModal() { this.open = true; }, close() { this.open = false; this.dispatchEvent(new Event('close')); },
-    querySelector() { return element(); }, querySelectorAll() { return [element()]; }, replaceChildren() {}, append() {}, setAttribute() {}, getContext() { return null; },
+    querySelector() { return element(); }, querySelectorAll() { return [element()]; }, replaceChildren() {}, append() {}, prepend() {}, setAttribute() {}, getContext() { return null; },
   });
   const find = selector => { if (!elements.has(selector)) elements.set(selector, element()); return elements.get(selector); };
   const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => { store.set(key, value); }, removeItem: key => { store.delete(key); }, key: () => null, length: 0 };

@@ -11,6 +11,8 @@ export interface Person { key: string; use: Use }
 export interface Mark<L extends Layers = Layers> extends Person {
   onPage(): boolean;
   visible(): boolean;
+  /** Whether somebody is looked at right now, and goes before everyone else in sight: the figure of the shop. */
+  first?(): boolean;
   /** True: nobody in particular is seen, as someone is on the way. False: the drawing it is. */
   wait(waiting: boolean): void;
   /** Puts the sculpture in the drawing's place, with a short cross-fade if `fade`. */
@@ -172,7 +174,7 @@ export function createPeople<L extends Layers>(parts: Parts<L>) {
     const here = [...marks].filter(mark => mark.onPage() && !spoilt.has(idOf(mark)) && !(painted.has(mark) && done.has(idOf(mark)) && mark.visible()));
     const open = (person: Person) => !done.has(idOf(person)) && !spoilt.has(idOf(person)) && !memory.has(idOf(person));
     const sight = here.filter(mark => mark.visible());
-    const first = sight.find(({ key }) => soon.some(person => person.key === key)) ?? sight[0];
+    const first = sight.find(mark => mark.first?.()) ?? sight.find(({ key }) => soon.some(person => person.key === key)) ?? sight[0];
     if (first || quality.low) return first && { person: first, idle: false };
     const next = soon.find(open);
     if (next) return { person: next, idle: false };

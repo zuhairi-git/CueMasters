@@ -1,4 +1,6 @@
-.city-picker:not([hidden]) ~ :not(script) { display: none !important; }
+/* The match behind the lobby is not drawn. Its windows are: the shop, the profile and online play open over the lobby, and a window that is
+   closed hides itself. Hidden here, they would still open, unseen, and take every press on the lobby. */
+.city-picker:not([hidden]) ~ :not(script):not(dialog) { display: none !important; }
 
 .city-picker {
   --picker-glow: #16334d;

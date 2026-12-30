@@ -134,7 +134,7 @@
   "This week": "Diese Woche",
   "Resets Monday": "Reset am Montag",
   "{progress}/{target}": "{progress}/{target}",
-  "Level {level}, {title}. Open Trophy Room": "Level {level}, {title}. Trophäenraum öffnen",
+  "Level {level}, {title}. Open your profile": "Level {level}, {title}. Dein Profil öffnen",
   "Trophy Room": "Trophäenraum",
   "{xp} XP in total": "{xp} XP insgesamt",
   "1 day": "1 Tag",
@@ -1348,5 +1348,6 @@
   "This device could not save it.": "Auf diesem Gerät konnte nicht gespeichert werden.",
   "Your payment is on its way. It is yours as soon as it arrives.": "Deine Zahlung ist unterwegs. Sobald sie ankommt, gehört der Kauf dir.",
   "Google Play cannot be reached. Try again in a moment.": "Google Play ist nicht erreichbar. Versuche es gleich noch einmal.",
+  "Google Play sells nothing here yet. You can still pay with coins.": "Google Play verkauft hier noch nichts. Du kannst weiterhin mit Münzen bezahlen.",
   "The payment did not go through. Nothing was charged by the game.": "Die Zahlung hat nicht geklappt. Das Spiel hat nichts abgebucht."
 }

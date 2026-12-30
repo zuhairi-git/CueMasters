@@ -142,7 +142,7 @@ const introWashes = ['rgba(16, 52, 40, .92)', 'rgba(4, 12, 9, .97)', 'rgba(74, 5
 // A pairing is { ink, on: [surface, ...washes painted over it], over: backdrops, finish (default wood), alpha (ink opacity) }.
 const pairs = [
   // Lobby and selection screens
-  ...mainInks.map(ink => ({ where: 'picture cards, wallet chips, kicker, game rail and mode cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'picture cards, the bar at the top of the lobby, kicker, game rail and mode cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
   { where: 'hovered game in the rail', themes: pageThemes, ink: '--ink', on: ['--pane', '--pane-control'], over: everywhere },
   ...mainInks.map(ink => ({ where: 'gilt final card', themes: pageThemes, ink, on: ['--pane', '--pane-gold'], over: everywhere })),
   { where: 'card action tab', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-inset'], over: everywhere },
@@ -162,7 +162,7 @@ const pairs = [
   { where: 'Showdown rule numbers in their wells', themes: pageThemes, ink: '--ink-gold', on: ['--pane', '--pane-inset'], over: everywhere },
   // Cue Level chip, Today strip, This week and the Trophy Room: every card is a .lobby-panel on --pane.
   ...[...mainInks, '--ink-good'].map(ink => ({ where: 'level chip, Daily Table, streak, This week and Trophy Room cards', themes: pageThemes, ink, on: ['--pane'], over: everywhere })),
-  ...mainInks.map(ink => ({ where: 'hovered level chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
+  ...mainInks.map(ink => ({ where: 'the shop key, the arrows on the mode cards, and the hovered level chip, world chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
   ...mainInks.map(ink => ({ where: 'wells in the Trophy Room and on the player card (wins, titles, streak, records)', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere })),
   // The player's card: its level ring runs in a groove round the picture. On the road and the rivals' row a gold ring marks where the player is.
   { where: 'player card: level ring against its groove', themes: pageThemes, ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['none'], min: 3 },

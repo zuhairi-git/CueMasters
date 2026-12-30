@@ -154,7 +154,8 @@ let paints: HTMLElement | undefined;
 /**
  * Moves a portrait's gradients to a corner of the page of no size. The same face hangs in several places,
  * some of them closed dialogs, and a gradient inside a hidden svg paints nothing anywhere else: kept here
- * they always work, are held once, and the same id still gives the same markup.
+ * they always work, are held once, and the same id still gives the same markup. The corner is the start of the
+ * page: whatever comes after the lobby is not drawn while the lobby is up (city-picker.css), these included.
  */
 function pourPaint(art: string) {
   return art.replace(/<defs>.*?<\/defs>/s, defs => {
@@ -162,7 +163,7 @@ function pourPaint(art: string) {
       paints = document.createElement('div');
       paints.setAttribute('aria-hidden', 'true');
       paints.style.position = 'absolute';
-      document.querySelector('body')!.append(paints);
+      document.querySelector('body')!.prepend(paints);
     }
     const pot = document.createElement('div');
     pot.innerHTML = `<svg width="0" height="0" focusable="false" style="position:absolute">${defs}</svg>`;

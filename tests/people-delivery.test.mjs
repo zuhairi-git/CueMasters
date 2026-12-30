@@ -92,6 +92,18 @@ test('people in sight are drawn first, then the player and the next rival, then 
   assert.ok(room.workers[0].gone);
 });
 
+test('the figure that is looked at goes before a shelf full of faces', async () => {
+  const room = studio();
+  room.people.hide(true);
+  room.people.expect([{ key: 'me', use: 'avatar' }], []);
+  for (const key of ['one', 'two', 'me']) room.mark(key);
+  room.mark('big', { use: 'figure' }).first = () => true;
+  room.people.hide(false);
+  await calm();
+  for (let turn = 0; turn < 3; turn++) await room.reply();
+  assert.deepEqual(room.asked().slice(0, 2), ['big figure', 'me avatar']);
+});
+
 test('in a full picker or ladder the player and the next rival come first', async () => {
   const room = studio();
   room.people.hide(true);
@@ -710,7 +722,7 @@ test('only people of the roster are marked, by name and use, and everyone else i
   assert.equal(marked(svg, 'member-8-tone-3', 'face', has), svg);
   assert.equal(marked(svg, 'member-77-tone-3', 'face', has), svg);
   assert.equal(marked(svg, rivalKey('arena', 0), 'portrait', has).match(/data-person="([^"]+)"/)[1], 'arena-0');
-  const before = globalThis.document, element = () => ({ style: {}, setAttribute() {}, append() {} });
+  const before = globalThis.document, element = () => ({ style: {}, setAttribute() {}, append() {}, prepend() {} });
   globalThis.document = { createElement: element, querySelector: element };
   try {
     for (const [key, markup] of [['member-7-tone-2', avatarMarkup('member-7-tone-2')], ['robot', avatarMarkup('robot')], ['premium-1', rivalFrame('premium', 1, 'x', 'portrait')], ['neon-4', rivalFrame('neon', 4, 'x', 'face')], ['cartoon-1', rivalFrame('cartoon', 1, 'x', 'face')]]) {

@@ -15,7 +15,13 @@ async function call<T>(command: string, args?: Record<string, unknown>, limit = 
   return Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject({ code: 'offline' }), limit))]);
 }
 
+/** How Google Play answered when it was last asked for prices: 'empty' when it sells nothing here (no products switched on, or no Play Store). */
+export type Till = 'closed' | 'asking' | 'open' | 'empty' | 'offline';
+let state: Till = 'closed';
+export const tillState = () => state;
+
 const prices = new Map<string, string>(), listeners = new Set<() => void>();
+const tell = () => { for (const listener of [...listeners]) listener(); };
 export function onPrices(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 /** What it costs, as Google Play writes it for this player; undefined when it cannot be bought for money here and now. */
 export const priceOf = (product: string) => prices.get(product);
@@ -23,10 +29,13 @@ export const priceOf = (product: string) => prices.get(product);
 /** Ask for the prices: each time the shop opens, since they change. Without an answer the shop goes on with coins alone. */
 export async function askPrices() {
   if (!takesMoney()) return;
-  let goods: { id: string; price: string }[] = [];
-  try { ({ goods } = await call<{ goods: typeof goods }>('goods', { ids: [...products] })); } catch (error) { console.warn('CueMasters: no prices from Google Play.', error); }
+  let goods: { id: string; price: string }[] = [], reached = true;
+  if (!prices.size) { state = 'asking'; tell(); }
+  try { ({ goods } = await call<{ goods: typeof goods }>('goods', { ids: [...products] })); }
+  catch (error) { reached = (error as { code?: unknown } | null)?.code === 'unavailable'; console.warn('CueMasters: no prices from Google Play.', error); }
   prices.clear(); for (const { id, price } of goods) prices.set(id, price);
-  for (const listener of [...listeners]) listener();
+  state = prices.size ? 'open' : reached ? 'empty' : 'offline';
+  tell();
 }
 
 /** Read what was bought, write it down, and thank Google Play for it. True once that is known. */

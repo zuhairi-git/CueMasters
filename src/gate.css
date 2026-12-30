@@ -443,8 +443,7 @@ button.world-chip[aria-disabled="true"] { border-style: dashed; cursor: not-allo
 /* A mark on its own, away from a chip, sits on a disc of its own pane so it reads on any surface. */
 [data-world-chip-mark] { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 4px; border: 1px solid var(--line); border-radius: 50%; background-color: var(--pane); }
 
-/* The lobby's doorway back to the gate, and the row in Settings that names the world. */
-.world-switch .world-switch__mark { width: 24px; height: 24px; padding: 3px; }
+/* The game menu's doorway back to the gate, and the row in Settings that names the world. */
 .menu-switch-world { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 12px; }
 .world-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .world-row strong { display: block; }

@@ -9,7 +9,7 @@ import { coinBurst } from './coin-burst';
 import { gameAudio } from './audio';
 import { createFrameGovernor, resolveGraphics } from './graphics-quality';
 import { countUp, keepScreenAwake, setGraphicsFeel } from './feel';
-import { haptic, pullDistance, pullZone } from './touch-feel';
+import { firstFinger, haptic, pullDistance, pullZone } from './touch-feel';
 import { art, icon, star } from './icons';
 import { openAppSettings, saveSoundPreference, soundPreference, tvPreference } from './app-settings';
 import { installSettingsTabs, setSwitch } from './settings-tabs';
@@ -53,7 +53,7 @@ import { constrainOrbit } from './camera-bounds';
 import {
   ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, DynamicTexture, Engine, FresnelParameters, NullEngine,
   HemisphericLight, ImageProcessingConfiguration, ShadowGenerator, Matrix, Mesh, VertexData, MeshBuilder, Quaternion, Scene, StandardMaterial, Texture, Vector3, VertexBuffer,
-} from '@babylonjs/core';
+} from './babylon';
 import { furnishRoom, mirror, tableReflections, tile, type TableReflections } from './room';
 import { paintContact } from './room-light';
 import { paintBrushed, paintLeather, paintWeave, paintWood } from './surface-texture';
@@ -2769,6 +2769,8 @@ document.addEventListener('keydown', event => {
   }
 }, true);
 let aimPointer: number | undefined;
+/** Whether that finger is on the fine-aim strip rather than on the table. */
+let fineAimHeld = false;
 let aimTargetPointer: number | undefined;
 let movingCueBall = false;
 let aimPointerCueSide = false;
@@ -2839,6 +2841,7 @@ fineAim.onpointerdown = event => {
   if (!canFineAim() || aimPointer !== undefined || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   aimPointer = event.pointerId;
+  fineAimHeld = true;
   fineAimHorizontal = fineAimAcross();
   fineAimPosition = fineAimStart = fineAimCoordinate(event);
   fineAim.setPointerCapture(event.pointerId);
@@ -2863,6 +2866,7 @@ fineAim.onpointermove = event => {
   fineAimPosition = position;
 };
 function endFineAim(event: PointerEvent) {
+  fineAimHeld = false;
   if (aimPointer === event.pointerId) {
     aimPointer = undefined;
     stopFineAimStep();
@@ -4332,6 +4336,8 @@ function cancelGestures() {
     if (aimPointer !== undefined && element.hasPointerCapture(aimPointer)) element.releasePointerCapture(aimPointer);
   }
   aimPointer = undefined;
+  fineAimHeld = false;
+  stopFineAimStep();
   aimTargetPointer = undefined;
   movingCueBall = false;
   lastCueTap = 0;
@@ -4341,6 +4347,12 @@ function cancelGestures() {
   clearStroke();
   endPanDrag();
 }
+// Every control waits for the finger on another one to lift. Android can take a touch away without a word (a swipe from the edge, a
+// notification, a control switched off under the finger), and then all of them would wait for good.
+window.addEventListener('pointerdown', event => {
+  const holding = strokePointer !== undefined || aimPointer !== undefined || panDrag || pinch || tablePointers.size > 0;
+  if (holding && firstFinger(event)) cancelGestures();
+}, true);
 onLayoutChange(layout => {
   cancelGestures();
   stage?.resetPan();
@@ -4883,6 +4895,8 @@ runMatchLoop(engine, (elapsed, graphics) => {
   if (tip.disabled && spinDialog.open) spinDialog.close();
   lockButton.disabled = stroke.disabled || viewMode;
   fineAim.disabled = !canFineAim();
+  // A control that is switched off never hears its finger lift.
+  if (stroke.disabled && strokePointer !== undefined || fineAim.disabled && fineAimHeld) cancelGestures();
   lockButton.setAttribute('aria-label', aimLocked ? t('Unlock aim') : t('Lock aim'));
   lockButton.setAttribute('aria-pressed', String(aimLocked));
   document.querySelector<HTMLButtonElement>('#reset')!.disabled = isTournament() || onlineMode && (online.seat !== 0 || !online.active);

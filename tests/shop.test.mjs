@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 beforeEach(() => map.clear());
 const read = file => readFile(new URL('../' + file, import.meta.url), 'utf8');
-const { everyone, members, avatarId, parseAvatar, unworn } = await loadSource('avatar-art');
+const { avatarArt, everyone, members, avatarId, parseAvatar, unworn } = await loadSource('avatar-art');
 const goods = await loadSource('shop-goods'), wardrobe = await loadSource('wardrobe'), career = await loadSource('career');
 const purse = (coins, key = 'billiard-career-v1') => map.set(key, JSON.stringify({ clears: {}, bonuses: {}, coins, points: 5, owned: ['Carbon Black'], equipped: 'Carbon Black' }));
 
@@ -124,6 +124,72 @@ test('the shop opens from the lobby and the profile, and shows no price in money
   for (const id of ['shopPurse', 'shopTabs', 'shopFigures', 'shopFigure', 'shopKeys', 'shopOutfits', 'shopPacks', 'shopStatus']) assert.ok(shop.includes(`id="${id}"`), id);
   assert.match(shop, /id="shopPacks" hidden/);
   assert.doesNotMatch(html + await read('src/shop.ts'), /\$\d/);
+});
+
+test('the shop, the profile and every other window can be seen while the lobby is up', async () => {
+  const html = await read('index.html'), lobby = html.indexOf('id="cityPicker"');
+  for (const id of ['shop', 'playerProfile', 'online', 'cloudRestore']) assert.ok(html.indexOf(`id="${id}"`) > lobby, id + ' comes after the lobby, among what the lobby hides');
+  // Hidden by the lobby, a window still opened: nobody saw it, and it took every press on the lobby.
+  let rules = 0;
+  for (const file of (await readdir(new URL('../src/', import.meta.url))).filter(name => name.endsWith('.css'))) {
+    const css = (await read('src/' + file)).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selector] of css.matchAll(/([^{}]+)\{[^{}]*display:\s*none/g)) {
+      if (!/\.city-picker[^\s,]*\s*~/.test(selector)) continue;
+      rules++;
+      assert.match(selector, /~ :not\(script\):not\(dialog\)\s*$/, file + ' hides windows: ' + selector.trim());
+    }
+  }
+  assert.equal(rules, 1);
+  // The colours of the painted faces are kept on the page as well, and are lost where they are hidden.
+  assert.match(await read('src/player-avatars.ts'), /querySelector\('body'\)!\.prepend\(paints\)/);
+});
+
+test('every line of every figure is drawn to its end', () => {
+  const needs = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
+  let lines = 0;
+  for (const world of ['premium', 'cartoon']) everyone.forEach((_, member) => {
+    for (const [, line] of avatarArt(avatarId(member, 0), world).matchAll(/\sd="([^"]*)"/g)) {
+      lines++;
+      for (const [part, letter, numbers] of line.matchAll(/([a-df-z])([^a-df-z]*)/gi)) {
+        const need = needs[letter.toLowerCase()], count = numbers.match(/[-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?/gi)?.length ?? 0;
+        assert.ok(need ? count && count % need === 0 : need === 0 && !count, `${everyone[member].name}, ${world}: ${part.slice(0, 80)}`);
+      }
+    }
+  });
+  assert.ok(lines > 1000);
+});
+
+test('a finished figure keeps its room, and the words beside it keep theirs on a phone', async () => {
+  const css = await read('src/skin.css'), rule = name => new RegExp('^\\.' + name + ' \\{([^}]*)\\}', 'm').exec(css.replaceAll('\r\n', '\n'))[1];
+  // Its layers lie over each other and give the box no width: without one of its own it shrank to nothing as soon as the figure was drawn.
+  assert.match(rule('shop-figure'), /[; ]width: min\(100%, /);
+  assert.match(rule('shop-stage'), /grid-template-columns: min\(210px, \d+%\) minmax\(0, 1fr\)/);
+  assert.match(await read('index.html'), /id="shopFigure" data-people-first/);
+});
+
+test('the pictures of the shop are never pressed flat, and no figure stands in an oval', async () => {
+  const css = (await read('src/skin.css')).replaceAll('\r\n', '\n'), html = await read('index.html');
+  // A row that scrolls sideways has no least height of its own: in a low window the sheet took it all from the faces and the outfits.
+  assert.match(css, /\.shop-dialog \.dialog-body \{ grid-auto-rows: max-content;/);
+  assert.match(css, /\.shop-figures \.avatar-choice \{[^}]*flex: 0 0 62px; height: 62px; \}/, 'a face is as high as it is wide');
+  // The round frame is for faces. Every world gives it a disc of its own, so this rule has to weigh more than theirs.
+  assert.match(css, /\.shop-dialog :is\(\.shop-figure, \.shop-outfit__figure\) > \.avatar-illustration \{ border-radius: 0; background: none; \}/);
+  // All ten outfits are on show, five to a row, inside the well with the figure that wears them.
+  assert.match(css, /\.shop-outfits \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+  assert.doesNotMatch(css.match(/\.shop-outfits \{[^}]*\}/)[0], /overflow/);
+  const stage = html.slice(html.indexOf('class="shop-stage"'), html.indexOf('id="shopTill"'));
+  for (const id of ['shopFigure', 'shopKeys', 'shopOutfits']) assert.ok(stage.includes(`id="${id}"`), id);
+});
+
+test('no key of the shop is dead without a word: too few coins are said, and so is a till that does not answer', async () => {
+  const shop = await read('src/shop.ts');
+  assert.match(shop, /if \(worldCoins\(\) < figurePrice\.coins\) \{[^}]*t\('More coins needed'\)/);
+  assert.doesNotMatch(shop, /coins < figurePrice\.coins\) key\.disabled/);
+  assert.match(shop, /find\('shopTillAgain'\)\.onclick = \(\) => \{ void askPrices\(\); \}/);
+  const till = await loadSource('till');
+  assert.equal(till.tillState(), 'closed', 'where nobody takes money, nothing is said about it');
+  await till.askPrices();
+  assert.equal(till.tillState(), 'closed');
 });
 
 test('the list for Play Console is the one in the code', async () => {

@@ -1,5 +1,5 @@
 import { roomBounds } from './camera-bounds';
-import { Color3, DynamicTexture, FresnelParameters, Mesh, MeshBuilder, RawTexture, Scene, StandardMaterial, Texture } from '@babylonjs/core';
+import { Color3, DynamicTexture, FresnelParameters, Mesh, MeshBuilder, RawTexture, Scene, StandardMaterial, Texture } from './babylon';
 import { ceilingLight, floorLight, paintPanorama, roomWindow, softenPanorama, tableLight, tintPanorama, wallLight, type Tint } from './room-light';
 import { paintParquet, paintPlaster, paintWood, type Surface } from './surface-texture';
 import { seeded } from './stage-canvas';
