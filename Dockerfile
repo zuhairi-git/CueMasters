@@ -16,6 +16,8 @@ ENV NODE_ENV=production \
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
+# The server reads the towns of every world from the game itself.
+COPY src/cities*.json ./src/
 COPY --from=build /app/dist ./dist
 # Mount persistent storage here, or progress and the league reset on every deploy.
 # (No VOLUME line: some hosts, such as Railway, refuse images that declare one.)
