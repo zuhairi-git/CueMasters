@@ -133,7 +133,7 @@ void main(){vec4 a=uInvVP*vec4(vUv*2.-1.,1.,1.);vec3 d=normalize(a.xyz/a.w-uCam)
 
 export const CITY_VS = COMMON + `
 layout(location=0)in vec3 aPos;layout(location=1)in vec3 aNor;layout(location=2)in vec4 aCol;layout(location=3)in vec2 aUv;layout(location=4)in vec4 aMat;
-uniform mat4 uVP,uModel;uniform float uSway;
+uniform mat4 uVP,uModel;uniform float uSway;invariant gl_Position;
 out vec3 vP,vN;out vec4 vC,vM;out vec2 vUv;
 void main(){
   vec4 p=uModel*vec4(aPos,1.);
@@ -407,30 +407,37 @@ export const UP_FS = `#version 300 es
 precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform vec2 uPx;uniform float uGain;
 void main(){vec3 s=vec3(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){float w=float((2-abs(x))*(2-abs(y)));s+=texture(uTex,vUv+vec2(x,y)*uPx).rgb*w;}o=vec4(s/16.*uGain,1.);}`;
 export const RAYS_FS = `#version 300 es
-precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uTex,uDepth;uniform vec2 uSun;uniform float uAmt;
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uTex,uDepth;uniform vec2 uSun;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){vec2 d=(uSun-vUv)/40.;vec2 p=vUv+d*h(gl_FragCoord.xy);vec3 s=vec3(0.);float w=1.;
   for(int i=0;i<40;i++){float sk=step(.99995,texture(uDepth,p).r);s+=min(texture(uTex,p).rgb,vec3(5.))*sk*w;w*=.965;p+=d;}
-  float f=smoothstep(1.15,.0,length((uSun-vUv)*vec2(1.6,1.)));o=vec4(s/40.*uAmt*f,1.);}`;
+  float f=smoothstep(1.15,.0,length((uSun-vUv)*vec2(1.6,1.)));o=vec4(s/40.*f,1.);}`;
 
 export const FINAL_FS = `#version 300 es
 precision highp float;in vec2 vUv;out vec4 o;
-uniform sampler2D uTex,uBloom,uSoft,uRays,uDepth,uAoT,uFlare;uniform vec2 uRes;uniform float uTime,uBloomAmt,uExpo,uSat,uToon,uVig,uTilt,uTiltY,uFade,uContrast,uLine;uniform vec3 uLift,uGain,uFlareCol;uniform float uBars;
+uniform sampler2D uTex,uBloom,uSoft,uRays,uAoT,uFlare;uniform vec2 uRes;uniform float uSharp,uTime,uRayAmt,uBloomAmt,uExpo,uSat,uToon,uVig,uTilt,uTiltY,uFade,uContrast,uLine;uniform vec3 uLift,uGain,uFlareCol;uniform float uBars;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081;v=a/b;
   return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
+// Crisper edges for a picture that is stretched to the screen. It never goes beyond its neighbours, so no edge gets a halo.
+vec3 sharp(vec3 c){
+  if(uSharp<=0.)return c;vec2 p=1./uRes;
+  vec3 a=texture(uTex,vUv+vec2(p.x,0.)).rgb,b=texture(uTex,vUv-vec2(p.x,0.)).rgb,d=texture(uTex,vUv+vec2(0.,p.y)).rgb,e=texture(uTex,vUv-vec2(0.,p.y)).rgb;
+  a/=1.+max(a.r,max(a.g,a.b));b/=1.+max(b.r,max(b.g,b.b));d/=1.+max(d.r,max(d.g,d.b));e/=1.+max(e.r,max(e.g,e.b));vec3 m=c/(1.+max(c.r,max(c.g,c.b)));
+  vec3 s=clamp(m+(m*4.-a-b-d-e)*uSharp,min(m,min(min(a,b),min(d,e))),max(m,max(max(a,b),max(d,e))));return s/max(1.-max(s.r,max(s.g,s.b)),.004);
+}
 void main(){
-  vec2 px=1./uRes;vec2 cc=vUv-.5;
+  vec2 cc=vUv-.5;
   if(uToon>.5){
-    vec3 r=texture(uTex,vUv).rgb;vec4 bk=texture(uSoft,vUv);r=mix(r,bk.rgb,bk.a)+texture(uBloom,vUv).rgb*uBloomAmt;
+    vec3 r=sharp(texture(uTex,vUv).rgb);vec4 bk=texture(uSoft,vUv);r=mix(r,bk.rgb,bk.a)+texture(uBloom,vUv).rgb*uBloomAmt;
     r=mix(vec3(dot(r,vec3(.3,.59,.11))),r,uSat);
     o=vec4(pow(clamp(r,0.,1.),vec3(1./1.0))*uFade,1.);return;
   }
   vec2 ca=cc*dot(cc,cc)*.0035;
   vec3 c=vec3(texture(uTex,vUv+ca).r,texture(uTex,vUv).g,texture(uTex,vUv-ca).b);
-  vec4 bk=texture(uSoft,vUv);c=mix(c,bk.rgb,bk.a);
+  c=sharp(c);vec4 bk=texture(uSoft,vUv);c=mix(c,bk.rgb,bk.a);
   float lum=max(c.r,max(c.g,c.b));float ao=texture(uAoT,vUv).r;c*=mix(1.,ao,1.-smoothstep(.25,1.2,lum));
-  c+=texture(uBloom,vUv).rgb*uBloomAmt+texture(uRays,vUv).rgb+texture(uFlare,vUv).rgb*uFlareCol;
+  c+=texture(uBloom,vUv).rgb*uBloomAmt+texture(uRays,vUv).rgb*uRayAmt+texture(uFlare,vUv).rgb*uFlareCol;
   c*=uExpo;c=aces(c*1.45);
   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uSat);
   c=c*uGain+uLift*(1.-c);c=mix(c,c*c*(3.-2.*c),uContrast);
@@ -441,18 +448,30 @@ void main(){
   o=vec4(c*uFade,1.);
 }`;
 
+// Depth alone, drawn a second time: far quicker than copying it out of the smoothed picture.
+export const Z_FS = `#version 300 es
+precision highp float;void main(){}`;
+
+// The picture at half size for the lens blur. Where something sharp meets a blurred background the sharp side wins,
+// so the monument's edge never leaks into the discs around it.
+export const HALF_FS = `#version 300 es
+precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform vec2 uPx;
+void main(){vec4 a=texture(uTex,vUv+vec2(-.5,-.5)*uPx),b=texture(uTex,vUv+vec2(.5,-.5)*uPx),c=texture(uTex,vUv+vec2(-.5,.5)*uPx),d=texture(uTex,vUv+vec2(.5,.5)*uPx);
+  vec4 k=abs(vec4(a.a,b.a,c.a,d.a));float m=min(min(k.x,k.y),min(k.z,k.w));vec4 w=1./(1.+24.*(k-m));
+  float s=k.x==m?a.a:k.y==m?b.a:k.z==m?c.a:d.a;o=vec4((min(a.rgb,18.)*w.x+min(b.rgb,18.)*w.y+min(c.rgb,18.)*w.z+min(d.rgb,18.)*w.w)/dot(w,vec4(1.)),s);}`;
+
 // Lens blur. Samples run out along a golden-angle spiral; each one only reaches as far as its own circle of
 // confusion, so blurred lamps open into discs while the sharp monument never smears into its surroundings.
 export const DOF_FS = `#version 300 es
 precision highp float;in vec2 vUv;out vec4 o;uniform sampler2D uTex;uniform vec2 uPx;uniform float uMax,uTaps;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
-  vec4 c0=texture(uTex,vUv);float cc=abs(c0.a)*uMax;vec3 s=min(c0.rgb,vec3(18.));float w=1.,nearW=0.,tot=1.;float rot=h(gl_FragCoord.xy)*6.283;
+  vec4 c0=texture(uTex,vUv);float cc=abs(c0.a)*uMax;vec3 s=c0.rgb;float w=1.,nearW=0.,tot=1.;float rot=h(gl_FragCoord.xy)*6.283;
   for(float i=1.;i<uTaps;i++){
     float r=sqrt(i/uTaps)*uMax,a=i*2.3999632+rot;vec2 d=vec2(cos(a),sin(a)*1.0)*r*vec2(.86,1.12);
     vec4 q=texture(uTex,vUv+d*uPx);float sc=abs(q.a)*uMax;
     float reach=q.a<0.?sc:min(sc,max(cc*1.6,.0)+.0);          // a far sample cannot spill over something sharper in front
-    float k=smoothstep(r-1.5,r+.5,reach);vec3 col=min(q.rgb,vec3(18.));
+    float k=smoothstep(r-1.5,r+.5,reach);vec3 col=q.rgb;
     float rim=mix(1.,1.+.9*smoothstep(.55,.95,r/max(sc,.5)),step(1.,max(col.r,col.g)));
     k*=rim;s+=col*k;w+=k;tot+=1.;nearW+=q.a<0.?smoothstep(r-1.5,r+.5,sc):0.;
   }
@@ -486,12 +505,16 @@ export const INK_FS = COMMON + `
 in vec2 vUv;out vec4 o;uniform sampler2D uTex,uDepth;uniform mat4 uInvVP;uniform vec2 uRes;uniform float uLine,uSkyCoc;
 float lin(float d){return 2.*1.5*6000./(6000.+1.5-(d*2.-1.)*(6000.-1.5));}
 void main(){
-  vec2 px=1./uRes;vec4 c=texture(uTex,vUv);float e=0.;float zs=texture(uDepth,vUv).r;
+  vec2 px=1./uRes;vec4 c=texture(uTex,vUv);float e=0.,seam=0.,rim=1.;float zs=texture(uDepth,vUv).r,zn=zs;
   float z0=lin(zs);
   // The line is drawn on whatever lies behind, so thin rails and spokes keep their own colour inside it.
   // 1/depth runs straight across any flat surface, so opposite pairs cancel there and only real edges are left.
-  for(int i=0;i<6;i++){float a=float(i)*.5236;vec2 d=vec2(cos(a),sin(a))*px*uLine;float al=max(texture(uTex,vUv+d).a,texture(uTex,vUv-d).a),dz=z0/lin(texture(uDepth,vUv+d).r)+z0/lin(texture(uDepth,vUv-d).r)-2.;
-    float k=dz>.012?1.:dz<-.012?0.:smoothstep(.02,.05,al-c.a)*.9;e=max(e,k);}
+  for(int i=0;i<6;i++){float a=float(i)*.5236;vec2 d=vec2(cos(a),sin(a))*px*uLine;float al=max(texture(uTex,vUv+d*.75).a,texture(uTex,vUv-d*.75).a),da=texture(uDepth,vUv+d).r,db=texture(uDepth,vUv-d).r,dz=z0/lin(da)+z0/lin(db)-2.;
+    if(dz>.012){zn=min(zn,min(da,db));e=1.;}else if(dz<-.012)rim=0.;else seam=max(seam,smoothstep(.02,.05,al-c.a)*.9);}
+  // Seams between two colours stop short of an outline, or every outline would get a second, broken line inside it.
+  e=max(e,seam*rim);
   vec4 w=uInvVP*vec4(vec3(vUv,zs)*2.-1.,1.);vec3 p=w.xyz/w.w;float L=length(p-uCam);
-  o=vec4(mix(c.rgb,vec3(.141,.086,.388),e*(1.-smoothstep(260.,620.,L)*.8)),zs>.99995?uSkyCoc:coc(p));
+  // A line is as sharp as the thing it goes around, also in front of a blurred background.
+  vec4 wn=uInvVP*vec4(vec3(vUv,zn)*2.-1.,1.);vec3 pn=wn.xyz/wn.w;L=length(pn-uCam);
+  o=vec4(mix(c.rgb,vec3(.141,.086,.388),e*(1.-smoothstep(260.,620.,L)*.8)),zn>.99995?uSkyCoc:coc(pn));
 }`;

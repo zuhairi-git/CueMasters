@@ -438,14 +438,19 @@ export async function chooseGame(drawn: () => void) {
   const backdrop = picker.querySelector('.home-backdrop')!;
   const dimCity = () => cityScene.host.style.setProperty('--dim', String(Math.min(.72, picker.scrollTop / Math.max(picker.clientHeight, 1))));
   picker.addEventListener('scroll', dimCity, { passive: true });
+  const quality = document.querySelector<HTMLSelectElement>('#quality')!;
+  // TV mode is made for the light chips of televisions: they get the picture.
+  const cityQuality = () => ({ level: tvPreference() === 'on' ? 'Low' as const : resolveGraphics(quality.value), auto: quality.value === 'Auto' });
+  const followQuality = () => cityScene.setQuality(cityQuality());
+  quality.addEventListener('change', followQuality);
+  document.querySelector('#appSettingsReset')!.addEventListener('click', followQuality);
   const openCity = (id: string) => {
     // Players can turn the picture behind this page off in Settings.
     if (picker.dataset.city === id || backdrop.hasAttribute('data-hide-background-levels')) return;
     picker.dataset.city = id;
     picker.scrollTop = 0;
     dimCity();
-    // TV mode is made for the light chips of televisions: they get the picture.
-    void cityScene.show(id, { level: tvPreference() === 'on' ? 'Low' : resolveGraphics(document.querySelector<HTMLSelectElement>('#quality')!.value) });
+    void cityScene.show(id, { quality: cityQuality() });
   };
   const leaveCity = () => {
     if (!picker.dataset.city) return;
@@ -1092,6 +1097,8 @@ export async function chooseGame(drawn: () => void) {
   relabel.disconnect();
   stopWallet?.();
   picker.removeEventListener('scroll', dimCity);
+  quality.removeEventListener('change', followQuality);
+  document.querySelector('#appSettingsReset')!.removeEventListener('click', followQuality);
   cityScene.dispose();
   document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {

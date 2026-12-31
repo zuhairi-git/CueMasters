@@ -1,7 +1,6 @@
 // The moment a city's cup is won: before the result card, the city itself fills the screen with fireworks
 // over it. A tap or a key goes straight to the card, and the city stays behind it.
-import { CityScene, prefersStill } from './city-scene';
-import type { GraphicsLevel } from './graphics-quality';
+import { CityScene, prefersStill, type CityQuality } from './city-scene';
 import { art } from './icons';
 import { t } from './i18n';
 
@@ -24,7 +23,7 @@ export class CupShow {
    * Call it every frame while the final stands won; it begins once per match. `fresh` is false for a result
    * that was already on the screen before a reload: the city is then only the card's background.
    */
-  begin(matchId: string, city: { id: string; name: string }, level: GraphicsLevel, fresh: boolean) {
+  begin(matchId: string, city: { id: string; name: string }, quality: CityQuality, fresh: boolean) {
     if (this.matchId === matchId) return false;
     this.end();
     this.matchId = matchId;
@@ -32,8 +31,8 @@ export class CupShow {
     this.backdrop.append(this.scene.host);
     this.backdrop.hidden = false;
     // The table is still in memory: only a device with power to spare draws the city beside it.
-    const still = level === 'Low' || level === 'Medium' || prefersStill(level);
-    void this.scene.show(city.id, { level: still ? 'Low' : level, party: true });
+    const still = quality.level === 'Medium' || prefersStill(quality);
+    void this.scene.show(city.id, { quality: still ? { level: 'Low', auto: false } : quality, party: true });
     if (!fresh || matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
     this.title = document.createElement('p');
     this.title.className = 'cup-show__title';

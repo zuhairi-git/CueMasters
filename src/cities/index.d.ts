@@ -7,6 +7,8 @@ export interface City {
 export interface Stage {
   /** Drawing resolution against the size on the page (which counts a dense screen as at most 2 pixels to 1). */
   scale: number;
+  /** Samples that smooth an edge: 4, or 2 for a light device. */
+  msaa: number;
   /** Samples of the lens blur. */
   taps?: number;
   /** How far the picture is lifted (0 to 1 of half its height) and how much more of the city it takes in. */
@@ -16,7 +18,10 @@ export interface Stage {
   ready(): Promise<Stage>;
   load(city: City): void;
   /** `burst` is the seconds since the fireworks began, or below zero for none. */
-  render(seconds: number, options?: { burst?: number }): void;
+  /** `calm` is for a camera at rest, which can do with fewer refreshed clouds and reflections. */
+  render(seconds: number, options?: { burst?: number; calm?: boolean }): void;
+  /** Draws one frame to the end and returns the milliseconds it took. */
+  time(seconds: number): number;
   dispose(): void;
 }
 export const cityModels: Record<string, () => Promise<City>>;

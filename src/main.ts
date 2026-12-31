@@ -4656,7 +4656,7 @@ function cupMoment() {
     return false;
   }
   // A result restored after a reload has no progress to show (onMatchFinished): its city is a background only.
-  if (cupShow.begin(matchId, mode.city, tvEnabled ? 'Low' : graphicsLevel, Boolean(progression)) && cupShow.alone) {
+  if (cupShow.begin(matchId, mode.city, { level: tvEnabled ? 'Low' : graphicsLevel, auto: quality.value === 'Auto' }, Boolean(progression)) && cupShow.alone) {
     celebratedWin = true;
     celebrateWin();
   }
