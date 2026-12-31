@@ -802,6 +802,76 @@ button.selection-card:active, button.selection-card.is-pressed { transform: tran
 .selection-card[data-status="locked"] .selection-scene { filter: none; }
 .selection-card[data-status="locked"] .selection-scene > :not(.lock-art) { filter: saturate(.2) brightness(.45); }
 .selection-card[data-status] .selection-scene > svg.lock-art { inset: auto; top: 50%; left: 50%; z-index: 1; width: 48px; height: 48px; transform: translate(-50%, -50%); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .65)); }
+/* A city's picture (city-scene.ts) fills the frame a drawing would, and leans in when its card is picked. */
+.selection-scene > .city-photo, .cup-scene > .city-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+.selection-card[data-status] .selection-scene > .city-photo { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .selection-scene > .city-photo { transition: transform .9s cubic-bezier(.2, .7, .2, 1); }
+  button.selection-card:is(:hover, :focus-visible) .city-photo { transform: scale(1.07); }
+}
+
+/* ---------- An opened city: the whole place behind the list of its games (city-scene.ts) ---------- */
+.city-live { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--page); }
+.city-live[hidden], .home-backdrop[data-hide-background-levels] ~ .city-live { display: none; }
+.city-live > canvas, .city-live__still { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; }
+.city-live__still { object-fit: cover; object-position: 50% 45%; }
+/* It fades in over its picture and is gone at once, so the last city never shows through the next one. */
+.city-live > canvas { opacity: 0; }
+.city-live[data-state="live"] > canvas { opacity: 1; transition: opacity .8s ease-out; }
+/* Out of focus until the city itself is ready, then gone behind it. */
+.city-live:is([data-state="loading"], [data-state="live"]) .city-live__still { filter: blur(18px) brightness(.7); transform: scale(1.14); }
+.city-live[data-state="live"] .city-live__still { visibility: hidden; transition: visibility 0s .8s; }
+/* The foot of the picture falls into shade, and the lights go down as the list is scrolled over it. */
+.city-live::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, .46)) rgba(0, 0, 0, var(--dim, 0)); transition: background-color .3s; }
+@media (max-aspect-ratio: 19/20) {
+  .city-live[data-state="still"] .city-live__still { height: 66%; -webkit-mask-image: linear-gradient(#000 76%, transparent); mask-image: linear-gradient(#000 76%, transparent); }
+}
+/* The title stands on a plate under the open view, never straight on the picture. */
+#cityPicker[data-city] { --city-view: max(32vh, calc(100vh - 430px)); --city-view: max(32dvh, calc(100dvh - 430px)); }
+#cityPicker[data-city] #setupTitle {
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--city-view) 0 8px;
+  padding: 8px 18px;
+  border: 1px solid var(--brass-lo);
+  border-radius: 10px;
+  background: var(--pane-strong);
+  box-shadow: var(--rim), var(--lift);
+  color: var(--ink);
+  font-size: clamp(1.35rem, 3.4vw, 2.3rem);
+  text-shadow: none;
+}
+@media (max-aspect-ratio: 19/20) { #cityPicker[data-city] { --city-view: 36vh; --city-view: 36dvh; } }
+
+/* ---------- A cup won: the city has the screen before the result card does (cup-show.ts) ---------- */
+.result-backdrop > .city-live { position: absolute; z-index: 0; }
+body:not(.cup-show) .result-backdrop > .city-live { --dim: .3; }
+body.cup-show :is(.game-hud, .game-status-toast, .orientation-hint) { visibility: hidden; }
+.cup-show__title {
+  position: absolute;
+  bottom: max(11%, calc(env(safe-area-inset-bottom) + 24px));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  padding: 12px 24px 12px 18px;
+  border: 2px solid var(--ink-gold);
+  border-radius: 12px;
+  background: var(--pane-strong);
+  box-shadow: var(--rim), var(--lift);
+  color: var(--ink);
+  font: 800 clamp(1.3rem, 5vw, 2.6rem)/1.1 var(--display);
+  text-wrap: balance;
+  transform: translateX(-50%);
+}
+.cup-show__title .art { width: 1.7em; height: 1.7em; }
+@media (prefers-reduced-motion: no-preference) {
+  .cup-show__title { animation: cup-title .7s cubic-bezier(.2, .8, .2, 1) .5s backwards; }
+}
+@keyframes cup-title { from { opacity: 0; transform: translate(-50%, 34px) scale(.92); } }
 /* The equipment shop: three cues in a row, or on a narrow screen one under the other with the picture beside the words. */
 .city-list[data-layout="cues"] .selection-subtitle { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; }
 .city-list[data-layout="cues"] .selection-subtitle svg { width: 18px; height: 18px; }

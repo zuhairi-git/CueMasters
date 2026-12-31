@@ -1,0 +1,17 @@
+// Makes the still pictures of the cities (src/cities/stills) from the 3D scenes. Run it after changing a city:
+//   node prototypes/cities/stills.mjs [city ...] [--out folder]
+import { spawn } from 'node:child_process'; import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild'; import { cityModels } from '../../src/cities/index.js';
+const here = fileURLToPath(new URL('.', import.meta.url)), args = process.argv.slice(2), at = args.indexOf('--out'), out = at < 0 ? join(here, '../../src/cities/stills') : args.splice(at, 2)[1], ids = args.length ? args : Object.keys(cityModels);
+await build({ entryPoints: [here + 'shot.js'], bundle: true, format: 'iife', outfile: here + 'dist/shot.js', logLevel: 'error' }); mkdirSync(out, { recursive: true });
+const profile = mkdtempSync(join(tmpdir(), 'city-stills-')), chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--hide-scrollbars', '--no-first-run', '--ignore-gpu-blocklist', '--allow-file-access-from-files', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const address = await new Promise((found, failed) => { let text = ''; chrome.stderr.on('data', data => { text += data; const match = text.match(/ws:\/\/([^/\s]+)/); if (match) found(match[1]); }); setTimeout(() => failed(new Error('Chrome did not start: ' + text)), 15000); });
+const page = (await (await fetch(`http://${address}/json`)).json()).find(tab => tab.type === 'page'), socket = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map(); let last = 0; await new Promise(open => { socket.onopen = open; });
+socket.onmessage = event => { const message = JSON.parse(event.data), done = waiting.get(message.id); if (done) { waiting.delete(message.id); message.error ? done[1](new Error(message.error.message)) : done[0](message.result); } };
+const send = (method, params = {}) => new Promise((...done) => { waiting.set(++last, done); socket.send(JSON.stringify({ id: last, method, params })); });
+const run = async expression => { const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text); return result.value; };
+try {
+  await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 800, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: new URL('shot.html', import.meta.url).href }); for (let i = 0; i < 100 && !await run('Boolean(window.at)'); i++) await new Promise(next => setTimeout(next, 50));
+  for (const id of ids) { await run(`use('${id}')`); await run('at(12)'); const { data } = await send('Page.captureScreenshot', { format: 'webp', quality: 80, clip: { x: 0, y: 0, width: 1600, height: 800, scale: .8 } }); const picture = Buffer.from(data, 'base64'); writeFileSync(join(out, id + '.webp'), picture); console.log(id.padEnd(12), Math.round(picture.length / 1024) + ' KB'); }
+} finally { await send('Browser.close').catch(() => {}); await new Promise(gone => { chrome.exitCode === null ? chrome.once('exit', gone) : gone(); setTimeout(gone, 3000); }); try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows can hold on to it a little longer. */ } }
+process.exit(0);

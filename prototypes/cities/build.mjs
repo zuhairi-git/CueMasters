@@ -1,0 +1,5 @@
+// Packs the prototype into one file that opens with a double-click: node prototypes/cities/build.mjs
+import { build } from 'esbuild'; import { readFileSync, writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib'; import { fileURLToPath } from 'node:url';
+const here = fileURLToPath(new URL('.', import.meta.url)); const pack = async entry => (await build({ entryPoints: [here + entry], bundle: true, minify: true, format: 'iife', target: 'es2021', write: false, metafile: true }));
+const r = await pack('app.js'); const js = r.outputFiles[0].text; writeFileSync(here + 'cities.html', readFileSync(here + 'page.html', 'utf8').replace('/*APP*/', () => js.replaceAll('</script', '<\\/script')));
+const parts = Object.values(r.metafile.outputs)[0].inputs; console.log('minified', (js.length / 1024).toFixed(1), 'KB, gzip', (gzipSync(js).length / 1024).toFixed(1), 'KB'); for (const [k, v] of Object.entries(parts)) console.log(k.split('/').pop().padEnd(22), (v.bytesInOutput / 1024).toFixed(1), 'KB');

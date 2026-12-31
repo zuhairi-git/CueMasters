@@ -2,6 +2,7 @@ import { hideCueLoader, holdLoader, showCueLoader } from './loading-screen';
 import { t } from './i18n';
 import { avatarMarkup, onAvatarChange, playerAvatar, renderAvatarChoices, rivalAvatar, robotAvatar } from './player-avatars';
 import { celebrate, stopCelebration } from './celebration';
+import { CupShow } from './cup-show';
 import { cueArtwork } from './svg-cue';
 import { ballBadge, ballColor } from './svg-ball';
 import { coinCount, rollKeyframes, shouldAnimate, trayOwner, turnRing } from './match-fx';
@@ -4481,6 +4482,7 @@ const resultBackdrop = document.querySelector<HTMLElement>('#resultBackdrop')!;
 const resultPlayers = document.querySelector<HTMLElement>('#resultPlayers')!;
 const confetti = document.querySelector<HTMLElement>('#victoryConfetti')!;
 let celebratedWin = false;
+const cupShow = new CupShow(resultBackdrop);
 function celebrateWin() {
   const grand = Boolean(duel) || mode.kind === 'computer' && winner === 0 && careerStage(mode.city, mode.stage, mode.game).final;
   celebrate(confetti, grand);
@@ -4647,9 +4649,23 @@ function duelLine(state: ShowdownState) {
   return stars === 3 ? t('Perfect! Three stars.') : stars === 2 ? t('Pot four in one visit as well for the third star.')
     : t('Win with 50 health left for a second star.');
 }
+/** A career final won: the city celebrates first. True while the result card has to wait for it. */
+function cupMoment() {
+  if (!finished || mode.kind !== 'computer' || winner !== 0 || !careerStage(mode.city, mode.stage, mode.game).final) {
+    cupShow.end();
+    return false;
+  }
+  // A result restored after a reload has no progress to show (onMatchFinished): its city is a background only.
+  if (cupShow.begin(matchId, mode.city, tvEnabled ? 'Low' : graphicsLevel, Boolean(progression)) && cupShow.alone) {
+    celebratedWin = true;
+    celebrateWin();
+  }
+  return cupShow.alone;
+}
 function updateGameNotice() {
   if (shotReplay) return;
   if (finished) onMatchFinished();
+  if (cupMoment()) return;
   const kind = finished ? 'win' : '';
   const winningPlayer = winner ?? (scores[0] === scores[1] ? undefined : scores[0] > scores[1] ? 0 : 1);
   // A loss the player takes alone: to the computer, or a failed challenge.
@@ -4832,8 +4848,8 @@ runMatchLoop(engine, (elapsed, graphics) => {
   }
   const dt = Math.min(elapsed / 1000, 0.05);
   // On Auto, ease the picture down a level when the device cannot keep up with it.
-  // Frames that are partly spent on thinking, or drawn without the graphics chip, say nothing about it.
-  const steppedLevel = !document.hidden && graphics && !cpuPlan && !potSearch ? frameGovernor?.sample(elapsed) : undefined;
+  // Frames that are partly spent on thinking, or drawn without the graphics chip or behind a cup-winning city, say nothing about it.
+  const steppedLevel = !document.hidden && graphics && !cpuPlan && !potSearch && !cupShow.covers ? frameGovernor?.sample(elapsed) : undefined;
   if (steppedLevel) {
     graphicsLevel = steppedLevel;
     setGraphicsFeel(steppedLevel);
@@ -5064,7 +5080,7 @@ runMatchLoop(engine, (elapsed, graphics) => {
     pull: strike ? strike * shotPower * 5 : tvEnabled ? remote.stage === 'power' ? remote.power : 0 : pull, side: tipX,
     specials: duel?.specials, armed: duel?.armed ?? (tablePower()?.magnet ? 'magnet' : undefined), forecast,
   });
-  else if (graphics) scene.render();
+  else if (graphics && !cupShow.covers) scene.render();
   ballHand.hidden = !placement || finished || displayRolling || strike > 0;
   if (!ballHand.hidden) {
     const point = tableScreenPoint(balls[0].x, balls[0].z, radius * 2);

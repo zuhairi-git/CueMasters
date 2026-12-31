@@ -32,9 +32,12 @@ import { dailyInProgress, dayDate, quickDifficulty, startedDaily, validDaily } f
 import { hashString, localDay, mulberry32 } from './seeded';
 import { hudLayout } from './layout';
 import { onWardrobeChange } from './wardrobe';
+import { CityScene, cityPicture } from './city-scene';
+import { resolveGraphics } from './graphics-quality';
+import { tvPreference } from './app-settings';
 
-// Each world's illustrations are their own download: a postcard per town, and any emblems that
-// replace the ones in the page's sprite.
+// Each world's illustrations are their own download: a drawing per town for a device that cannot show its
+// picture (city-scene.ts), and any emblems that replace the ones in the page's sprite.
 const worldArt: Record<Experience, () => Promise<{ cityArt: Record<string, string>; sprite: string }>> = {
   premium: () => import('./art-premium'),
   cartoon: () => import('./art-cartoon'),
@@ -409,7 +412,12 @@ export async function chooseGame(drawn: () => void) {
   hudLayout(); // stamps html[data-layout] for the lobby too
   try {
     const art = await worldArt[experience]();
-    cityArt = art.cityArt;
+    for (const city of cities) cityArt[city.id] = cityPicture(city.id, art.cityArt[city.id]);
+    // A picture that does not arrive leaves the drawing it replaced.
+    picker.addEventListener('error', event => {
+      const picture = event.target;
+      if (picture instanceof HTMLImageElement && picture.dataset.city) picture.outerHTML = art.cityArt[picture.dataset.city];
+    }, true);
     wearEmblems(art.sprite);
   } catch (error) { console.warn('CueMasters could not load the artwork of this world.', error); }
   const invite = /^[a-f0-9]{12}$/i.test(url.searchParams.get('join') ?? '');
@@ -423,6 +431,27 @@ export async function chooseGame(drawn: () => void) {
   for (const param of ['circuit', 'game', 'careerCity', 'careerShop']) url.searchParams.delete(param);
   // The lobby redraws its own words when the language changes, and its day when the app comes back.
   let refreshLobby: (() => void) | undefined, stopWallet: (() => void) | undefined;
+  // The city whose games are being picked, in 3D behind the page.
+  const cityScene = new CityScene();
+  cityScene.covered = () => picker.scrollTop > picker.clientHeight * .7 || Boolean(document.querySelector('dialog[open]'));
+  picker.querySelector('.home-lamp')!.after(cityScene.host);
+  const backdrop = picker.querySelector('.home-backdrop')!;
+  const dimCity = () => cityScene.host.style.setProperty('--dim', String(Math.min(.72, picker.scrollTop / Math.max(picker.clientHeight, 1))));
+  picker.addEventListener('scroll', dimCity, { passive: true });
+  const openCity = (id: string) => {
+    // Players can turn the picture behind this page off in Settings.
+    if (picker.dataset.city === id || backdrop.hasAttribute('data-hide-background-levels')) return;
+    picker.dataset.city = id;
+    picker.scrollTop = 0;
+    dimCity();
+    // TV mode is made for the light chips of televisions: they get the picture.
+    void cityScene.show(id, { level: tvPreference() === 'on' ? 'Low' : resolveGraphics(document.querySelector<HTMLSelectElement>('#quality')!.value) });
+  };
+  const leaveCity = () => {
+    if (!picker.dataset.city) return;
+    delete picker.dataset.city;
+    cityScene.hide();
+  };
   const relabel = new MutationObserver(() => refreshLobby?.());
   relabel.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   const refreshToday = () => { if (!document.hidden) refreshLobby?.(); };
@@ -565,6 +594,7 @@ export async function chooseGame(drawn: () => void) {
     function showLadder(focus = true) {
       request?.abort();
       view = 'showdown';
+      leaveCity();
       savePage({ game: 'pool', view });
       picker.dataset.backgroundScreen = 'cities';
       selectedCity = undefined;
@@ -686,6 +716,7 @@ export async function chooseGame(drawn: () => void) {
     function showProfile(focus = true) {
       request?.abort();
       view = 'profile';
+      leaveCity();
       savePage({ game, view });
       picker.dataset.backgroundScreen = 'other';
       selectedCity = undefined;
@@ -735,6 +766,7 @@ export async function chooseGame(drawn: () => void) {
     function showMainScreen() {
       request?.abort();
       view = undefined;
+      leaveCity();
       delete picker.dataset.backgroundScreen;
       modes.hidden = false;
       setup.hidden = true;
@@ -768,6 +800,7 @@ export async function chooseGame(drawn: () => void) {
       view = 'stages';
       savePage({ game, view, city: city.id });
       picker.dataset.backgroundScreen = 'levels';
+      openCity(city.id);
       shop.hidden = false;
       setBack('← Cities');
       title.textContent = t(city.name) + ' · ' + gameName();
@@ -796,6 +829,7 @@ export async function chooseGame(drawn: () => void) {
 
     function showShop(focusIndex = -1, takeFocus = true) {
       view = 'shop';
+      leaveCity();
       savePage({ game, view, city: selectedCity?.id });
       picker.dataset.backgroundScreen = 'other';
       shop.hidden = true;
@@ -871,6 +905,7 @@ export async function chooseGame(drawn: () => void) {
     async function showSetup(mode: Setup) {
       request?.abort();
       view = mode;
+      leaveCity();
       savePage({ game, view });
       picker.dataset.backgroundScreen = mode === 'computer' || mode === 'online' ? 'cities' : 'other';
       selectedCity = undefined;
@@ -1056,6 +1091,8 @@ export async function chooseGame(drawn: () => void) {
   onOpenTrophies(undefined);
   relabel.disconnect();
   stopWallet?.();
+  picker.removeEventListener('scroll', dimCity);
+  cityScene.dispose();
   document.removeEventListener('visibilitychange', refreshToday);
   if (match?.state) {
     savePage({ game, view: 'match', panel: page.panel === 'game-settings' ? page.panel : undefined }, url);

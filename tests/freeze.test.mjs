@@ -115,7 +115,7 @@ test('the match itself thinks in slices and runs on the sturdy loop', async () =
   assert.doesNotMatch(main, /\b(?:chooseShot|findPot)\(/, 'nothing plans a shot in one go during a match');
   assert.doesNotMatch(main, /engine\.runRenderLoop\(/);
   assert.match(main, /runMatchLoop\(engine, \(elapsed, graphics\) => \{/);
-  assert.match(main, /else if \(graphics\) scene\.render\(\);/);
+  assert.match(main, /else if \(graphics && !cupShow\.covers\) scene\.render\(\);/);
   // A new game, a restored one or a break in the computer's turn throws its plan away.
   assert.equal(main.match(/cpuSweep = cpuPlan = undefined;/g).length, 3);
   assert.match(main, /if \(!cpuTurn\) cpuPlan = undefined;/);

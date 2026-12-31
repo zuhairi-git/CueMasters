@@ -1,0 +1,57 @@
+// Copenhagen: sunrise on Nyhavn. Painted gables and wooden ships below, the corkscrew spire with its gold stair above.
+import { Kit, T, Mesh, hex, boat, parasol } from './kit.js';
+import { place } from './engine.js';
+const BRICK = '#a85a3e', SAND = '#d8c49a', COPPER = '#5c9a86', GOLD = '#f0b63c';
+
+function spire(k, x, y, z, s) {
+  const m = k.m, sand = () => m.paint(SAND, T.stone, { flood: .22 }), brick = () => m.paint(BRICK, T.stone, { flood: .16 });
+  m.at(x, y, z, () => {
+    brick(); m.box(0, 0, 0, 17, 47, 17); m.box(0, 0, -34, 44, 26, 52); m.box(0, 0, -34, 60, 26, 22); m.paint('#4d5a58', T.metal); m.roof(0, 26, -34, 60, 10, 24, 8); m.at(0, 0, -34, () => m.roof(0, 26, 0, 52, 11, 44, 8), Math.PI / 2);
+    for (let q = 0; q < 4; q++) m.at(0, 0, 0, () => { sand(); for (const X of [-7.9, 7.9]) m.box(X, 0, 7.9, 2.2, 47, 2.2); for (const [Y, h] of [[15, .9], [30, .9], [46.4, 1.6]]) m.box(0, Y, 8.2, 18.6, h, 1.8); for (const Y of [4, 18, 33]) { m.box(0, Y - 1, 8.6, 5.4, .6, .8); m.window(0, Y, 8.62, 3.2, 6.8, { em: .34, nx: 1, ny: 4 }); }
+      m.p({ type: T.clock, em: 1, flood: 0 }); m.quad([-3.4, 40.2, 8.95], [3.4, 40.2, 8.95], [3.4, 47, 8.95], [-3.4, 47, 8.95], [0, 0, 1, 1], null, [0, 0, 1]); m.paint(GOLD, T.metal, { em: .3 }); m.ring(0, 43.6, 9.05, 3.5, .24, 28); }, q * Math.PI / 2);
+    // Eight-sided stage with arched openings, then the stair that winds round the outside.
+    sand(); m.lathe(0, 0, [[9.6, 48], [9.6, 49.2], [8.2, 49.4]], 8, { flat: true, turn: Math.PI / 8 }); brick(); m.lathe(0, 0, [[7.6, 49.2], [7.4, 61]], 8, { flat: true, turn: Math.PI / 8 }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; m.at(Math.cos(a) * 6.98, 51, Math.sin(a) * 6.98, () => m.window(0, 0, .1, 2.3, 5.8, { em: .5, nx: 1, ny: 3 }), Math.PI / 2 - a); m.paint(SAND, T.stone, { flood: .3 }); const b = a + Math.PI / 8; m.cyl(Math.cos(b) * 7.6, 49.2, Math.sin(b) * 7.6, .55, 11.8, 7); } sand(); m.lathe(0, 0, [[8.8, 60.6], [9, 62], [7.6, 62.4]], 8, { flat: true, turn: Math.PI / 8 });
+    m.paint('#4a675c', T.plain, { flood: .2 }); m.lathe(0, 0, [[6.4, 62], [4.6, 74], [2.9, 87], [1.1, 100], [.7, 102]], 20);
+    const R = q => 7.9 - 6.5 * q, Y = q => 62 + 37 * q, N = 190, A = q => q * 4 * 6.283 + .6; let p; for (let i = 0; i <= N; i++) { const q = i / N, a = A(q), r = R(q), o = [Math.cos(a), Math.sin(a), r, Y(q)]; if (p) { const [c0, s0, r0, y0] = p, [c1, s1, r1, y1] = o, i0 = r0 - 1.9 * (1 - q * .55), i1 = r1 - 1.9 * (1 - q * .55), h = 1.5 - q * .6;
+      m.paint(COPPER, T.metal, { flood: .3 }); m.quad([c0 * i0, y0, s0 * i0], [c0 * r0, y0, s0 * r0], [c1 * r1, y1, s1 * r1], [c1 * i1, y1, s1 * i1], [0, 0, 1, 1], null, [0, 1, 0]); m.quad([c0 * r0, y0 - 1, s0 * r0], [c1 * r1, y1 - 1, s1 * r1], [c1 * r1, y1, s1 * r1], [c0 * r0, y0, s0 * r0], [0, 0, 1, 1], [0, y0, 0]);
+      m.paint(GOLD, T.metal, { em: .42, flood: .6 }); m.bar([c0 * r0, y0 + h, s0 * r0], [c1 * r1, y1 + h, s1 * r1], .2); m.bar([c0 * r0, y0 + h * .5, s0 * r0], [c1 * r1, y1 + h * .5, s1 * r1], .09); if (i % 2) m.bar([c1 * r1, y1, s1 * r1], [c1 * r1, y1 + h, s1 * r1], .1); } p = o; }
+    m.paint(GOLD, T.metal, { em: .55, flood: .8 }); m.ball(0, 103.4, 0, 2, 16); m.lathe(0, 0, [[.5, 105], [.42, 107], [.6, 108], [.2, 108.6]], 7); m.ball(0, 109, 0, .42, 8); m.bar([0, 107.6, 0], [2.4, 109.4, 0], .14); m.quad([2.4, 107.8, 0], [4.8, 107.6, 0], [4.8, 109.4, 0], [2.4, 109.6, 0], [0, 0, 1, 1], null, [0, 0, 1]);
+  }, .22, s);
+}
+/** A canal house: painted front, rows of white-framed windows and a tall gable with a loft hatch. */
+function gable(k, x, y, z, w, h, col, roof, style) {
+  const m = k.m, d = 17, c = hex(col), f = z + d / 2, rh = w * (style === 2 ? .52 : .8), n = Math.max(3, Math.round(w / 3.1)), fl = Math.floor((h - 5) / 4.1);
+  m.paint(col, T.plain, { flood: .05 }); m.box(x, y, z, w, h, d); m.paint(roof, T.plain); m.at(x, 0, z, () => m.roof(0, y + h, 0, d, rh, w, 0, .35), Math.PI / 2); m.p({ col: c, flood: .05 });
+  if (style === 1) for (let i = 0; i < 5; i++) m.box(x, y + h + i * rh / 5, f + .2, w * (1 - i * .19), rh / 5 + .4, .9); else m.tri([x - w / 2, y + h, f + .42], [x + w / 2, y + h, f + .42], [x, y + h + rh, f + .42], [x, y + h, z]);
+  m.paint('#f1eadb', T.plain); m.box(x, y + h - .2, f + .25, w + .5, .45, .7); m.box(x, y + 4.5, f + .2, w + .2, .35, .5);
+  for (let j = 0; j < fl; j++) for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * (w / n), Y = y + 5.6 + j * 4.1; m.paint('#f1eadb', T.plain); m.box(X, Y - .15, f + .1, 1.75, 2.75, .3); const on = k.r() < .22; m.p({ type: on ? T.lamp : T.metal, em: on ? .8 : 0, col: on ? [1, .62, .28] : hex('#27343e'), seed: k.r(), lit: 0 }); m.box(X, Y, f + .2, 1.4, 2.4, .2); m.paint('#f1eadb', T.plain); m.box(X, Y, f + .32, .12, 2.4, .1); m.box(X, Y + 1.5, f + .32, 1.4, .12, .1); }
+  if (style !== 1) { m.p({ type: T.metal, col: hex('#27343e'), em: 0 }); m.box(x, y + h + rh * .22, f + .5, 1.5, 2.2, .16); } m.paint(k.pick(['#7a2f28', '#1f4a40', '#28425e']), T.plain); m.box(x, y + 3.3, f + .9, w * .9, .4, 1.8); m.p({ type: T.lamp, em: .8, col: [1, .60, .26], seed: k.r(), lit: 0 }); for (const q of [-.28, .28]) m.box(x + q * w, y + .6, f + .1, w * .3, 2.5, .2); m.paint(roof, T.plain); m.box(x + w * .25, y + h + rh * .3, z - 3, 1.3, rh * .7 + 1.6, 1.3);
+}
+
+export function copenhagen() {
+  const k = new Kit(41), m = k.m; m.paint('#8d8478', T.paving); m.box(0, -6, -250, 1300, 9, 500); m.paint('#7c7060', T.stone); m.box(0, -5, .2, 1300, 8, 1.8); m.paint('#5a4632', T.plain); for (let i = 0; i < 90; i++) m.cyl(-400 + i * 9, -3, 1.4, .42, 6.2, 7);
+  spire(k, 20, 3, -92, 1.02);
+  const cols = ['#dba84a', '#b05444', '#4a86a0', '#e8dcc0', '#d2814e', '#7fa292', '#e0c06e', '#a4505a', '#6a98b8', '#efe6d2', '#c48a5c', '#98a874'], roofs = ['#8a3f2c', '#7a3a2c', '#4a4644']; let x = -330, i = 0; while (x < 330) { const w = k.range(10.5, 15); gable(k, x + w / 2, 3, -36, w - .1, k.range(15, 23), cols[i * 5 % 12], roofs[i % 3], i % 4 === 1 ? 1 : i % 5 === 3 ? 2 : 0); x += w; i++; }
+  for (let r = 1; r < 7; r++) { let X = -460; while (X < 460) { const w = k.range(13, 22); if (!(r < 5 && Math.abs(X + w / 2 - 20) < 38)) k.house(X + w / 2, 3 + r * .8, -44 - r * 27, w - .2, k.range(14, 18), k.range(15, 25), { wall: k.pick(cols), roof: k.pick(roofs), kind: k.pick(['steep', 'hip', 'gable']), lit: .16, flood: .03, dormers: r < 4 }); X += w; } }
+  // The marble dome to the left, the twisted dragon spire to the right.
+  m.at(-132, 6, -170, () => { m.paint('#cfd0c4', T.stone, { flood: .1 }); m.box(0, 0, 0, 46, 24, 40); m.lathe(0, 0, [[20, 24], [20, 40], [21.4, 41], [18.6, 43]], 28); for (let j = 0; j < 14; j++) { const a = j / 14 * 6.283; m.cyl(Math.cos(a) * 21, 24, Math.sin(a) * 21, .9, 16, 7); } m.paint(COPPER, T.metal, { flood: .1 }); m.dome(0, 43, 0, 18.4, 19, 28); m.paint('#e8d9a8', T.stone); m.cyl(0, 61, 0, 3, 6, 10); m.paint(GOLD, T.metal, { em: .3 }); m.cone(0, 67, 0, 2.6, 9, 10); });
+  m.at(134, 6, -120, () => { m.paint(BRICK, T.masonry, { seed: .6, lit: .2, em: 0, flood: .06 }); m.box(0, 0, 0, 62, 18, 20); m.paint(COPPER, T.metal); m.roof(0, 18, 0, 62, 9, 20, 0); m.paint(BRICK, T.stone); m.box(0, 18, 0, 9, 16, 9); m.paint('#4c7f70', T.metal, { flood: .1 }); for (let q = 0; q < 4; q++) { let p; for (let j = 0; j <= 26; j++) { const e = j / 26, a = q * 1.571 + e * 7, r = 4 * (1 - e) + .15, o = [Math.cos(a) * r, 34 + e * 40, Math.sin(a) * r]; if (p) m.bar(p, o, 1.5 * (1 - e) + .2); p = o; } } m.paint(GOLD, T.metal, { em: .4 }); m.ball(0, 75, 0, .9, 8); });
+  // Breakfast on the quay.
+  for (let j = 0; j < 44; j++) { const X = -200 + j * 9.4 + k.range(-1.5, 1.5); parasol(k, X, 3, -14 - (j % 2) * 5, k.pick(['#f3ead6', '#f3ead6', '#c8483a', '#2f6f8a']), 2.7, 3.4, .1); if (j % 3 === 0) k.person(X + 3.4, 3, -9 - k.r() * 5, { coat: k.pick(['#2b3a55', '#a8443a', '#e2d3b0', '#3a4a3a']), s: 1.15 }); if (j % 4 === 0) k.light(X, -16, 9, .35, [1, .6, .3]); } for (let j = 0; j < 22; j++) k.lamp(-210 + j * 20, 3, -4, { h: 5.4, halo: 1.8, power: .35, glow: .7 });
+  for (let j = 0; j < 9; j++) { const X = -170 + j * 44; m.paint('#e9e4d8', T.plain); m.cyl(X, 3, -7, .14, 13, 6); m.paint('#c8202f', T.plain, { em: .06 }); m.box(X + 2.5, 12.2, -7, 4.8, 3.2, .1); m.paint('#ffffff', T.plain, { em: .06 }); m.box(X + 1.9, 12.2, -6.96, .6, 3.2, .1); m.box(X + 2.5, 13.5, -6.96, 4.8, .6, .1); } k.hall(96, 3, -14, { cloth: '#a84e47', s: .82 });
+  const ship = (col, hull, L, masts) => { const b = boat(col, { L, cabin: 0, hull, masts }); b.paint('#efe3c8', T.plain, { em: .05 }); for (let j = 0; j < masts; j++) { const X = L * (.26 - .3 * j), h = L * (.75 - .08 * Math.abs(j - 1)); for (const q of [.42, .66]) b.at(X, 1.6 + h * q, 0, () => b.box(0, -.5, 0, .9, .8, h * .3)); } b.paint('#d8b46a', T.plain); b.box(0, 2.6, 0, L * .7, .5, L * .16); return b; };
+  const ships = [ship('#7a4a2a', '#2f5a48', 42, 3), ship('#8a5a34', '#7a2c24', 34, 2), ship('#6b4a30', '#23384c', 46, 3)], tour = boat('#f1ead8', { L: 26, cabin: 1, hull: '#2f7f8a' }); const gull = new Mesh(); gull.paint('#f4f4f2', T.plain, { em: .1 }); for (const f of [-1, 1]) { gull.tri([.45, .1, 0], [-.45, .1, 0], [.15, .8, f * 1.5]); gull.tri([.35, .75, f * 1.4], [-.2, .75, f * 1.4], [-.45, .5, f * 3.3]); } gull.at(0, 0, 0, () => gull.ball(0, 0, 0, .28, 8, .8), 0, [2.6, 1, 1]);
+  const tp = t => [310 - (t * 3.6 + 210) % 620, 40];
+  return k.done({
+    name: 'Copenhagen', span: 950, arrive: 5.6, lampH: 11, uAO: .55, t0: 8, shadowR: 300,
+    cam: { target: [12, 53, -70], az: -.20, el: -.115, dist: 262, fov: .60 }, tall: { target: [18, 62, -80], dist: 290, fov: .72, az: -.10 }, wide: { target: [8, 55, -70], dist: 262, fov: .54 }, intro: { az: -.8, el: .3, dist: .75 },
+    hero: [18, -88, 40, 190], lens: [330, 270, .42], skyBlur: .25,
+    sky: { uKeyDir: [-.62, .36, .56], uKeyCol: [2.5, 1.62, .92], uKeyGlow: [.42, .24, .12], uKeySize: .01, uSkyH: 1.4, uZenith: [.075, .20, .50], uMid: [.30, .42, .62], uHorizon: [.98, .66, .46], uCityGlow: [.12, .07, .04], uAmbLow: [.17, .14, .14], uAmbHigh: [.26, .34, .50], uFlood: [.9, .7, .45], uStars: 0, uAurora: 0, uCloud: .50, uCloudScale: .7, uCloudLit: [1.5, 1.02, .80], uCloudDark: [.42, .42, .58], uSnow: 0, uFogD: .0013, uFogH: .013, uFogTint: [.92, .92, 1] },
+    water: { uWave: .085, uReflect: .42, uDeep: [.030, .085, .105], rect: [-2500, -2, 2500, 900] },
+    post: { uBlur: 6.5, uFlareCol: [.03, .03, .03], uBloomAmt: .020, uExpo: .82, uSat: 1.16, uKnee: 1.3, uLift: [.003, .003, .006], uVig: .36, uContrast: .34 },
+    flakes: [{ count: 90, uBox: [90, 50, 90], uFall: [.5, .15, .2], uSize: .10, uStreak: 1, uSway: 2.2, uTint: [.5, .36, .2] }],
+    parts: [...ships.map((mesh, j) => ({ mesh, at: t => place([-92, -18, 74][j], Math.sin(t * .9 + j) * .16, [12, 11, 13][j], j === 1 ? Math.PI + .03 : -.03, Math.sin(t * .7 + j) * .012) })), { mesh: tour, at: t => { const [X, Z] = tp(t); return place(X, Math.sin(t * 1.2) * .08, Z, Math.PI); } }, { mesh: gull, at: t => Array.from({ length: 11 }, (_, j) => { const a = t * (.16 + j * .012) + j * 1.7; return place(-10 + Math.cos(a) * (50 + j * 9), 46 + j * 5 + Math.sin(t * .7 + j) * 4, -30 + Math.sin(a) * 34, -a + Math.PI, Math.sin(t * .9 + j) * .22, 1.1); }) }],
+    frame: t => { const [X, Z] = tp(t); return { sprites: [X - 9, 4, Z, 1.8, 1.3, 1, .6, 0], boats: new Float32Array([X, Z, Math.PI, 5, 0, 0, 0, 0, 0, 0, 0, 0]) }; },
+    fireworks: { x: 10, y: 100, z: -160, w: 280, h: 52, colors: [[1, .25, .22], [1, .95, .9], [1, .72, .25], [.4, .7, 1]] },
+  });
+}

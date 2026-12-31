@@ -165,6 +165,7 @@ const pairs = [
   ...mainInks.map(ink => ({ where: 'the shop key, the arrows on the mode cards, and the hovered level chip, world chip and Daily Table', themes: pageThemes, ink, on: ['--pane', '--pane-control'], over: everywhere })),
   ...mainInks.map(ink => ({ where: 'wells in the Trophy Room and on the player card (wins, titles, streak, records)', themes: pageThemes, ink, on: ['--pane', '--pane-inset'], over: everywhere })),
   // The player's card: its level ring runs in a groove round the picture. On the road and the rivals' row a gold ring marks where the player is.
+  { where: 'the title of an opened city and of a cup won, on their plates over the city', themes: pageThemes, ink: '--ink', on: ['--pane-strong'], over: [...everywhere, 'felt'], finish: 'flat' },
   { where: 'player card: level ring against its groove', themes: pageThemes, ink: '--ink-gold', on: ['--pane-strong', '--pane-inset'], over: ['none'], min: 3 },
   { where: 'Trophy Room: ring round the current title and the next rival', themes: pageThemes, ink: '--ink-gold', on: ['--pane'], over: everywhere, min: 3 },
   { where: 'Quick Play plate', themes: pageThemes, ink: '--ink-on-gold', on: ['--ink-gold'], over: ['none'], finish: 'gold' },
